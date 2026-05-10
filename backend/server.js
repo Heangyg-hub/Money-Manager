@@ -1,4 +1,4 @@
-require('dotenv').config({ path: '../.env', quiet: true });
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const connectDB = require('./Config/appConfig');
@@ -21,7 +21,7 @@ app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
 app.use('/api', apiRoutes);
 
 // Start Server
-if (process.env.NODE_ENV !== 'production') {
+if (process.env.NODE_ENV !== 'production' && require.main === module) {
     app.listen(PORT, () => {
         console.log(`Server running on port ${PORT}`);
     });

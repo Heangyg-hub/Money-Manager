@@ -8,7 +8,7 @@ const connectDB = async () => {
         console.log('MongoDB Connected to Manage_Money database...');
     } catch (err) {
         console.error('MongoDB connection error:', err.message);
-        process.exit(1);
+        // Do not process.exit(1) in a serverless environment
     }
 };
 
