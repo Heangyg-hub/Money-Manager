@@ -1,0 +1,14 @@
+const mongoose = require('mongoose');
+
+const CurrencyBankSchema = new mongoose.Schema({
+    id: { type: Number, required: true, unique: true },
+    label: { type: String, required: true },          // e.g. "Period A savings"
+    amount: { type: Number, required: true },          // USD amount deposited
+    originalAmount: { type: Number },
+    originalCurrency: { type: String, default: 'USD' },
+    note: { type: String, default: '' },               // optional user note
+    date: { type: String, required: true },            // ISO date string
+    periodLabel: { type: String, default: '' },        // e.g. "Period A (10th–24th)"
+}, { timestamps: true });
+
+module.exports = mongoose.model('CurrencyBank', CurrencyBankSchema);
