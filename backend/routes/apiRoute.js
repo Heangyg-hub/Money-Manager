@@ -22,7 +22,8 @@ const diskStorage = multer.diskStorage({
 const diskUpload = multer({ storage: diskStorage });
 
 // Use local disk if no token is found (Local Dev), otherwise use Memory for Blob upload
-const isProd = process.env.BLOB_READ_WRITE_TOKEN ? true : false;
+const blobToken = process.env.QBMVCRK27_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN;
+const isProd = blobToken ? true : false;
 const upload = isProd ? memoryUpload : diskUpload;
 
 // Upload route
@@ -34,7 +35,7 @@ router.post('/upload', upload.single('image'), async (req, res) => {
       // Upload to Vercel Blob
       const blob = await put(req.file.originalname, req.file.buffer, {
         access: 'public',
-        token: process.env.BLOB_READ_WRITE_TOKEN
+        token: blobToken
       });
       return res.json({ imageUrl: blob.url });
     } catch (err) {

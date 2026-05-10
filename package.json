@@ -11,13 +11,14 @@
     "server": "cd backend && npm run dev"
   },
   "dependencies": {
-    "react": "^19.2.5",
-    "react-dom": "^19.2.5",
-    "express": "^5.2.1",
-    "mongoose": "^9.6.2",
+    "@vercel/blob": "^2.3.3",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
-    "multer": "^2.1.1"
+    "express": "^5.2.1",
+    "mongoose": "^9.6.2",
+    "multer": "^2.1.1",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
