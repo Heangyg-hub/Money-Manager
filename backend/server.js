@@ -19,6 +19,7 @@ app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
 
 // Routes
 app.use('/api', apiRoutes);
+app.use('/', apiRoutes); // Fallback for Vercel experimental services which may strip the /api prefix
 
 // Start Server
 if (process.env.NODE_ENV !== 'production' && require.main === module) {
