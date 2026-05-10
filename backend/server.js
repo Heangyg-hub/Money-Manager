@@ -21,6 +21,10 @@ app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
 app.use('/api', apiRoutes);
 
 // Start Server
-app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
-});
+if (process.env.NODE_ENV !== 'production') {
+    app.listen(PORT, () => {
+        console.log(`Server running on port ${PORT}`);
+    });
+}
+
+module.exports = app;
