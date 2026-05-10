@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, Fragment } from 'react'
 import SalarySetup, { getBimonthlyPeriod } from '../components/SalarySetup'
 import { DonutChart, WeeklyBarChart } from '../components/Charts'
 import CATEGORIES from '../components/categories'
@@ -71,6 +71,53 @@ function BudgetCard({ type, label, icon, targetPct, allocated, spent, symbol, sh
         <div className={`progress-fill ${isOver ? 'over' : type}`} style={{ width: `${fillPct}%` }} />
         <div className="progress-target-marker" style={{ left: '100%' }} />
       </div>
+    </div>
+  )
+}
+
+function BudgetCardSkeleton() {
+  return (
+    <div className="budget-card skeleton-card">
+      <div className="budget-card-header">
+        <div style={{ flex: 1 }}>
+          <div className="skeleton skeleton-text" style={{ width: '40%' }}></div>
+          <div className="skeleton skeleton-text" style={{ width: '60%', height: '10px' }}></div>
+        </div>
+        <div className="skeleton skeleton-circle"></div>
+      </div>
+      <div className="skeleton skeleton-title" style={{ width: '70%', height: '36px', marginBottom: '20px' }}></div>
+      <div className="skeleton skeleton-text" style={{ width: '50%' }}></div>
+      <div className="budget-card-progress-row" style={{ marginTop: '16px' }}>
+        <div className="skeleton skeleton-text" style={{ width: '30%', marginBottom: 0 }}></div>
+        <div className="skeleton skeleton-text" style={{ width: '40%', height: '20px', borderRadius: '10px', marginBottom: 0 }}></div>
+      </div>
+      <div className="skeleton" style={{ height: '6px', width: '100%', borderRadius: '3px' }}></div>
+    </div>
+  )
+}
+
+function SummaryBarSkeleton() {
+  return (
+    <div className="summary-bar" style={{ opacity: 0.7 }}>
+      {[1, 2, 3, 4, 5].map(i => (
+        <Fragment key={i}>
+          <div className="summary-item" style={{ flex: 1 }}>
+            <div className="skeleton skeleton-text" style={{ width: '60%', height: '10px' }}></div>
+            <div className="skeleton skeleton-text" style={{ width: '80%', height: '18px' }}></div>
+          </div>
+          {i < 5 && <div className="summary-divider" />}
+        </Fragment>
+      ))}
+    </div>
+  )
+}
+
+function ChartSkeleton() {
+  return (
+    <div className="chart-card skeleton-card">
+      <div className="skeleton skeleton-title" style={{ width: '40%' }}></div>
+      <div className="skeleton skeleton-text" style={{ width: '60%', marginBottom: '24px' }}></div>
+      <div className="skeleton" style={{ width: '100%', height: '180px', borderRadius: '12px' }}></div>
     </div>
   )
 }
@@ -238,6 +285,7 @@ export default function HomePage() {
   /* form state */
   const [form, setForm] = useState({ desc: '', amount: '', currency: 'USD', category: 'groceries', date: todayISO() })
   const [adding, setAdding] = useState(false)
+  const [loading, setLoading] = useState(true)
 
   const { notifs, push } = useNotifications()
 
@@ -281,6 +329,7 @@ export default function HomePage() {
   /* load from API */
   useEffect(() => {
     async function fetchData() {
+      setLoading(true)
       try {
         const expensesRes = await fetch('/api/expenses')
         if (expensesRes.ok) {
@@ -290,6 +339,8 @@ export default function HomePage() {
         await fetchSalary(month, year)
       } catch (err) {
         console.error('Failed to fetch data:', err)
+      } finally {
+        setTimeout(() => setLoading(false), 800) // Slight delay for smooth transition
       }
     }
     fetchData()
@@ -641,14 +692,18 @@ export default function HomePage() {
           <div className="dashboard-view">
 
             {/* SUMMARY BAR */}
-            {salary > 0 && (
-              <SummaryBar
-                totalBudget={salary} totalSpent={totalSpent} remaining={remaining}
-                symbol={symbol} dailyBudget={dailyBudget} daysLeft={daysLeft}
-                totalPeriodDays={totalPeriodDays}
-                periodLabel={periodInfo?.label} isBimonthly={isBimonthly}
-                showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate}
-              />
+            {loading ? (
+              <SummaryBarSkeleton />
+            ) : (
+              salary > 0 && (
+                <SummaryBar
+                  totalBudget={salary} totalSpent={totalSpent} remaining={remaining}
+                  symbol={symbol} dailyBudget={dailyBudget} daysLeft={daysLeft}
+                  totalPeriodDays={totalPeriodDays}
+                  periodLabel={periodInfo?.label} isBimonthly={isBimonthly}
+                  showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate}
+                />
+              )
             )}
 
 
@@ -657,11 +712,11 @@ export default function HomePage() {
               <div className="section-header-row">
                 <p className="section-title" style={{ marginBottom: 0 }}>
                   Budget Overview
-                  {isBimonthly && periodInfo && (
+                  {!loading && isBimonthly && periodInfo && (
                     <span className="section-period-tag">{periodInfo.label}</span>
                   )}
                 </p>
-                {Math.max(0, remaining) > 0 && (
+                {!loading && Math.max(0, remaining) > 0 && (
                   <div className="dashboard-leftover-badge">
                     <span className="leftover-label">💰 Leftover:</span>
                     <span className="leftover-amount">{fmtAmount(Math.max(0, remaining), symbol)}</span>
@@ -672,15 +727,25 @@ export default function HomePage() {
                 )}
               </div>
               <div className="budget-cards-grid">
-                <BudgetCard type="needs" label="Needs" icon="🏠" targetPct={50}
-                  allocated={allocated.needs} spent={spent.needs} symbol={symbol}
-                  showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate} />
-                <BudgetCard type="wants" label="Wants" icon="🎉" targetPct={30}
-                  allocated={allocated.wants} spent={spent.wants} symbol={symbol}
-                  showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate} />
-                <BudgetCard type="savings" label="Savings & Debt" icon="🏦" targetPct={20}
-                  allocated={allocated.savings} spent={spent.savings} symbol={symbol}
-                  showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate} />
+                {loading ? (
+                  <>
+                    <BudgetCardSkeleton />
+                    <BudgetCardSkeleton />
+                    <BudgetCardSkeleton />
+                  </>
+                ) : (
+                  <>
+                    <BudgetCard type="needs" label="Needs" icon="🏠" targetPct={50}
+                      allocated={allocated.needs} spent={spent.needs} symbol={symbol}
+                      showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate} />
+                    <BudgetCard type="wants" label="Wants" icon="🎉" targetPct={30}
+                      allocated={allocated.wants} spent={spent.wants} symbol={symbol}
+                      showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate} />
+                    <BudgetCard type="savings" label="Savings & Debt" icon="🏦" targetPct={20}
+                      allocated={allocated.savings} spent={spent.savings} symbol={symbol}
+                      showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate} />
+                  </>
+                )}
               </div>
             </div>
 
@@ -688,19 +753,28 @@ export default function HomePage() {
             <div>
               <p className="section-title">Analytics</p>
               <div className="charts-grid">
-                <div className="chart-card">
-                  <div className="chart-card-title">Budget Breakdown</div>
-                  <div className="chart-card-sub">50/30/20 Rule Distribution</div>
-                  <DonutChart
-                    needs={spent.needs} wants={spent.wants} savings={spent.savings}
-                    total={totalSpent} symbol={symbol}
-                  />
-                </div>
-                <div className="chart-card">
-                  <div className="chart-card-title">Weekly Spending</div>
-                  <div className="chart-card-sub">Breakdown by category</div>
-                  <WeeklyBarChart expenses={activeExpenses} periodStart={isBimonthly && periodInfo ? periodInfo.start : null} />
-                </div>
+                {loading ? (
+                  <>
+                    <ChartSkeleton />
+                    <ChartSkeleton />
+                  </>
+                ) : (
+                  <>
+                    <div className="chart-card">
+                      <div className="chart-card-title">Budget Breakdown</div>
+                      <div className="chart-card-sub">50/30/20 Rule Distribution</div>
+                      <DonutChart
+                        needs={spent.needs} wants={spent.wants} savings={spent.savings}
+                        total={totalSpent} symbol={symbol}
+                      />
+                    </div>
+                    <div className="chart-card">
+                      <div className="chart-card-title">Weekly Spending</div>
+                      <div className="chart-card-sub">Breakdown by category</div>
+                      <WeeklyBarChart expenses={activeExpenses} periodStart={isBimonthly && periodInfo ? periodInfo.start : null} />
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
