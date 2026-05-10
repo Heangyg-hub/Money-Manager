@@ -280,7 +280,11 @@ export default function HomePage() {
   const [editingId, setEditingId] = useState(null)
   const [editValues, setEditValues] = useState({})
   const [expenseTab, setExpenseTab] = useState('list')
-  const [activeView, setActiveView] = useState('dashboard')
+  const [activeView, setActiveView] = useState(() => localStorage.getItem('activeView') || 'dashboard')
+
+  useEffect(() => {
+    localStorage.setItem('activeView', activeView)
+  }, [activeView])
   
   /* form state */
   const [form, setForm] = useState({ desc: '', amount: '', currency: 'USD', category: 'groceries', date: todayISO() })
