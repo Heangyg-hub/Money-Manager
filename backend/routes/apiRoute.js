@@ -4,8 +4,14 @@ const { ExpenseController, SalaryController, CurrencyBankController, GoalControl
 const multer = require('multer');
 const path = require('path');
 
-// Multer Config
-const storage = multer.diskStorage({
+const { put } = require('@vercel/blob');
+
+// 1. Memory Storage (for Vercel/Production)
+const memoryStorage = multer.memoryStorage();
+const memoryUpload = multer({ storage: memoryStorage });
+
+// 2. Disk Storage (for Local Development)
+const diskStorage = multer.diskStorage({
   destination: (req, file, cb) => {
     cb(null, 'public/uploads/');
   },
@@ -13,11 +19,31 @@ const storage = multer.diskStorage({
     cb(null, Date.now() + path.extname(file.originalname));
   }
 });
-const upload = multer({ storage: storage });
+const diskUpload = multer({ storage: diskStorage });
+
+// Use local disk if no token is found (Local Dev), otherwise use Memory for Blob upload
+const isProd = process.env.BLOB_READ_WRITE_TOKEN ? true : false;
+const upload = isProd ? memoryUpload : diskUpload;
 
 // Upload route
-router.post('/upload', upload.single('image'), (req, res) => {
+router.post('/upload', upload.single('image'), async (req, res) => {
   if (!req.file) return res.status(400).json({ message: 'No file uploaded' });
+
+  if (isProd) {
+    try {
+      // Upload to Vercel Blob
+      const blob = await put(req.file.originalname, req.file.buffer, {
+        access: 'public',
+        token: process.env.BLOB_READ_WRITE_TOKEN
+      });
+      return res.json({ imageUrl: blob.url });
+    } catch (err) {
+      console.error('Blob upload error:', err);
+      return res.status(500).json({ message: 'Upload failed' });
+    }
+  }
+
+  // Local storage response
   res.json({ imageUrl: `/uploads/${req.file.filename}` });
 });
 

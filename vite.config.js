@@ -10,16 +10,16 @@ export default defineConfig({
   ],
   server: {
     https: true,
-    host: '0.0.0.0',   // expose on all network interfaces (LAN access)
+    host: 'localhost',
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://192.168.1.160:5000',
+        target: 'http://localhost:5000',
         changeOrigin: true,
         secure: false
       },
       '/uploads': {
-        target: 'http://192.168.1.160:5000',
+        target: 'http://localhost:5000',
         changeOrigin: true,
         secure: false
       }
