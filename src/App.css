@@ -1216,63 +1216,8 @@
    TABLET  640px – 1023px
    Sidebar collapses to icon-rail (64px)
    ============================================= */
-@media (max-width: 1023px) and (min-width: 640px) {
-  .main-content {
-    padding: 24px 24px 90px;
-  }
-
-  /* Budget cards: 2 columns on tablet */
-  .budget-cards-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  /* Charts: stack on tablet */
-  .charts-grid {
-    grid-template-columns: 1fr;
-  }
-
-  /* Paycheck plan: 2 columns */
-  .paycheck-plan-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  /* Header: adjust font */
-  .header-title {
-    font-size: 28px;
-  }
-
-  .header-inner {
-    gap: 16px;
-  }
-
-  /* Summary bar: wrap on tablet */
-  .summary-bar {
-    gap: 12px;
-  }
-
-  .summary-item-value {
-    font-size: 17px;
-  }
-
-  /* Expense tab switcher: full-width on tablet */
-  .expenses-view-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .expense-tab-switcher {
-    width: 100%;
-  }
-
-  .expense-tab-btn {
-    flex: 1;
-    text-align: center;
-    justify-content: center;
-  }
-}
-
 /* =============================================
-   MOBILE  < 640px
+   MOBILE & TABLET BASE  (< 1024px)
    Sidebar hidden → bottom nav visible
    ============================================= */
 @media (max-width: 1023px) {
@@ -1349,6 +1294,86 @@
     font-size: 11px;
     font-weight: 500;
     line-height: 1;
+  }
+}
+
+/* =============================================
+   TABLET SPECIFIC (640px – 1023px)
+   ============================================= */
+@media (max-width: 1023px) and (min-width: 640px) {
+  .main-content {
+    padding: 24px 24px 90px;
+  }
+
+  /* Budget cards: 2 columns on tablet */
+  .budget-cards-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* Charts: stack on tablet */
+  .charts-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Paycheck plan: 2 columns */
+  .paycheck-plan-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* Header: adjust font */
+  .header-title {
+    font-size: 28px;
+  }
+
+  .header-inner {
+    gap: 16px;
+  }
+
+  /* Summary bar: wrap on tablet */
+  .summary-bar {
+    gap: 12px;
+  }
+
+  .summary-item-value {
+    font-size: 17px;
+  }
+
+  /* Expense tab switcher: full-width on tablet */
+  .expenses-view-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .expense-tab-switcher {
+    width: 100%;
+  }
+
+  .expense-tab-btn {
+    flex: 1;
+    text-align: center;
+    justify-content: center;
+  }
+
+  /* Bottom nav: fit width on tablet */
+  .mobile-bottom-nav {
+    justify-content: space-around;
+    padding: 8px 16px env(safe-area-inset-bottom, 8px);
+    overflow-x: hidden; /* no scroll needed on tablet */
+  }
+
+  .mobile-nav-btn {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 2px;
+  }
+
+  .mobile-nav-label {
+    font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    width: 100%;
+    text-align: center;
   }
 }
 
