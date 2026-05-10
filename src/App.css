@@ -1292,19 +1292,28 @@
     background: var(--bg-secondary);
     border-top: 1px solid var(--border-subtle);
     backdrop-filter: blur(16px);
-    padding: 8px 0 env(safe-area-inset-bottom, 8px);
-    gap: 0;
+    padding: 8px 12px env(safe-area-inset-bottom, 8px);
+    gap: 4px;
     box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.4);
+    overflow-x: auto;
+    scrollbar-width: none; /* Hide scrollbar for Firefox */
+    -ms-overflow-style: none;  /* Hide scrollbar for IE/Edge */
+    justify-content: flex-start;
+  }
+
+  .mobile-bottom-nav::-webkit-scrollbar {
+    display: none; /* Hide scrollbar for Chrome/Safari */
   }
 
   .mobile-nav-btn {
-    flex: 1;
+    flex: 0 0 auto;
+    min-width: 72px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 4px;
-    padding: 8px 12px;
+    padding: 8px 4px;
     background: transparent;
     color: var(--text-muted);
     border: none;
