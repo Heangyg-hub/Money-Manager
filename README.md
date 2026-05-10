@@ -1,16 +1,8 @@
-# React + Vite
+# Manage-Money
+This project is a Money Management System developed to help users track and manage their daily income and expenses. It also supports the 50/30/20 budgeting rule to encourage smarter spending and saving habits. The main objective is to help users control their finances, reduce unnecessary expenses, and improve financial planning.
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
-
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Features
+- **50/30/20 Rule Tracking**: Automatically categorize spending into Needs, Wants, and Savings.
+- **Dynamic Dashboard**: Real-time analytics and charts for financial insights.
+- **Currency Support**: Handle multiple currencies including USD and KHR.
+- **Premium Design**: Modern, responsive UI with a clean dark mode.
