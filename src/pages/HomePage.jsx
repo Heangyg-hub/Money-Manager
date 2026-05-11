@@ -28,7 +28,7 @@ function todayISO() {
 }
 
 /* ── BudgetCard ── */
-function BudgetCard({ type, label, icon, targetPct, allocated, spent, symbol, showKHR, khrRate }) {
+function BudgetCard({ type, label, icon, targetPct, allocated, spent, symbol, showKHR, khrRate, hideSalary }) {
   const pct = allocated > 0 ? (spent / allocated) * 100 : 0
   const fillPct = Math.min(pct, 100)
   const isOver = pct > 100
@@ -46,7 +46,7 @@ function BudgetCard({ type, label, icon, targetPct, allocated, spent, symbol, sh
         </div>
         <div className="budget-card-icon">{icon}</div>
       </div>
-      <div className="budget-card-amount">{fmtAmount(spent, symbol)}</div>
+      <div className="budget-card-amount">{hideSalary ? '••••' : fmtAmount(spent, symbol)}</div>
       {showKHR && khrRate > 0 && (
         <div className="khr-sub">{fmtKHR(spent, khrRate)}</div>
       )}
@@ -54,8 +54,8 @@ function BudgetCard({ type, label, icon, targetPct, allocated, spent, symbol, sh
 
         {allocated - spent > 0 && (
           <div style={{ color: '#10b981', fontWeight: 600, fontSize: '12px' }}>
-            Leftover: {fmtAmount(allocated - spent, symbol)}
-            {showKHR && khrRate > 0 && (
+            Leftover: {hideSalary ? '••••' : fmtAmount(allocated - spent, symbol)}
+            {showKHR && khrRate > 0 && !hideSalary && (
               <span className="khr-sub-inline" style={{ color: '#d4a843', marginLeft: '4px' }}>
                 ≈ {fmtKHR(allocated - spent, khrRate)}
               </span>
@@ -152,7 +152,7 @@ function ConfirmDialog({ message, onConfirm, onCancel }) {
 }
 
 /* ── PaycheckPlanPanel ── */
-function PaycheckPlanPanel({ salary, symbol, totalPeriodDays, isBimonthly, periodInfo, showKHR, khrRate }) {
+function PaycheckPlanPanel({ salary, symbol, totalPeriodDays, isBimonthly, periodInfo, showKHR, khrRate, hideSalary }) {
   const needs = salary * 0.5
   const wants = salary * 0.3
   const savings = salary * 0.2
@@ -185,20 +185,20 @@ function PaycheckPlanPanel({ salary, symbol, totalPeriodDays, isBimonthly, perio
               <span className="paycheck-bucket-emoji">{b.emoji}</span>
               <span className="paycheck-bucket-label">{b.label} ({b.pct}%)</span>
             </div>
-            <div className="paycheck-bucket-amount">{fmtAmount(b.amount, symbol)}</div>
-            {showKHR && khrRate > 0 && (
+            <div className="paycheck-bucket-amount">{hideSalary ? '••••' : fmtAmount(b.amount, symbol)}</div>
+            {showKHR && khrRate > 0 && !hideSalary && (
               <div className="paycheck-bucket-khr">{Math.round(b.amount * khrRate).toLocaleString()}៛</div>
             )}
             <div className="paycheck-bucket-daily">
               <span className="daily-tag">Daily limit</span>
-              <span className={`daily-value ${b.type}-color`}>{fmtAmount(b.daily, symbol)}</span>
+              <span className={`daily-value ${b.type}-color`}>{hideSalary ? '••••' : fmtAmount(b.daily, symbol)}</span>
             </div>
           </div>
         ))}
       </div>
       <div className="paycheck-plan-footer">
         💡 {isBimonthly ? 'Period' : 'Monthly'} daily budget:
-        <strong>{fmtAmount(dailyTotal, symbol)} / day</strong>
+        <strong>{hideSalary ? '••••' : fmtAmount(dailyTotal, symbol)} / day</strong>
         <span className="paycheck-plan-footer-note">(~{days} days {isBimonthly ? 'per period' : 'this month'})</span>
       </div>
     </div>
@@ -206,9 +206,9 @@ function PaycheckPlanPanel({ salary, symbol, totalPeriodDays, isBimonthly, perio
 }
 
 
-function SummaryBar({ totalBudget, totalSpent, remaining, symbol, dailyBudget, daysLeft, totalPeriodDays, periodLabel, isBimonthly, showKHR, khrRate }) {
+function SummaryBar({ totalBudget, totalSpent, remaining, symbol, dailyBudget, daysLeft, totalPeriodDays, periodLabel, isBimonthly, showKHR, khrRate, hideSalary }) {
   const isNeg = remaining < 0
-  const sub = (v) => showKHR && khrRate > 0 ? <div className="khr-sub-sm">{fmtKHR(v, khrRate)}</div> : null
+  const sub = (v) => showKHR && khrRate > 0 && !hideSalary ? <div className="khr-sub-sm">{fmtKHR(v, khrRate)}</div> : null
   const dayNumber = totalPeriodDays > 0 ? totalPeriodDays - daysLeft + 1 : null
   return (
     <div className="summary-bar">
@@ -220,25 +220,25 @@ function SummaryBar({ totalBudget, totalSpent, remaining, symbol, dailyBudget, d
       )}
       <div className="summary-item">
         <div className="summary-item-label">{isBimonthly ? 'Period Budget' : 'Monthly Budget'}</div>
-        <div className="summary-item-value">{fmtAmount(totalBudget, symbol)}</div>
+        <div className="summary-item-value">{hideSalary ? '••••' : fmtAmount(totalBudget, symbol)}</div>
         {sub(totalBudget)}
       </div>
       <div className="summary-divider" />
       <div className="summary-item">
         <div className="summary-item-label">Total Spent</div>
-        <div className="summary-item-value">{fmtAmount(totalSpent, symbol)}</div>
+        <div className="summary-item-value">{hideSalary ? '••••' : fmtAmount(totalSpent, symbol)}</div>
         {sub(totalSpent)}
       </div>
       <div className="summary-divider" />
       <div className="summary-item">
         <div className="summary-item-label">Remaining</div>
-        <div className={`summary-item-value ${isNeg ? 'negative' : 'positive'}`}>{fmtAmount(remaining, symbol)}</div>
+        <div className={`summary-item-value ${isNeg ? 'negative' : 'positive'}`}>{hideSalary ? '••••' : fmtAmount(remaining, symbol)}</div>
         {sub(remaining)}
       </div>
       <div className="summary-divider" />
       <div className="summary-item">
         <div className="summary-item-label">Daily Budget</div>
-        <div className="summary-item-value">{fmtAmount(dailyBudget, symbol)}</div>
+        <div className="summary-item-value">{hideSalary ? '••••' : fmtAmount(dailyBudget, symbol)}</div>
         {sub(dailyBudget)}
       </div>
       <div className="summary-divider" />
@@ -281,10 +281,15 @@ export default function HomePage() {
   const [editValues, setEditValues] = useState({})
   const [expenseTab, setExpenseTab] = useState('list')
   const [activeView, setActiveView] = useState(() => localStorage.getItem('activeView') || 'dashboard')
+  const [hideSalary, setHideSalary] = useState(() => localStorage.getItem('hideSalary') === 'true')
 
   useEffect(() => {
     localStorage.setItem('activeView', activeView)
   }, [activeView])
+
+  useEffect(() => {
+    localStorage.setItem('hideSalary', hideSalary)
+  }, [hideSalary])
   
   /* form state */
   const [form, setForm] = useState({ desc: '', amount: '', currency: 'USD', category: 'groceries', date: todayISO() })
@@ -677,14 +682,34 @@ export default function HomePage() {
                   )}
                 <div className="budget-input-group">
                   <label className="budget-input-label">Salary</label>
-                  <SalarySetup
-                    salary={salaryInfo.salary}
-                    currency={salaryInfo.currency}
-                    payrollType={salaryInfo.payrollType}
-                    showKHR={salaryInfo.showKHR}
-                    khrRate={salaryInfo.khrRate}
-                    onSave={handleSalarySave}
-                  />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <SalarySetup
+                      salary={salaryInfo.salary}
+                      currency={salaryInfo.currency}
+                      payrollType={salaryInfo.payrollType}
+                      showKHR={salaryInfo.showKHR}
+                      khrRate={salaryInfo.khrRate}
+                      onSave={handleSalarySave}
+                      hideSalary={hideSalary}
+                    />
+                    <button 
+                      className="hide-salary-toggle"
+                      onClick={() => setHideSalary(!hideSalary)}
+                      title={hideSalary ? "Show Salary" : "Hide Salary"}
+                    >
+                      {hideSalary ? (
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                          <line x1="1" y1="1" x2="23" y2="23"></line>
+                        </svg>
+                      ) : (
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                          <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -700,13 +725,14 @@ export default function HomePage() {
               <SummaryBarSkeleton />
             ) : (
               salary > 0 && (
-                <SummaryBar
-                  totalBudget={salary} totalSpent={totalSpent} remaining={remaining}
-                  symbol={symbol} dailyBudget={dailyBudget} daysLeft={daysLeft}
-                  totalPeriodDays={totalPeriodDays}
-                  periodLabel={periodInfo?.label} isBimonthly={isBimonthly}
-                  showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate}
-                />
+                  <SummaryBar
+                    totalBudget={salary} totalSpent={totalSpent} remaining={remaining}
+                    symbol={symbol} dailyBudget={dailyBudget} daysLeft={daysLeft}
+                    totalPeriodDays={totalPeriodDays}
+                    periodLabel={periodInfo?.label} isBimonthly={isBimonthly}
+                    showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate}
+                    hideSalary={hideSalary}
+                  />
               )
             )}
 
@@ -723,8 +749,10 @@ export default function HomePage() {
                 {!loading && Math.max(0, remaining) > 0 && (
                   <div className="dashboard-leftover-badge">
                     <span className="leftover-label">💰 Leftover:</span>
-                    <span className="leftover-amount">{fmtAmount(Math.max(0, remaining), symbol)}</span>
-                    {salaryInfo.showKHR && salaryInfo.khrRate > 0 && (
+                    <span className="leftover-amount">
+                      {hideSalary ? '••••' : fmtAmount(Math.max(0, remaining), symbol)}
+                    </span>
+                    {salaryInfo.showKHR && salaryInfo.khrRate > 0 && !hideSalary && (
                       <span className="leftover-khr">≈ {fmtKHR(Math.max(0, remaining), salaryInfo.khrRate)}</span>
                     )}
                   </div>
@@ -741,13 +769,13 @@ export default function HomePage() {
                   <>
                     <BudgetCard type="needs" label="Needs" icon="🏠" targetPct={50}
                       allocated={allocated.needs} spent={spent.needs} symbol={symbol}
-                      showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate} />
+                      showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate} hideSalary={hideSalary} />
                     <BudgetCard type="wants" label="Wants" icon="🎉" targetPct={30}
                       allocated={allocated.wants} spent={spent.wants} symbol={symbol}
-                      showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate} />
+                      showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate} hideSalary={hideSalary} />
                     <BudgetCard type="savings" label="Savings & Debt" icon="🏦" targetPct={20}
                       allocated={allocated.savings} spent={spent.savings} symbol={symbol}
-                      showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate} />
+                      showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate} hideSalary={hideSalary} />
                   </>
                 )}
               </div>
@@ -769,13 +797,13 @@ export default function HomePage() {
                       <div className="chart-card-sub">50/30/20 Rule Distribution</div>
                       <DonutChart
                         needs={spent.needs} wants={spent.wants} savings={spent.savings}
-                        total={totalSpent} symbol={symbol}
+                        total={totalSpent} symbol={symbol} hideSalary={hideSalary}
                       />
                     </div>
                     <div className="chart-card">
                       <div className="chart-card-title">Weekly Spending</div>
                       <div className="chart-card-sub">Breakdown by category</div>
-                      <WeeklyBarChart expenses={activeExpenses} periodStart={isBimonthly && periodInfo ? periodInfo.start : null} />
+                      <WeeklyBarChart expenses={activeExpenses} periodStart={isBimonthly && periodInfo ? periodInfo.start : null} hideSalary={hideSalary} />
                     </div>
                   </>
                 )}

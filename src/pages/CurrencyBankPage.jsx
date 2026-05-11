@@ -47,7 +47,20 @@ function ConfirmDialog({ message, onConfirm, onCancel }) {
 }
 
 /* ── Leftover Summary Panel ── */
-function LeftoverPanel({ allocated, spent, remaining, salary, symbol, showKHR, khrRate, periodInfo, isBimonthly, onQuickDeposit }) {
+function LeftoverPanel({
+  allocated,
+  spent,
+  remaining,
+  salary,
+  symbol,
+  showKHR,
+  khrRate,
+  periodInfo,
+  isBimonthly,
+  periodDepositedTotal = 0,
+  periodDepositedByCategory = {},
+  onQuickDeposit
+}) {
   if (!salary || salary <= 0) return null
 
   const categories = [
@@ -80,7 +93,7 @@ function LeftoverPanel({ allocated, spent, remaining, salary, symbol, showKHR, k
     },
   ]
 
-  const totalLeftover = Math.max(0, remaining)
+  const totalLeftover = Math.max(0, remaining - periodDepositedTotal)
 
   return (
     <div className="bank-leftover-panel">
@@ -99,7 +112,9 @@ function LeftoverPanel({ allocated, spent, remaining, salary, symbol, showKHR, k
       {/* Per-category breakdown */}
       <div className="bank-leftover-grid">
         {categories.map(cat => {
-          const leftover = Math.max(0, cat.allocated - cat.spent)
+          const leftoverRaw = Math.max(0, cat.allocated - cat.spent)
+          const depositedForCategory = Number(periodDepositedByCategory?.[cat.id] || 0)
+          const leftover = Math.max(0, leftoverRaw - depositedForCategory)
           const usedPct = cat.allocated > 0 ? Math.min(100, (cat.spent / cat.allocated) * 100) : 0
           const isOver = cat.spent > cat.allocated
 
@@ -135,6 +150,11 @@ function LeftoverPanel({ allocated, spent, remaining, salary, symbol, showKHR, k
                   <div className="bank-leftover-card-val bank-leftover-highlight">
                     {fmtAmount(leftover, symbol)}
                   </div>
+                  {depositedForCategory > 0 && (
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                      Deposited this period: {fmtAmount(depositedForCategory, symbol)}
+                    </div>
+                  )}
                   {showKHR && khrRate > 0 && (
                     <div style={{ fontSize: 11, color: '#d4a843' }}>{fmtKHR(leftover, khrRate)}</div>
                   )}
@@ -162,6 +182,11 @@ function LeftoverPanel({ allocated, spent, remaining, salary, symbol, showKHR, k
       <div className="bank-leftover-total">
         <div className="bank-leftover-total-left">
           <span className="bank-leftover-total-label">Total Unspent Budget</span>
+          {periodDepositedTotal > 0 && (
+            <span className="bank-leftover-total-khr" style={{ color: 'var(--text-muted)' }}>
+              Deposited this period: {fmtAmount(periodDepositedTotal, symbol)}
+            </span>
+          )}
           {showKHR && khrRate > 0 && (
             <span className="bank-leftover-total-khr">{fmtKHR(totalLeftover, khrRate)}</span>
           )}
@@ -230,6 +255,27 @@ export default function CurrencyBankPage({
   }, [])
 
   const totalDeposited = entries.reduce((s, e) => s + e.amount, 0)
+  const currentPeriodLabel = isBimonthly && periodInfo?.label ? periodInfo.label : ''
+
+  const detectDepositCategory = useCallback((entry) => {
+    const text = `${entry?.label || ''} ${entry?.note || ''}`.toLowerCase()
+    if (text.includes('all categories')) return 'all'
+    if (text.includes('needs')) return 'needs'
+    if (text.includes('wants')) return 'wants'
+    if (text.includes('savings') || text.includes('debt')) return 'savings'
+    return null
+  }, [])
+
+  const periodEntries = currentPeriodLabel
+    ? entries.filter(e => (e?.periodLabel || '').trim() === currentPeriodLabel)
+    : []
+  const periodDepositedTotal = periodEntries.reduce((sum, e) => sum + (Number(e.amount) || 0), 0)
+  const periodDepositedByCategory = periodEntries.reduce((acc, e) => {
+    const category = detectDepositCategory(e)
+    if (!category || category === 'all') return acc
+    acc[category] = (acc[category] || 0) + (Number(e.amount) || 0)
+    return acc
+  }, { needs: 0, wants: 0, savings: 0 })
 
   /* quick-deposit pre-fill from leftover panel */
   function handleQuickDeposit(cat, leftover) {
@@ -382,6 +428,8 @@ export default function CurrencyBankPage({
         khrRate={khrRate}
         periodInfo={periodInfo}
         isBimonthly={isBimonthly}
+        periodDepositedTotal={periodDepositedTotal}
+        periodDepositedByCategory={periodDepositedByCategory}
         onQuickDeposit={handleQuickDeposit}
       />
 

@@ -58,7 +58,7 @@ const KHR_RATES = {
   MYR: 900,  VND: 0.16, KHR: 1,
 }
 
-export default function SalarySetup({ salary, currency, payrollType, showKHR: initialShowKHR, khrRate: initialKhrRate, onSave }) {
+export default function SalarySetup({ salary, currency, payrollType, showKHR: initialShowKHR, khrRate: initialKhrRate, onSave, hideSalary }) {
   const [localSalary, setLocalSalary]         = useState(salary || '')
   const [localCurrency, setLocalCurrency]     = useState(currency || 'USD')
   const [localPayroll, setLocalPayroll]       = useState(payrollType || 'monthly')
@@ -117,7 +117,7 @@ export default function SalarySetup({ salary, currency, payrollType, showKHR: in
     <>
       <button className="salary-setup-btn" onClick={() => setShow(true)} id="btn-salary-setup">
         <span>💼</span>
-        <span>{salary ? `${cur.symbol}${Number(salary).toLocaleString()}` : 'Set Salary'}</span>
+        <span>{salary ? (hideSalary ? '••••' : `${cur.symbol}${Number(salary).toLocaleString()}`) : 'Set Salary'}</span>
         {payrollType === 'bimonthly' && <span className="payroll-badge">×2</span>}
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
@@ -202,7 +202,7 @@ export default function SalarySetup({ salary, currency, payrollType, showKHR: in
                 </div>
                 {isBi && monthly > 0 && (
                   <div className="salary-per-paycheck-note">
-                    Each paycheck: <strong>{fmt(paycheck, cur.symbol)}</strong>
+                    Each paycheck: <strong>{hideSalary ? '••••' : fmt(paycheck, cur.symbol)}</strong>
                   </div>
                 )}
               </div>
