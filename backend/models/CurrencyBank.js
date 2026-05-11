@@ -4,6 +4,26 @@ const CurrencyBankSchema = new mongoose.Schema({
     id: { type: Number, required: true, unique: true },
     label: { type: String, required: true },          // e.g. "Period A savings"
     amount: { type: Number, required: true },          // USD amount deposited
+    transactionType: {
+        type: String,
+        enum: ['deposit', 'withdraw', 'transfer'],
+        default: 'deposit'
+    },
+    walletCategory: {
+        type: String,
+        enum: ['needs', 'wants', 'savings', 'general'],
+        default: 'general'
+    },
+    fromCategory: {
+        type: String,
+        enum: ['needs', 'wants', 'savings', 'general', ''],
+        default: ''
+    },
+    toCategory: {
+        type: String,
+        enum: ['needs', 'wants', 'savings', 'general', ''],
+        default: ''
+    },
     originalAmount: { type: Number },
     originalCurrency: { type: String, default: 'USD' },
     note: { type: String, default: '' },               // optional user note

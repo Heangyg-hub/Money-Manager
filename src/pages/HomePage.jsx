@@ -1041,6 +1041,7 @@ export default function HomePage() {
             remaining={remaining}
             periodInfo={periodInfo}
             isBimonthly={isBimonthly}
+            activePeriodLabel={isBimonthly && periodInfo ? periodInfo.label : `${MONTHS[month]} ${year}`}
             totalPeriodDays={totalPeriodDays}
             daysLeft={daysLeft}
           />

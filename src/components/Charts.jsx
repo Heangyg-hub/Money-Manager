@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 /* ---- SVG Donut Chart ---- */
 export function DonutChart({ needs, wants, savings, total, symbol, hideSalary }) {
   const size = 180
@@ -112,9 +114,28 @@ export function WeeklyBarChart({ expenses, periodStart, hideSalary }) {
   function yPos(val) { return padT + chartH - (val / maxVal) * chartH }
 
   const yTicks = [0, 0.25, 0.5, 0.75, 1].map(f => maxVal * f)
+  const [hoveredBar, setHoveredBar] = useState(null)
+
+  function fmtAmount(value) {
+    if (hideSalary) return '••••'
+    return `$${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  }
+
+  function handleBarHover(event, payload) {
+    const container = event.currentTarget.closest('.bar-chart-container')
+    if (!container) return
+    const rect = container.getBoundingClientRect()
+    const x = event.clientX - rect.left
+    const y = event.clientY - rect.top
+    setHoveredBar({ ...payload, x, y })
+  }
+
+  function handleBarLeave() {
+    setHoveredBar(null)
+  }
 
   return (
-    <div className="bar-chart-container">
+    <div className="bar-chart-container" onMouseLeave={handleBarLeave}>
       <svg viewBox={`0 0 ${W} ${H}`} className="bar-chart-svg" style={{ overflow: 'visible' }}>
         {/* Grid lines */}
         {yTicks.map((tick, i) => (
@@ -139,9 +160,31 @@ export function WeeklyBarChart({ expenses, periodStart, hideSalary }) {
                 const h = (val / maxVal) * chartH
                 const y = yPos(yOff + val)
                 yOff += val
+                const categoryLabel = cat.charAt(0).toUpperCase() + cat.slice(1)
                 return val > 0 ? (
                   <rect key={cat} x={x} y={y} width={barW} height={h}
-                    fill={CATS[cat]} rx="3" opacity="0.9" />
+                    fill={CATS[cat]}
+                    rx="3"
+                    opacity={hoveredBar?.week === weeks[wi] && hoveredBar?.category === categoryLabel ? 1 : 0.9}
+                    className="bar-chart-rect"
+                    style={{ cursor: 'pointer' }}
+                    onMouseMove={(event) => handleBarHover(event, {
+                      week: weeks[wi],
+                      category: categoryLabel,
+                      value: val,
+                      color: CATS[cat],
+                    })}
+                    onMouseEnter={(event) => handleBarHover(event, {
+                      week: weeks[wi],
+                      category: categoryLabel,
+                      value: val,
+                      color: CATS[cat],
+                    })}
+                  >
+                    <title>
+                      {`${weeks[wi]} - ${categoryLabel}: ${fmtAmount(val)}`}
+                    </title>
+                  </rect>
                 ) : null
               })}
               <text x={x + barW / 2} y={H - padB + 18} textAnchor="middle"
@@ -163,6 +206,23 @@ export function WeeklyBarChart({ expenses, periodStart, hideSalary }) {
           </div>
         ))}
       </div>
+
+      {hoveredBar && (
+        <div
+          className="bar-chart-tooltip"
+          style={{
+            left: hoveredBar.x + 12,
+            top: hoveredBar.y - 12,
+          }}
+        >
+          <div className="bar-chart-tooltip-week">{hoveredBar.week}</div>
+          <div className="bar-chart-tooltip-row">
+            <span className="bar-chart-tooltip-dot" style={{ background: hoveredBar.color }} />
+            <span>{hoveredBar.category}</span>
+          </div>
+          <div className="bar-chart-tooltip-value">{fmtAmount(hoveredBar.value)}</div>
+        </div>
+      )}
     </div>
   )
 }

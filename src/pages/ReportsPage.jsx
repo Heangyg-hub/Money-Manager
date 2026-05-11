@@ -32,7 +32,7 @@ export default function ReportsPage() {
         </div>
       </div>
 
-      <div style={{ padding: '0 24px' }}>
+      <div className="reports-content-wrap">
         {periods.length === 0 ? (
           <div className="empty-state">
             <div className="empty-state-icon">📅</div>

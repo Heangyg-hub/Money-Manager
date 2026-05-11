@@ -57,6 +57,7 @@ function LeftoverPanel({
   khrRate,
   periodInfo,
   isBimonthly,
+  availableByCategory = {},
   periodDepositedTotal = 0,
   periodDepositedByCategory = {},
   onQuickDeposit
@@ -93,7 +94,9 @@ function LeftoverPanel({
     },
   ]
 
-  const totalLeftover = Math.max(0, remaining - periodDepositedTotal)
+  const totalLeftover = ['needs', 'wants', 'savings']
+    .reduce((sum, key) => sum + Math.max(0, Number(availableByCategory?.[key] || 0)), 0)
+  const visibleCategories = categories.filter(cat => (Number(availableByCategory?.[cat.id] || 0) > 0))
 
   return (
     <div className="bank-leftover-panel">
@@ -111,10 +114,10 @@ function LeftoverPanel({
 
       {/* Per-category breakdown */}
       <div className="bank-leftover-grid">
-        {categories.map(cat => {
-          const leftoverRaw = Math.max(0, cat.allocated - cat.spent)
+        {visibleCategories.map(cat => {
+          const leftoverRaw = Number(availableByCategory?.[cat.id] ?? Math.max(0, cat.allocated - cat.spent))
           const depositedForCategory = Number(periodDepositedByCategory?.[cat.id] || 0)
-          const leftover = Math.max(0, leftoverRaw - depositedForCategory)
+          const leftover = Math.max(0, leftoverRaw)
           const usedPct = cat.allocated > 0 ? Math.min(100, (cat.spent / cat.allocated) * 100) : 0
           const isOver = cat.spent > cat.allocated
 
@@ -178,6 +181,13 @@ function LeftoverPanel({
         })}
       </div>
 
+      {visibleCategories.length === 0 && (
+        <div className="empty-state" style={{ padding: '18px 16px' }}>
+          <div className="empty-state-title">All leftover already deposited for this period</div>
+          <div className="empty-state-sub">It will show again automatically in the next period/month.</div>
+        </div>
+      )}
+
       {/* Total leftover footer */}
       <div className="bank-leftover-total">
         <div className="bank-leftover-total-left">
@@ -219,9 +229,17 @@ export default function CurrencyBankPage({
   remaining = 0,
   periodInfo = null,
   isBimonthly = false,
+  activePeriodLabel = '',
   totalPeriodDays = 0,
   daysLeft = 0,
 }) {
+  const WALLET_CATEGORIES = [
+    { id: 'needs', label: 'Needs', icon: '🏠' },
+    { id: 'wants', label: 'Wants', icon: '🎉' },
+    { id: 'savings', label: 'Savings & Debt', icon: '🏦' },
+    { id: 'general', label: 'General', icon: '💰' },
+  ]
+
   const symbol   = salaryInfo?.symbol  || '$'
   const khrRate  = salaryInfo?.khrRate || 0
   const showKHR  = salaryInfo?.showKHR || false
@@ -238,9 +256,16 @@ export default function CurrencyBankPage({
 
   const blankForm = {
     label: '', amount: '', inputCurrency: currency,
-    note: '', date: todayISO(), periodLabel: '',
+    note: '', date: todayISO(), periodLabel: '', walletCategory: 'general',
   }
   const [form, setForm] = useState(blankForm)
+  const [transferForm, setTransferForm] = useState({
+    fromCategory: 'general',
+    toCategory: 'savings',
+    amount: '',
+    date: todayISO(),
+    note: '',
+  })
 
   /* fetch entries */
   useEffect(() => {
@@ -254,32 +279,73 @@ export default function CurrencyBankPage({
     load()
   }, [])
 
-  const totalDeposited = entries.reduce((s, e) => s + e.amount, 0)
-  const currentPeriodLabel = isBimonthly && periodInfo?.label ? periodInfo.label : ''
-
   const detectDepositCategory = useCallback((entry) => {
+    if (entry?.walletCategory && entry.walletCategory !== 'general') return entry.walletCategory
     const text = `${entry?.label || ''} ${entry?.note || ''}`.toLowerCase()
-    if (text.includes('all categories')) return 'all'
     if (text.includes('needs')) return 'needs'
     if (text.includes('wants')) return 'wants'
     if (text.includes('savings') || text.includes('debt')) return 'savings'
-    return null
+    return 'general'
   }, [])
 
+  const normalizedEntries = entries.map(e => ({
+    ...e,
+    transactionType: e.transactionType || 'deposit',
+    walletCategory: e.walletCategory || detectDepositCategory(e),
+  }))
+
+  const walletBalances = normalizedEntries.reduce((acc, entry) => {
+    const txType = entry.transactionType || 'deposit'
+    const amount = Number(entry.amount) || 0
+    const category = entry.walletCategory || 'general'
+    if (txType === 'deposit') {
+      acc[category] = (acc[category] || 0) + amount
+    } else if (txType === 'withdraw') {
+      acc[category] = (acc[category] || 0) - amount
+    } else if (txType === 'transfer') {
+      const fromCategory = entry.fromCategory || 'general'
+      const toCategory = entry.toCategory || 'general'
+      acc[fromCategory] = (acc[fromCategory] || 0) - amount
+      acc[toCategory] = (acc[toCategory] || 0) + amount
+    }
+    return acc
+  }, { needs: 0, wants: 0, savings: 0, general: 0 })
+
+  const safeWalletBalances = Object.fromEntries(
+    Object.entries(walletBalances).map(([key, value]) => [key, Math.max(0, value)])
+  )
+  const totalDeposited = Object.values(safeWalletBalances).reduce((sum, amount) => sum + amount, 0)
+  const currentPeriodLabel = (activePeriodLabel || '').trim()
+
   const periodEntries = currentPeriodLabel
-    ? entries.filter(e => (e?.periodLabel || '').trim() === currentPeriodLabel)
+    ? normalizedEntries.filter(e => (e?.periodLabel || '').trim() === currentPeriodLabel && e.transactionType === 'deposit')
     : []
   const periodDepositedTotal = periodEntries.reduce((sum, e) => sum + (Number(e.amount) || 0), 0)
   const periodDepositedByCategory = periodEntries.reduce((acc, e) => {
     const category = detectDepositCategory(e)
-    if (!category || category === 'all') return acc
+    if (!category) return acc
     acc[category] = (acc[category] || 0) + (Number(e.amount) || 0)
     return acc
   }, { needs: 0, wants: 0, savings: 0 })
 
+  const leftoverByCategoryRaw = {
+    needs: Math.max(0, (allocated?.needs || 0) - (spent?.needs || 0)),
+    wants: Math.max(0, (allocated?.wants || 0) - (spent?.wants || 0)),
+    savings: Math.max(0, (allocated?.savings || 0) - (spent?.savings || 0)),
+  }
+
+  const currentPeriodAvailableByCategory = {
+    needs: Math.max(0, leftoverByCategoryRaw.needs - (periodDepositedByCategory.needs || 0)),
+    wants: Math.max(0, leftoverByCategoryRaw.wants - (periodDepositedByCategory.wants || 0)),
+    savings: Math.max(0, leftoverByCategoryRaw.savings - (periodDepositedByCategory.savings || 0)),
+  }
+
   /* quick-deposit pre-fill from leftover panel */
   function handleQuickDeposit(cat, leftover) {
-    const periodTag = isBimonthly && periodInfo ? periodInfo.label : ''
+    const periodTag = currentPeriodLabel
+    const detectedCategory = cat?.id === 'all'
+      ? 'general'
+      : (cat?.id || 'general')
     setForm({
       label: `${cat.label} leftover${periodTag ? ' — ' + periodTag : ''}`,
       amount: String(Number(leftover).toFixed(2)),
@@ -287,6 +353,7 @@ export default function CurrencyBankPage({
       note: `Unspent ${cat.label} budget`,
       date: todayISO(),
       periodLabel: periodTag,
+      walletCategory: detectedCategory,
     })
     setTab('deposit')
   }
@@ -303,17 +370,36 @@ export default function CurrencyBankPage({
     if (form.inputCurrency === 'KHR' && currency === 'USD') finalAmount /= rate
     else if (form.inputCurrency === 'USD' && currency === 'KHR') finalAmount *= rate
 
-    const payload = {
-      id: Date.now(),
-      label: form.label.trim(),
-      amount: finalAmount,
-      originalAmount: Number(form.amount),
-      originalCurrency: form.inputCurrency,
-      note: form.note.trim(),
-      date: form.date,
-      periodLabel: form.periodLabel.trim(),
-    }
     try {
+      const normalizedCategory = form.walletCategory || 'general'
+      const isCurrentPeriodDeposit = Boolean(
+        isBimonthly &&
+        currentPeriodLabel &&
+        form.periodLabel?.trim() === currentPeriodLabel &&
+        ['needs', 'wants', 'savings'].includes(normalizedCategory)
+      )
+      if (isCurrentPeriodDeposit) {
+        const available = Number(currentPeriodAvailableByCategory[normalizedCategory] || 0)
+        if (finalAmount > available + 0.0001) {
+          push(`Only ${fmtAmount(available, symbol)} is available to deposit for ${normalizedCategory} this period.`, 'error')
+          setSaving(false)
+          return
+        }
+      }
+
+      const payload = {
+        id: Date.now(),
+        label: form.label.trim(),
+        amount: finalAmount,
+        transactionType: 'deposit',
+        walletCategory: normalizedCategory,
+        originalAmount: Number(form.amount),
+        originalCurrency: form.inputCurrency,
+        note: form.note.trim(),
+        date: form.date,
+        periodLabel: form.periodLabel.trim(),
+      }
+
       const res = await fetch('/api/bank', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -326,6 +412,63 @@ export default function CurrencyBankPage({
       push(`✅ Deposited ${fmtAmount(saved.amount, symbol)} into your Currency Bank!`, 'success')
     } catch (err) { push(err.message, 'error') }
     finally { setSaving(false) }
+  }
+
+  async function handleTransfer(ev) {
+    ev.preventDefault()
+    const amount = Number(transferForm.amount)
+    if (!amount || amount <= 0) {
+      push('Transfer amount must be greater than 0.', 'error')
+      return
+    }
+    if (transferForm.fromCategory === transferForm.toCategory) {
+      push('Choose different source and destination wallets.', 'error')
+      return
+    }
+    const fromBalance = Number(safeWalletBalances[transferForm.fromCategory] || 0)
+    if (amount > fromBalance + 0.0001) {
+      push(`Not enough balance in ${transferForm.fromCategory} wallet.`, 'error')
+      return
+    }
+
+    setSaving(true)
+    try {
+      const payload = {
+        id: Date.now(),
+        label: `Transfer ${transferForm.fromCategory} → ${transferForm.toCategory}`,
+        amount,
+        transactionType: 'transfer',
+        walletCategory: 'general',
+        fromCategory: transferForm.fromCategory,
+        toCategory: transferForm.toCategory,
+        originalAmount: amount,
+        originalCurrency: currency,
+        note: transferForm.note.trim(),
+        date: transferForm.date,
+        periodLabel: currentPeriodLabel,
+      }
+      const res = await fetch('/api/bank', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      if (!res.ok) throw new Error('Failed to transfer funds')
+      const saved = await res.json()
+      setEntries(prev => [saved, ...prev])
+      setTransferForm({
+        fromCategory: 'general',
+        toCategory: 'savings',
+        amount: '',
+        date: todayISO(),
+        note: '',
+      })
+      setTab('overview')
+      push('Wallet transfer completed.', 'success')
+    } catch (err) {
+      push(err.message, 'error')
+    } finally {
+      setSaving(false)
+    }
   }
 
   /* withdraw */
@@ -346,6 +489,10 @@ export default function CurrencyBankPage({
       label: entry.label, amount: entry.originalAmount || entry.amount,
       inputCurrency: entry.originalCurrency || currency,
       note: entry.note || '', date: entry.date, periodLabel: entry.periodLabel || '',
+      walletCategory: entry.walletCategory || 'general',
+      transactionType: entry.transactionType || 'deposit',
+      fromCategory: entry.fromCategory || '',
+      toCategory: entry.toCategory || '',
     })
   }
   async function saveEdit(id) {
@@ -357,6 +504,10 @@ export default function CurrencyBankPage({
       label: editVals.label, amount: finalAmount,
       originalAmount: Number(editVals.amount), originalCurrency: editVals.inputCurrency,
       note: editVals.note, date: editVals.date, periodLabel: editVals.periodLabel,
+      walletCategory: editVals.walletCategory || 'general',
+      transactionType: editVals.transactionType || 'deposit',
+      fromCategory: editVals.fromCategory || '',
+      toCategory: editVals.toCategory || '',
     }
     try {
       const res = await fetch(`/api/bank/${id}`, {
@@ -372,7 +523,7 @@ export default function CurrencyBankPage({
   }
 
   /* sparkline */
-  const last6 = [...entries].slice(0, 6).reverse()
+  const last6 = [...normalizedEntries].filter(e => (e.transactionType || 'deposit') === 'deposit').slice(0, 6).reverse()
   const maxAmt = Math.max(...last6.map(e => e.amount), 1)
 
   return (
@@ -413,8 +564,20 @@ export default function CurrencyBankPage({
           {showKHR && khrRate > 0 && (
             <div className="bank-total-khr">{fmtKHR(totalDeposited, khrRate)}</div>
           )}
-          <div className="bank-total-count">{entries.length} deposit{entries.length !== 1 ? 's' : ''}</div>
+          <div className="bank-total-count">{entries.length} transaction{entries.length !== 1 ? 's' : ''}</div>
         </div>
+      </div>
+
+      <div className="paycheck-plan-grid" style={{ marginBottom: 16 }}>
+        {WALLET_CATEGORIES.map(cat => (
+          <div key={cat.id} className={`paycheck-bucket ${cat.id === 'needs' ? 'needs' : cat.id === 'wants' ? 'wants' : 'savings'}`}>
+            <div className="paycheck-bucket-top">
+              <span className="paycheck-bucket-emoji">{cat.icon}</span>
+              <span className="paycheck-bucket-label">{cat.label} Wallet</span>
+            </div>
+            <div className="paycheck-bucket-amount">{fmtAmount(Math.max(0, safeWalletBalances[cat.id] || 0), symbol)}</div>
+          </div>
+        ))}
       </div>
 
       {/* LEFTOVER SUMMARY PANEL */}
@@ -428,6 +591,7 @@ export default function CurrencyBankPage({
         khrRate={khrRate}
         periodInfo={periodInfo}
         isBimonthly={isBimonthly}
+        availableByCategory={currentPeriodAvailableByCategory}
         periodDepositedTotal={periodDepositedTotal}
         periodDepositedByCategory={periodDepositedByCategory}
         onQuickDeposit={handleQuickDeposit}
@@ -468,6 +632,13 @@ export default function CurrencyBankPage({
         >
           ➕ New Deposit
         </button>
+        <button
+          className={`bank-tab-btn ${tab === 'transfer' ? 'active' : ''}`}
+          onClick={() => setTab('transfer')}
+          id="bank-tab-transfer"
+        >
+          🔄 Transfer Wallets
+        </button>
       </div>
 
       {/* DEPOSIT FORM */}
@@ -486,6 +657,24 @@ export default function CurrencyBankPage({
               <input id="bank-input-period" className="form-input" type="text"
                 placeholder="e.g. Period A (10th–24th)"
                 value={form.periodLabel} onChange={e => setForm(f => ({ ...f, periodLabel: e.target.value }))} />
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="bank-input-wallet-category">Wallet Category *</label>
+              <select
+                id="bank-input-wallet-category"
+                className="form-select"
+                value={form.walletCategory}
+                onChange={e => setForm(f => ({ ...f, walletCategory: e.target.value }))}
+              >
+                {WALLET_CATEGORIES.map(cat => (
+                  <option key={cat.id} value={cat.id}>{cat.icon} {cat.label}</option>
+                ))}
+              </select>
+              {currentPeriodLabel && currentPeriodLabel === form.periodLabel?.trim() && ['needs', 'wants', 'savings'].includes(form.walletCategory) && (
+                <div className="bank-calc-hint">
+                  Available this period: <strong>{fmtAmount(currentPeriodAvailableByCategory[form.walletCategory] || 0, symbol)}</strong>
+                </div>
+              )}
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="bank-input-amount">Amount *</label>
@@ -545,13 +734,88 @@ export default function CurrencyBankPage({
         </div>
       )}
 
+      {tab === 'transfer' && (
+        <div className="bank-form-card">
+          <div className="bank-form-title">🔄 Transfer Between Wallets</div>
+          <form onSubmit={handleTransfer} id="form-bank-transfer">
+            <div className="form-group">
+              <label className="form-label" htmlFor="bank-transfer-from">From Wallet *</label>
+              <select
+                id="bank-transfer-from"
+                className="form-select"
+                value={transferForm.fromCategory}
+                onChange={e => setTransferForm(v => ({ ...v, fromCategory: e.target.value }))}
+              >
+                {WALLET_CATEGORIES.map(cat => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.icon} {cat.label} ({fmtAmount(Math.max(0, safeWalletBalances[cat.id] || 0), symbol)})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="bank-transfer-to">To Wallet *</label>
+              <select
+                id="bank-transfer-to"
+                className="form-select"
+                value={transferForm.toCategory}
+                onChange={e => setTransferForm(v => ({ ...v, toCategory: e.target.value }))}
+              >
+                {WALLET_CATEGORIES.map(cat => (
+                  <option key={cat.id} value={cat.id}>{cat.icon} {cat.label}</option>
+                ))}
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="bank-transfer-amount">Amount *</label>
+              <input
+                id="bank-transfer-amount"
+                className="form-input"
+                type="number"
+                placeholder="0.00"
+                min="0.01"
+                step="0.01"
+                value={transferForm.amount}
+                onChange={e => setTransferForm(v => ({ ...v, amount: e.target.value }))}
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="bank-transfer-date">Date *</label>
+              <input
+                id="bank-transfer-date"
+                className="form-input"
+                type="date"
+                value={transferForm.date}
+                onChange={e => setTransferForm(v => ({ ...v, date: e.target.value }))}
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="bank-transfer-note">Note (optional)</label>
+              <input
+                id="bank-transfer-note"
+                className="form-input"
+                type="text"
+                placeholder="e.g. Move spare cash to emergency savings"
+                value={transferForm.note}
+                onChange={e => setTransferForm(v => ({ ...v, note: e.target.value }))}
+              />
+            </div>
+            <button type="submit" className={`btn-add-expense ${saving ? 'loading' : ''}`}>
+              {saving ? '⏳ Transferring…' : '🔄 Transfer Funds'}
+            </button>
+          </form>
+        </div>
+      )}
+
       {/* SAVINGS HISTORY */}
       {tab === 'overview' && (
         <div className="bank-history-card">
           <div className="bank-history-header">
             <div className="bank-history-title">Savings History</div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              {entries.length} total deposit{entries.length !== 1 ? 's' : ''}
+              {entries.length} total transaction{entries.length !== 1 ? 's' : ''}
             </div>
           </div>
 
@@ -580,6 +844,8 @@ export default function CurrencyBankPage({
                   <tr>
                     <th>Date</th>
                     <th>Label</th>
+                    <th>Type</th>
+                    <th>Wallet</th>
                     <th>Period</th>
                     <th>Amount</th>
                     <th>Note</th>
@@ -587,7 +853,7 @@ export default function CurrencyBankPage({
                   </tr>
                 </thead>
                 <tbody>
-                  {entries.map(entry => (
+                  {normalizedEntries.map(entry => (
                     <tr key={entry.id}>
                       <td className="expense-date">
                         {editingId === entry.id
@@ -600,6 +866,12 @@ export default function CurrencyBankPage({
                           ? <input className="edit-input" style={{ maxWidth: 160 }} value={editVals.label}
                               onChange={e => setEditVals(v => ({ ...v, label: e.target.value }))} />
                           : <><span style={{ marginRight: 6 }}>💰</span>{entry.label}</>}
+                      </td>
+                      <td style={{ fontSize: 12, color: 'var(--text-muted)', textTransform: 'capitalize' }}>
+                        {entry.transactionType || 'deposit'}
+                      </td>
+                      <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        {(WALLET_CATEGORIES.find(c => c.id === (entry.walletCategory || 'general'))?.label) || 'General'}
                       </td>
                       <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                         {editingId === entry.id
