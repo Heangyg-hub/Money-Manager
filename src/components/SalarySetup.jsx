@@ -116,10 +116,10 @@ export default function SalarySetup({ salary, currency, payrollType, showKHR: in
   return (
     <>
       <button className="salary-setup-btn" onClick={() => setShow(true)} id="btn-salary-setup">
-        <span>💼</span>
-        <span>{salary ? (hideSalary ? '••••' : `${cur.symbol}${Number(salary).toLocaleString()}`) : 'Set Salary'}</span>
+        <span className="salary-btn-icon">💼</span>
+        <span className="salary-btn-value">{salary ? (hideSalary ? '••••' : `${cur.symbol}${Number(salary).toLocaleString()}`) : 'Set Salary'}</span>
         {payrollType === 'bimonthly' && <span className="payroll-badge">×2</span>}
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg className="salary-btn-edit-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
           <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
         </svg>

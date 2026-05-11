@@ -219,7 +219,15 @@ function SummaryBar({ totalBudget, totalSpent, remaining, symbol, dailyBudget, d
         </div>
       )}
       <div className="summary-item">
-        <div className="summary-item-label">{isBimonthly ? 'Period Budget' : 'Monthly Budget'}</div>
+        <div className="summary-item-label">
+          {isBimonthly ? (
+            <>
+              Period<br />Budget
+            </>
+          ) : (
+            'Monthly Budget'
+          )}
+        </div>
         <div className="summary-item-value">{hideSalary ? '••••' : fmtAmount(totalBudget, symbol)}</div>
         {sub(totalBudget)}
       </div>
@@ -243,7 +251,7 @@ function SummaryBar({ totalBudget, totalSpent, remaining, symbol, dailyBudget, d
       </div>
       <div className="summary-divider" />
       <div className="summary-item">
-        <div className="summary-item-label">Days Left</div>
+        <div className="summary-item-label">Days Left</div> 
         <div className="summary-item-value">
           {daysLeft} {daysLeft === 1 ? 'day' : 'days'}
         </div>
@@ -682,7 +690,7 @@ export default function HomePage() {
                   )}
                 <div className="budget-input-group">
                   <label className="budget-input-label">Salary</label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div className="salary-control-row">
                     <SalarySetup
                       salary={salaryInfo.salary}
                       currency={salaryInfo.currency}
