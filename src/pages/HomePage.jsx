@@ -1,41 +1,73 @@
-import React, { useState, useEffect, useCallback, Fragment } from 'react'
-import SalarySetup, { getBimonthlyPeriod } from '../components/SalarySetup'
-import { DonutChart, WeeklyBarChart } from '../components/Charts'
-import CATEGORIES from '../components/categories'
-import Sidebar from '../components/Sidebar'
-import CurrencyBankPage from './CurrencyBankPage'
-import GoalsView from '../components/GoalsView'
-import ReportsPage from './ReportsPage'
+import React, { useState, useEffect, useCallback, Fragment } from "react";
+import SalarySetup, { getBimonthlyPeriod } from "../components/SalarySetup";
+import { DonutChart, WeeklyBarChart } from "../components/Charts";
+import CATEGORIES from "../components/categories";
+import Sidebar from "../components/Sidebar";
+import CurrencyBankPage from "./CurrencyBankPage";
+import GoalsView from "../components/GoalsView";
+import ReportsPage from "./ReportsPage";
 
 /* ── helpers ── */
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
 
 function fmtAmount(v, symbol) {
-  return `${symbol}${Number(v).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+  return `${symbol}${Number(v).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 }
 function fmtKHR(v, rate) {
-  if (!rate || rate <= 0) return null
-  const khr = Math.round(Number(v) * rate)
-  return `${khr.toLocaleString('en-US')}៛`
+  if (!rate || rate <= 0) return null;
+  const khr = Math.round(Number(v) * rate);
+  return `${khr.toLocaleString("en-US")}៛`;
 }
 function fmtDate(str) {
-  const d = new Date(str + 'T00:00:00')
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  const d = new Date(str + "T00:00:00");
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 function todayISO() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 /* ── BudgetCard ── */
-function BudgetCard({ type, label, icon, targetPct, allocated, spent, symbol, showKHR, khrRate, hideSalary }) {
-  const pct = allocated > 0 ? (spent / allocated) * 100 : 0
-  const fillPct = Math.min(pct, 100)
-  const isOver = pct > 100
-  const isWarn = pct >= 80 && pct <= 100
+function BudgetCard({
+  type,
+  label,
+  icon,
+  targetPct,
+  allocated,
+  spent,
+  symbol,
+  showKHR,
+  khrRate,
+  hideSalary,
+}) {
+  const pct = allocated > 0 ? (spent / allocated) * 100 : 0;
+  const fillPct = Math.min(pct, 100);
+  const isOver = pct > 100;
+  const isWarn = pct >= 80 && pct <= 100;
 
-  let statusLabel = isOver ? '⚠ Over budget' : isWarn ? '⚡ Near limit' : '✓ On track'
-  let statusClass = isOver ? 'over' : isWarn ? 'warn' : 'ok'
+  let statusLabel = isOver
+    ? "⚠ Over budget"
+    : isWarn
+      ? "⚡ Near limit"
+      : "✓ On track";
+  let statusClass = isOver ? "over" : isWarn ? "warn" : "ok";
 
   return (
     <div className={`budget-card ${type}`}>
@@ -46,17 +78,25 @@ function BudgetCard({ type, label, icon, targetPct, allocated, spent, symbol, sh
         </div>
         <div className="budget-card-icon">{icon}</div>
       </div>
-      <div className="budget-card-amount">{hideSalary ? '••••' : fmtAmount(spent, symbol)}</div>
+      <div className="budget-card-amount">
+        {hideSalary ? "••••" : fmtAmount(spent, symbol)}
+      </div>
       {showKHR && khrRate > 0 && (
         <div className="khr-sub">{fmtKHR(spent, khrRate)}</div>
       )}
-      <div className="budget-card-subtitle" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-
+      <div
+        className="budget-card-subtitle"
+        style={{ display: "flex", flexDirection: "column", gap: "4px" }}
+      >
         {allocated - spent > 0 && (
-          <div style={{ color: '#10b981', fontWeight: 600, fontSize: '12px' }}>
-            Leftover: {hideSalary ? '••••' : fmtAmount(allocated - spent, symbol)}
+          <div style={{ color: "#10b981", fontWeight: 600, fontSize: "12px" }}>
+            Leftover:{" "}
+            {hideSalary ? "••••" : fmtAmount(allocated - spent, symbol)}
             {showKHR && khrRate > 0 && !hideSalary && (
-              <span className="khr-sub-inline" style={{ color: '#d4a843', marginLeft: '4px' }}>
+              <span
+                className="khr-sub-inline"
+                style={{ color: "#d4a843", marginLeft: "4px" }}
+              >
                 ≈ {fmtKHR(allocated - spent, khrRate)}
               </span>
             )}
@@ -65,14 +105,19 @@ function BudgetCard({ type, label, icon, targetPct, allocated, spent, symbol, sh
       </div>
       <div className="budget-card-progress-row">
         <span className="budget-card-pct">{pct.toFixed(1)}% used</span>
-        <span className={`budget-status-badge ${statusClass}`}>{statusLabel}</span>
+        <span className={`budget-status-badge ${statusClass}`}>
+          {statusLabel}
+        </span>
       </div>
       <div className="progress-track">
-        <div className={`progress-fill ${isOver ? 'over' : type}`} style={{ width: `${fillPct}%` }} />
-        <div className="progress-target-marker" style={{ left: '100%' }} />
+        <div
+          className={`progress-fill ${isOver ? "over" : type}`}
+          style={{ width: `${fillPct}%` }}
+        />
+        <div className="progress-target-marker" style={{ left: "100%" }} />
       </div>
     </div>
-  )
+  );
 }
 
 function BudgetCardSkeleton() {
@@ -80,136 +125,243 @@ function BudgetCardSkeleton() {
     <div className="budget-card skeleton-card">
       <div className="budget-card-header">
         <div style={{ flex: 1 }}>
-          <div className="skeleton skeleton-text" style={{ width: '40%' }}></div>
-          <div className="skeleton skeleton-text" style={{ width: '60%', height: '10px' }}></div>
+          <div
+            className="skeleton skeleton-text"
+            style={{ width: "40%" }}
+          ></div>
+          <div
+            className="skeleton skeleton-text"
+            style={{ width: "60%", height: "10px" }}
+          ></div>
         </div>
         <div className="skeleton skeleton-circle"></div>
       </div>
-      <div className="skeleton skeleton-title" style={{ width: '70%', height: '36px', marginBottom: '20px' }}></div>
-      <div className="skeleton skeleton-text" style={{ width: '50%' }}></div>
-      <div className="budget-card-progress-row" style={{ marginTop: '16px' }}>
-        <div className="skeleton skeleton-text" style={{ width: '30%', marginBottom: 0 }}></div>
-        <div className="skeleton skeleton-text" style={{ width: '40%', height: '20px', borderRadius: '10px', marginBottom: 0 }}></div>
+      <div
+        className="skeleton skeleton-title"
+        style={{ width: "70%", height: "36px", marginBottom: "20px" }}
+      ></div>
+      <div className="skeleton skeleton-text" style={{ width: "50%" }}></div>
+      <div className="budget-card-progress-row" style={{ marginTop: "16px" }}>
+        <div
+          className="skeleton skeleton-text"
+          style={{ width: "30%", marginBottom: 0 }}
+        ></div>
+        <div
+          className="skeleton skeleton-text"
+          style={{
+            width: "40%",
+            height: "20px",
+            borderRadius: "10px",
+            marginBottom: 0,
+          }}
+        ></div>
       </div>
-      <div className="skeleton" style={{ height: '6px', width: '100%', borderRadius: '3px' }}></div>
+      <div
+        className="skeleton"
+        style={{ height: "6px", width: "100%", borderRadius: "3px" }}
+      ></div>
     </div>
-  )
+  );
 }
 
 function SummaryBarSkeleton() {
   return (
     <div className="summary-bar" style={{ opacity: 0.7 }}>
-      {[1, 2, 3, 4, 5].map(i => (
+      {[1, 2, 3, 4, 5].map((i) => (
         <Fragment key={i}>
           <div className="summary-item" style={{ flex: 1 }}>
-            <div className="skeleton skeleton-text" style={{ width: '60%', height: '10px' }}></div>
-            <div className="skeleton skeleton-text" style={{ width: '80%', height: '18px' }}></div>
+            <div
+              className="skeleton skeleton-text"
+              style={{ width: "60%", height: "10px" }}
+            ></div>
+            <div
+              className="skeleton skeleton-text"
+              style={{ width: "80%", height: "18px" }}
+            ></div>
           </div>
           {i < 5 && <div className="summary-divider" />}
         </Fragment>
       ))}
     </div>
-  )
+  );
 }
 
 function ChartSkeleton() {
   return (
     <div className="chart-card skeleton-card">
-      <div className="skeleton skeleton-title" style={{ width: '40%' }}></div>
-      <div className="skeleton skeleton-text" style={{ width: '60%', marginBottom: '24px' }}></div>
-      <div className="skeleton" style={{ width: '100%', height: '180px', borderRadius: '12px' }}></div>
+      <div className="skeleton skeleton-title" style={{ width: "40%" }}></div>
+      <div
+        className="skeleton skeleton-text"
+        style={{ width: "60%", marginBottom: "24px" }}
+      ></div>
+      <div
+        className="skeleton"
+        style={{ width: "100%", height: "180px", borderRadius: "12px" }}
+      ></div>
     </div>
-  )
+  );
 }
 
 /* ── Notification ── */
-let _notifId = 0
+let _notifId = 0;
 function useNotifications() {
-  const [notifs, setNotifs] = useState([])
-  const push = useCallback((msg, kind = 'success') => {
-    const id = ++_notifId
-    setNotifs(n => [...n, { id, msg, kind }])
-    setTimeout(() => setNotifs(n => n.filter(x => x.id !== id)), 3000)
-  }, [])
-  return { notifs, push }
+  const [notifs, setNotifs] = useState([]);
+  const push = useCallback((msg, kind = "success") => {
+    const id = ++_notifId;
+    setNotifs((n) => [...n, { id, msg, kind }]);
+    setTimeout(() => setNotifs((n) => n.filter((x) => x.id !== id)), 3000);
+  }, []);
+  return { notifs, push };
 }
 
 /* ── ConfirmDialog ── */
 function ConfirmDialog({ message, onConfirm, onCancel }) {
   return (
-    <div className="confirm-overlay" onClick={e => e.target === e.currentTarget && onCancel()}>
+    <div
+      className="confirm-overlay"
+      onClick={(e) => e.target === e.currentTarget && onCancel()}
+    >
       <div className="confirm-dialog">
         <div className="confirm-dialog-icon">🗑️</div>
         <div className="confirm-dialog-title">Delete Expense?</div>
         <div className="confirm-dialog-message">{message}</div>
         <div className="confirm-dialog-actions">
-          <button className="btn-cancel" onClick={onCancel} id="btn-cancel-delete">Cancel</button>
-          <button className="btn-confirm-delete" onClick={onConfirm} id="btn-confirm-delete">Yes, Delete</button>
+          <button
+            className="btn-cancel"
+            onClick={onCancel}
+            id="btn-cancel-delete"
+          >
+            Cancel
+          </button>
+          <button
+            className="btn-confirm-delete"
+            onClick={onConfirm}
+            id="btn-confirm-delete"
+          >
+            Yes, Delete
+          </button>
         </div>
       </div>
     </div>
-  )
+  );
 }
 
 /* ── PaycheckPlanPanel ── */
-function PaycheckPlanPanel({ salary, symbol, totalPeriodDays, isBimonthly, periodInfo, showKHR, khrRate, hideSalary }) {
-  const needs = salary * 0.5
-  const wants = salary * 0.3
-  const savings = salary * 0.2
-  const days = totalPeriodDays || 1
-  const dailyNeeds = needs / days
-  const dailyWants = wants / days
-  const dailySavings = savings / days
-  const dailyTotal = salary / days
+function PaycheckPlanPanel({
+  salary,
+  symbol,
+  totalPeriodDays,
+  isBimonthly,
+  periodInfo,
+  showKHR,
+  khrRate,
+  hideSalary,
+}) {
+  const needs = salary * 0.5;
+  const wants = salary * 0.3;
+  const savings = salary * 0.2;
+  const days = totalPeriodDays || 1;
+  const dailyNeeds = needs / days;
+  const dailyWants = wants / days;
+  const dailySavings = savings / days;
+  const dailyTotal = salary / days;
 
   const buckets = [
-    { type: 'needs', emoji: '🏠', label: 'Needs', pct: 50, amount: needs, daily: dailyNeeds },
-    { type: 'wants', emoji: '🎉', label: 'Wants', pct: 30, amount: wants, daily: dailyWants },
-    { type: 'savings', emoji: '🏦', label: 'Savings', pct: 20, amount: savings, daily: dailySavings },
-  ]
+    {
+      type: "needs",
+      emoji: "💳",
+      label: "Needs",
+      pct: 50,
+      amount: needs,
+      daily: dailyNeeds,
+    },
+    {
+      type: "wants",
+      emoji: "🎉",
+      label: "Wants",
+      pct: 30,
+      amount: wants,
+      daily: dailyWants,
+    },
+    {
+      type: "savings",
+      emoji: "🏦",
+      label: "Savings",
+      pct: 20,
+      amount: savings,
+      daily: dailySavings,
+    },
+  ];
 
   return (
     <div className="paycheck-plan-panel">
       <div className="paycheck-plan-header">
         <span className="paycheck-plan-title">
-          📊 {isBimonthly ? 'Per-Paycheck' : 'Monthly'} 50/30/20 Plan
+          📊 {isBimonthly ? "Per-Paycheck" : "Monthly"} 50/30/20 Plan
         </span>
         <span className="paycheck-plan-sub">
-          — ~{days} days {isBimonthly ? 'per period' : 'this month'}
+          — ~{days} days {isBimonthly ? "per period" : "this month"}
         </span>
       </div>
       <div className="paycheck-plan-grid">
-        {buckets.map(b => (
+        {buckets.map((b) => (
           <div key={b.type} className={`paycheck-bucket ${b.type}`}>
             <div className="paycheck-bucket-top">
               <span className="paycheck-bucket-emoji">{b.emoji}</span>
-              <span className="paycheck-bucket-label">{b.label} ({b.pct}%)</span>
+              <span className="paycheck-bucket-label">
+                {b.label} ({b.pct}%)
+              </span>
             </div>
-            <div className="paycheck-bucket-amount">{hideSalary ? '••••' : fmtAmount(b.amount, symbol)}</div>
+            <div className="paycheck-bucket-amount">
+              {hideSalary ? "••••" : fmtAmount(b.amount, symbol)}
+            </div>
             {showKHR && khrRate > 0 && !hideSalary && (
-              <div className="paycheck-bucket-khr">{Math.round(b.amount * khrRate).toLocaleString()}៛</div>
+              <div className="paycheck-bucket-khr">
+                {Math.round(b.amount * khrRate).toLocaleString()}៛
+              </div>
             )}
             <div className="paycheck-bucket-daily">
               <span className="daily-tag">Daily limit</span>
-              <span className={`daily-value ${b.type}-color`}>{hideSalary ? '••••' : fmtAmount(b.daily, symbol)}</span>
+              <span className={`daily-value ${b.type}-color`}>
+                {hideSalary ? "••••" : fmtAmount(b.daily, symbol)}
+              </span>
             </div>
           </div>
         ))}
       </div>
       <div className="paycheck-plan-footer">
-        💡 {isBimonthly ? 'Period' : 'Monthly'} daily budget:
-        <strong>{hideSalary ? '••••' : fmtAmount(dailyTotal, symbol)} / day</strong>
-        <span className="paycheck-plan-footer-note">(~{days} days {isBimonthly ? 'per period' : 'this month'})</span>
+        💡 {isBimonthly ? "Period" : "Monthly"} daily budget:
+        <strong>
+          {hideSalary ? "••••" : fmtAmount(dailyTotal, symbol)} / day
+        </strong>
+        <span className="paycheck-plan-footer-note">
+          (~{days} days {isBimonthly ? "per period" : "this month"})
+        </span>
       </div>
     </div>
-  )
+  );
 }
 
-
-function SummaryBar({ totalBudget, totalSpent, remaining, symbol, dailyBudget, daysLeft, totalPeriodDays, periodLabel, isBimonthly, showKHR, khrRate, hideSalary }) {
-  const isNeg = remaining < 0
-  const sub = (v) => showKHR && khrRate > 0 && !hideSalary ? <div className="khr-sub-sm">{fmtKHR(v, khrRate)}</div> : null
-  const dayNumber = totalPeriodDays > 0 ? totalPeriodDays - daysLeft + 1 : null
+function SummaryBar({
+  totalBudget,
+  totalSpent,
+  remaining,
+  symbol,
+  dailyBudget,
+  daysLeft,
+  totalPeriodDays,
+  periodLabel,
+  isBimonthly,
+  showKHR,
+  khrRate,
+  hideSalary,
+}) {
+  const isNeg = remaining < 0;
+  const sub = (v) =>
+    showKHR && khrRate > 0 && !hideSalary ? (
+      <div className="khr-sub-sm">{fmtKHR(v, khrRate)}</div>
+    ) : null;
+  const dayNumber = totalPeriodDays > 0 ? totalPeriodDays - daysLeft + 1 : null;
   return (
     <div className="summary-bar">
       {isBimonthly && periodLabel && (
@@ -222,281 +374,403 @@ function SummaryBar({ totalBudget, totalSpent, remaining, symbol, dailyBudget, d
         <div className="summary-item-label">
           {isBimonthly ? (
             <>
-              Period<br />Budget
+              Period
+              <br />
+              Budget
             </>
           ) : (
-            'Monthly Budget'
+            "Monthly Budget"
           )}
         </div>
-        <div className="summary-item-value">{hideSalary ? '••••' : fmtAmount(totalBudget, symbol)}</div>
+        <div className="summary-item-value">
+          {hideSalary ? "••••" : fmtAmount(totalBudget, symbol)}
+        </div>
         {sub(totalBudget)}
       </div>
       <div className="summary-divider" />
       <div className="summary-item">
         <div className="summary-item-label">Total Spent</div>
-        <div className="summary-item-value">{hideSalary ? '••••' : fmtAmount(totalSpent, symbol)}</div>
+        <div className="summary-item-value">
+          {hideSalary ? "••••" : fmtAmount(totalSpent, symbol)}
+        </div>
         {sub(totalSpent)}
       </div>
       <div className="summary-divider" />
       <div className="summary-item">
         <div className="summary-item-label">Remaining</div>
-        <div className={`summary-item-value ${isNeg ? 'negative' : 'positive'}`}>{hideSalary ? '••••' : fmtAmount(remaining, symbol)}</div>
+        <div
+          className={`summary-item-value ${isNeg ? "negative" : "positive"}`}
+        >
+          {hideSalary ? "••••" : fmtAmount(remaining, symbol)}
+        </div>
         {sub(remaining)}
       </div>
       <div className="summary-divider" />
       <div className="summary-item">
         <div className="summary-item-label">Daily Budget</div>
-        <div className="summary-item-value">{hideSalary ? '••••' : fmtAmount(dailyBudget, symbol)}</div>
+        <div className="summary-item-value">
+          {hideSalary ? "••••" : fmtAmount(dailyBudget, symbol)}
+        </div>
         {sub(dailyBudget)}
       </div>
       <div className="summary-divider" />
       <div className="summary-item">
-        <div className="summary-item-label">Days Left</div> 
+        <div className="summary-item-label">Days Left</div>
         <div className="summary-item-value">
-          {daysLeft} {daysLeft === 1 ? 'day' : 'days'}
+          {daysLeft} {daysLeft === 1 ? "day" : "days"}
         </div>
         {totalPeriodDays > 0 && dayNumber !== null && (
-          <div className="period-day-progress">Day {dayNumber} of {totalPeriodDays}</div>
+          <div className="period-day-progress">
+            Day {dayNumber} of {totalPeriodDays}
+          </div>
         )}
       </div>
     </div>
-  )
+  );
 }
 
 /* ══════════════════════════════════════
    MAIN HOME PAGE
 ══════════════════════════════════════ */
 export default function HomePage() {
-  const now = new Date()
+  const now = new Date();
 
   const [month, setMonth] = useState(() => {
     if (now.getDate() >= 25) {
-      return (now.getMonth() + 1) % 12
+      return (now.getMonth() + 1) % 12;
     }
-    return now.getMonth()
-  })
-  const [year, setYear] = useState(now.getFullYear())
+    return now.getMonth();
+  });
+  const [year, setYear] = useState(now.getFullYear());
   const [bimonthlyPeriod, setBimonthlyPeriod] = useState(() => {
-    return getBimonthlyPeriod(now).period
-  })
+    return getBimonthlyPeriod(now).period;
+  });
 
-  const [salaryInfo, setSalaryInfo] = useState({ salary: 0, currency: 'USD', symbol: '$', payrollType: 'monthly', showKHR: false, khrRate: 0 })
-  const [expenses, setExpenses] = useState([])
-  const [sortField, setSortField] = useState('date')
-  const [sortDir, setSortDir] = useState('desc')
-  const [confirmDelete, setConfirmDelete] = useState(null)
-  const [editingId, setEditingId] = useState(null)
-  const [editValues, setEditValues] = useState({})
-  const [expenseTab, setExpenseTab] = useState('list')
-  const [activeView, setActiveView] = useState(() => localStorage.getItem('activeView') || 'dashboard')
-  const [hideSalary, setHideSalary] = useState(() => localStorage.getItem('hideSalary') === 'true')
+  const [salaryInfo, setSalaryInfo] = useState({
+    salary: 0,
+    currency: "USD",
+    symbol: "$",
+    payrollType: "monthly",
+    showKHR: false,
+    khrRate: 0,
+  });
+  const [expenses, setExpenses] = useState([]);
+  const [bankEntries, setBankEntries] = useState([]);
+  const [sortField, setSortField] = useState("date");
+  const [sortDir, setSortDir] = useState("desc");
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [editValues, setEditValues] = useState({});
+  const [expenseTab, setExpenseTab] = useState("list");
+  const [showTodayOnly, setShowTodayOnly] = useState(false);
+  const [expensePage, setExpensePage] = useState(1);
+  const [expensePageSize, setExpensePageSize] = useState(10);
+  const [activeView, setActiveView] = useState(
+    () => localStorage.getItem("activeView") || "dashboard",
+  );
+  const [hideSalary, setHideSalary] = useState(
+    () => localStorage.getItem("hideSalary") === "true",
+  );
 
   useEffect(() => {
-    localStorage.setItem('activeView', activeView)
-  }, [activeView])
+    localStorage.setItem("activeView", activeView);
+  }, [activeView]);
 
   useEffect(() => {
-    localStorage.setItem('hideSalary', hideSalary)
-  }, [hideSalary])
-  
+    localStorage.setItem("hideSalary", hideSalary);
+  }, [hideSalary]);
+
   /* form state */
-  const [form, setForm] = useState({ desc: '', amount: '', currency: 'USD', category: 'groceries', date: todayISO() })
-  const [adding, setAdding] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const [form, setForm] = useState({
+    desc: "",
+    amount: "",
+    currency: "USD",
+    category: "groceries",
+    date: todayISO(),
+  });
+  const [adding, setAdding] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  const { notifs, push } = useNotifications()
+  const { notifs, push } = useNotifications();
 
-  useEffect(() => {
-    // Sync form date to the selected month/year so new expenses appear in the view
-    let day = 1
-    if (salaryInfo.payrollType === 'bimonthly') {
-      day = bimonthlyPeriod === 'A' ? 10 : 25
-    }
-    
-    const selectedDate = new Date(year, month, day)
-    const yyyy = selectedDate.getFullYear()
-    const mm = String(selectedDate.getMonth() + 1).padStart(2, '0')
-    const dd = String(selectedDate.getDate()).padStart(2, '0')
-    setForm(f => ({ ...f, date: `${yyyy}-${mm}-${dd}` }))
-  }, [month, year, bimonthlyPeriod, salaryInfo.payrollType])
+  // Removed: useEffect that synced form date to selected month/year
+  // Now the date field always defaults to today (todayISO())
 
   /* load from API */
   const fetchSalary = useCallback(async (m, y) => {
     try {
-      const res = await fetch(`/api/salary?month=${m}&year=${y}`)
+      const res = await fetch(`/api/salary?month=${m}&year=${y}`);
       if (res.ok) {
-        const salaryData = await res.json()
+        const salaryData = await res.json();
         if (salaryData && Object.keys(salaryData).length > 0) {
           setSalaryInfo({
             salary: salaryData.salary || 0,
-            currency: salaryData.currency || 'USD',
-            symbol: salaryData.symbol || '$',
-            payrollType: salaryData.payrollType || 'monthly',
+            currency: salaryData.currency || "USD",
+            symbol: salaryData.symbol || "$",
+            payrollType: salaryData.payrollType || "monthly",
             showKHR: salaryData.showKHR || false,
-            khrRate: salaryData.khrRate || 0
-          })
-          setForm(f => ({ ...f, currency: salaryData.currency || 'USD' }))
+            khrRate: salaryData.khrRate || 0,
+          });
+          setForm((f) => ({ ...f, currency: salaryData.currency || "USD" }));
         }
       }
     } catch (err) {
-      console.error('Failed to fetch salary:', err)
+      console.error("Failed to fetch salary:", err);
     }
-  }, [])
+  }, []);
 
   /* load from API */
   useEffect(() => {
     async function fetchData() {
-      setLoading(true)
+      setLoading(true);
       try {
-        const expensesRes = await fetch('/api/expenses')
+        const expensesRes = await fetch("/api/expenses");
         if (expensesRes.ok) {
-          const expensesData = await expensesRes.json()
-          if (Array.isArray(expensesData)) setExpenses(expensesData)
+          const expensesData = await expensesRes.json();
+          if (Array.isArray(expensesData)) setExpenses(expensesData);
         }
-        await fetchSalary(month, year)
+        const bankRes = await fetch("/api/bank");
+        if (bankRes.ok) {
+          const bankData = await bankRes.json();
+          if (Array.isArray(bankData)) setBankEntries(bankData);
+        }
+        await fetchSalary(month, year);
       } catch (err) {
-        console.error('Failed to fetch data:', err)
+        console.error("Failed to fetch data:", err);
       } finally {
-        setTimeout(() => setLoading(false), 800) // Slight delay for smooth transition
+        setTimeout(() => setLoading(false), 800); // Slight delay for smooth transition
       }
     }
-    fetchData()
-  }, [month, year, fetchSalary])
+    fetchData();
+  }, [month, year, fetchSalary]);
 
   const handleSalarySave = async (newSalaryInfo) => {
     try {
-      const payload = { ...newSalaryInfo, month, year }
-      const res = await fetch('/api/salary', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      })
-      if (!res.ok) throw new Error('Failed to save salary info')
-      const data = await res.json()
+      const payload = { ...newSalaryInfo, month, year };
+      const res = await fetch("/api/salary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error("Failed to save salary info");
+      const data = await res.json();
       setSalaryInfo({
         ...newSalaryInfo,
-        ...data
-      })
-      push('Salary info updated', 'success')
+        ...data,
+      });
+      push("Salary info updated", "success");
     } catch (err) {
-      push(err.message, 'error')
+      push(err.message, "error");
     }
-  }
+  };
 
   /* derived */
-  const symbol = salaryInfo.symbol || '$'
-  const monthlySalary = Number(salaryInfo.salary) || 0
-  const isBimonthly = salaryInfo.payrollType === 'bimonthly'
+  const symbol = salaryInfo.symbol || "$";
+  const monthlySalary = Number(salaryInfo.salary) || 0;
+  const isBimonthly = salaryInfo.payrollType === "bimonthly";
 
-  const paycheck = isBimonthly ? monthlySalary / 2 : monthlySalary
+  const paycheck = isBimonthly ? monthlySalary / 2 : monthlySalary;
 
-  let periodInfo = null
-  let periodExpenses = []
-  let salary = paycheck
-  let daysLeft = 0
+  let periodInfo = null;
+  let periodExpenses = [];
+  let salary = paycheck;
+  let daysLeft = 0;
 
   if (isBimonthly) {
-    if (bimonthlyPeriod === 'A') {
-      const start = new Date(year, month, 10)
-      const end = new Date(year, month, 24)
-      periodInfo = { label: 'Period A (10th–24th)', start, end, days: 15 }
+    if (bimonthlyPeriod === "A") {
+      const start = new Date(year, month, 10);
+      const end = new Date(year, month, 24);
+      periodInfo = { label: "Period A (10th–24th)", start, end, days: 15 };
     } else {
       // Period B: always from previous month's 25th → current month's 9th
-      const start = month === 0
-        ? new Date(year - 1, 11, 25)
-        : new Date(year, month - 1, 25)
-      const end = new Date(year, month, 9)
-      const ms = end - start
-      const days = Math.round(ms / 86400000) + 1
-      periodInfo = { label: 'Period B (25th–9th)', start, end, days }
+      const start =
+        month === 0
+          ? new Date(year - 1, 11, 25)
+          : new Date(year, month - 1, 25);
+      const end = new Date(year, month, 9);
+      const ms = end - start;
+      const days = Math.round(ms / 86400000) + 1;
+      periodInfo = { label: "Period B (25th–9th)", start, end, days };
     }
 
-    periodExpenses = expenses.filter(e => {
-      const d = new Date(e.date + 'T00:00:00')
-      return d >= periodInfo.start && d <= periodInfo.end
-    })
+    periodExpenses = expenses.filter((e) => {
+      const d = new Date(e.date + "T00:00:00");
+      return d >= periodInfo.start && d <= periodInfo.end;
+    });
 
-    const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    const todayMidnight = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+    );
     if (todayMidnight > periodInfo.end) {
       daysLeft = 0;
     } else if (todayMidnight < periodInfo.start) {
       daysLeft = periodInfo.days;
     } else {
-      daysLeft = Math.max(0, Math.round((periodInfo.end - todayMidnight) / 86400000) + 1)
+      daysLeft = Math.max(
+        0,
+        Math.round((periodInfo.end - todayMidnight) / 86400000) + 1,
+      );
     }
   } else {
-    const daysInMonth = new Date(year, month + 1, 0).getDate()
-    const today = now.getDate()
-    daysLeft = month === now.getMonth() && year === now.getFullYear()
-      ? Math.max(0, daysInMonth - today + 1) : daysInMonth
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const today = now.getDate();
+    daysLeft =
+      month === now.getMonth() && year === now.getFullYear()
+        ? Math.max(0, daysInMonth - today + 1)
+        : daysInMonth;
   }
 
-  const monthExpenses = expenses.filter(e => {
-    const d = new Date(e.date + 'T00:00:00')
-    return d.getMonth() === month && d.getFullYear() === year
-  })
+  const monthExpenses = expenses.filter((e) => {
+    const d = new Date(e.date + "T00:00:00");
+    return d.getMonth() === month && d.getFullYear() === year;
+  });
 
-  const activeExpenses = isBimonthly ? periodExpenses : monthExpenses
-  const allocated = { needs: salary * 0.5, wants: salary * 0.3, savings: salary * 0.2 }
+  const activeExpenses = isBimonthly ? periodExpenses : monthExpenses;
+  const todayKey = todayISO();
+  const filteredExpenses = showTodayOnly
+    ? activeExpenses.filter((e) => e.date === todayKey)
+    : activeExpenses;
+  const expenseCountLabel = showTodayOnly
+    ? `${filteredExpenses.length} transactions today`
+    : `${activeExpenses.length} transactions this ${isBimonthly ? "period" : "month"}`;
+  const allocated = {
+    needs: salary * 0.5,
+    wants: salary * 0.3,
+    savings: salary * 0.2,
+  };
 
-  const spent = activeExpenses.reduce(
-    (acc, e) => { acc[e.type] = (acc[e.type] || 0) + e.amount; return acc },
-    { needs: 0, wants: 0, savings: 0 }
-  )
-  const totalSpent = spent.needs + spent.wants + spent.savings
-  const remaining = salary - totalSpent
+  const spent = filteredExpenses.reduce(
+    (acc, e) => {
+      acc[e.type] = (acc[e.type] || 0) + e.amount;
+      return acc;
+    },
+    { needs: 0, wants: 0, savings: 0 },
+  );
+  const totalSpent = spent.needs + spent.wants + spent.savings;
+  const remaining = salary - totalSpent;
+
+  // Calculate leftover by category and deposits for current period
+  const periodLabel =
+    isBimonthly && periodInfo ? periodInfo.label : `${MONTHS[month]} ${year}`;
+  const periodDeposits = bankEntries
+    .filter(
+      (e) =>
+        (e.periodLabel || "").trim() === periodLabel.trim() &&
+        (e.transactionType || "deposit") === "deposit",
+    )
+    .reduce(
+      (acc, entry) => {
+        const category =
+          entry.walletCategory ||
+          ((entry.label || "").toLowerCase().includes("wants")
+            ? "wants"
+            : (entry.label || "").toLowerCase().includes("savings") ||
+                (entry.label || "").toLowerCase().includes("debt")
+              ? "savings"
+              : "needs");
+        acc[category] = (acc[category] || 0) + (Number(entry.amount) || 0);
+        return acc;
+      },
+      { needs: 0, wants: 0, savings: 0 },
+    );
+
+  const categoryLeftover = {
+    needs: Math.max(0, allocated.needs - spent.needs),
+    wants: Math.max(0, allocated.wants - spent.wants),
+    savings: Math.max(0, allocated.savings - spent.savings),
+  };
+
+  const completedCategories = {
+    needs: categoryLeftover.needs <= (periodDeposits.needs || 0),
+    wants: categoryLeftover.wants <= (periodDeposits.wants || 0),
+    savings: categoryLeftover.savings <= (periodDeposits.savings || 0),
+  };
 
   // Period progress: total days and how many have passed
-  const totalPeriodDays = isBimonthly && periodInfo
-    ? periodInfo.days
-    : new Date(year, month + 1, 0).getDate()
-  const dailyBudget = daysLeft > 0 ? remaining / daysLeft : 0
+  const totalPeriodDays =
+    isBimonthly && periodInfo
+      ? periodInfo.days
+      : new Date(year, month + 1, 0).getDate();
+  const dailyBudget = daysLeft > 0 ? remaining / daysLeft : 0;
 
   /* sorting */
-  const sortedExpenses = [...activeExpenses].sort((a, b) => {
-    let va = a[sortField], vb = b[sortField]
-    if (sortField === 'date') { va = va.replace(/-/g, ''); vb = vb.replace(/-/g, '') }
-    if (sortField === 'amount') { va = Number(va); vb = Number(vb) }
-    return sortDir === 'asc' ? (va > vb ? 1 : -1) : (va < vb ? 1 : -1)
-  })
+  const sortedExpenses = [...filteredExpenses].sort((a, b) => {
+    let va = a[sortField],
+      vb = b[sortField];
+    if (sortField === "date") {
+      va = va.replace(/-/g, "");
+      vb = vb.replace(/-/g, "");
+    }
+    if (sortField === "amount") {
+      va = Number(va);
+      vb = Number(vb);
+    }
+    return sortDir === "asc" ? (va > vb ? 1 : -1) : va < vb ? 1 : -1;
+  });
+
+  const totalExpensePages = Math.max(
+    1,
+    Math.ceil(sortedExpenses.length / expensePageSize),
+  );
+  const currentExpensePage = Math.min(expensePage, totalExpensePages);
+  const pageOffset = (currentExpensePage - 1) * expensePageSize;
+  const pageItems = sortedExpenses.slice(
+    pageOffset,
+    pageOffset + expensePageSize,
+  );
+
+  useEffect(() => {
+    setExpensePage(1);
+  }, [showTodayOnly, expensePageSize, filteredExpenses.length]);
+
+  useEffect(() => {
+    if (expensePage > totalExpensePages) setExpensePage(1);
+  }, [totalExpensePages, expensePage]);
 
   function toggleSort(field) {
-    if (sortField === field) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
-    else { setSortField(field); setSortDir('desc') }
+    if (sortField === field) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else {
+      setSortField(field);
+      setSortDir("desc");
+    }
   }
 
   /* add expense */
   async function handleAdd(e) {
-    e.preventDefault()
+    e.preventDefault();
     if (!form.desc.trim() || !form.amount || Number(form.amount) <= 0) {
-      push('Please fill all fields correctly.', 'error'); return
+      push("Please fill all fields correctly.", "error");
+      return;
     }
-    setAdding(true)
-    const cat = CATEGORIES.find(c => c.id === form.category)
+    setAdding(true);
+    const cat = CATEGORIES.find((c) => c.id === form.category);
 
-    let finalAmount = Number(form.amount)
-    const effectiveRate = (salaryInfo.khrRate && salaryInfo.khrRate > 0) ? salaryInfo.khrRate : 4000;
+    let finalAmount = Number(form.amount);
+    const effectiveRate =
+      salaryInfo.khrRate && salaryInfo.khrRate > 0 ? salaryInfo.khrRate : 4000;
 
-    if (form.currency === 'KHR' && salaryInfo.currency === 'USD') {
-      finalAmount = finalAmount / effectiveRate
-    } else if (form.currency === 'USD' && salaryInfo.currency === 'KHR') {
-      finalAmount = finalAmount * effectiveRate
+    if (form.currency === "KHR" && salaryInfo.currency === "USD") {
+      finalAmount = finalAmount / effectiveRate;
+    } else if (form.currency === "USD" && salaryInfo.currency === "KHR") {
+      finalAmount = finalAmount * effectiveRate;
     }
 
     // Calculate period info for the backend reports
-    const expDate = new Date(form.date + 'T00:00:00')
-    let expMonth = expDate.getMonth()
-    let expYear = expDate.getFullYear()
-    let expPeriodLabel = ''
+    const expDate = new Date(form.date + "T00:00:00");
+    let expMonth = expDate.getMonth();
+    let expYear = expDate.getFullYear();
+    let expPeriodLabel = "";
 
-    if (salaryInfo.payrollType === 'bimonthly') {
-      const p = getBimonthlyPeriod(expDate)
-      expPeriodLabel = p.label
+    if (salaryInfo.payrollType === "bimonthly") {
+      const p = getBimonthlyPeriod(expDate);
+      expPeriodLabel = p.label;
       // For Period B, it belongs to the month of the "end" date (the 9th)
-      expMonth = p.end.getMonth()
-      expYear = p.end.getFullYear()
+      expMonth = p.end.getMonth();
+      expYear = p.end.getFullYear();
     } else {
-      expPeriodLabel = `${MONTHS[expMonth]} ${expYear}`
+      expPeriodLabel = `${MONTHS[expMonth]} ${expYear}`;
     }
 
     const newExp = {
@@ -507,78 +781,98 @@ export default function HomePage() {
       originalCurrency: form.currency,
       category: form.category,
       categoryLabel: cat?.label || form.category,
-      categoryIcon: cat?.icon || '💸',
-      type: cat?.type || 'needs',
+      categoryIcon: cat?.icon || "💸",
+      type: cat?.type || "needs",
       date: form.date,
       // Stamping for reports
       month: expMonth,
       year: expYear,
       periodLabel: expPeriodLabel,
-    }
+    };
 
     try {
-      const res = await fetch('/api/expenses', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newExp)
-      })
-      if (!res.ok) throw new Error('Failed to add expense')
-      const savedExp = await res.json()
-      setExpenses(prev => [savedExp, ...prev])
-      setForm({ desc: '', amount: '', currency: salaryInfo.currency || 'USD', category: 'groceries', date: todayISO() })
-      setExpenseTab('list') // switch back to list view after adding
-      push(`Added "${savedExp.desc}" — ${fmtAmount(savedExp.amount, symbol)}`, 'success')
+      const res = await fetch("/api/expenses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newExp),
+      });
+      if (!res.ok) throw new Error("Failed to add expense");
+      const savedExp = await res.json();
+      setExpenses((prev) => [savedExp, ...prev]);
+      setForm({
+        desc: "",
+        amount: "",
+        currency: salaryInfo.currency || "USD",
+        category: "groceries",
+        date: todayISO(),
+      });
+      setExpenseTab("list"); // switch back to list view after adding
+      push(
+        `Added "${savedExp.desc}" — ${fmtAmount(savedExp.amount, symbol)}`,
+        "success",
+      );
     } catch (err) {
-      push(err.message, 'error')
+      push(err.message, "error");
     } finally {
-      setAdding(false)
+      setAdding(false);
     }
   }
 
   /* delete */
-  function askDelete(exp) { setConfirmDelete(exp) }
+  function askDelete(exp) {
+    setConfirmDelete(exp);
+  }
   async function doDelete() {
     try {
-      const res = await fetch(`/api/expenses/${confirmDelete.id}`, { method: 'DELETE' })
-      if (!res.ok) throw new Error('Failed to delete')
-      setExpenses(prev => prev.filter(e => e.id !== confirmDelete.id))
-      push(`Deleted "${confirmDelete.desc}"`, 'info')
-      setConfirmDelete(null)
+      const res = await fetch(`/api/expenses/${confirmDelete.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error("Failed to delete");
+      setExpenses((prev) => prev.filter((e) => e.id !== confirmDelete.id));
+      push(`Deleted "${confirmDelete.desc}"`, "info");
+      setConfirmDelete(null);
     } catch (err) {
-      push(err.message, 'error')
+      push(err.message, "error");
     }
   }
 
   /* edit */
   function startEdit(exp) {
-    setEditingId(exp.id)
-    setEditValues({ desc: exp.desc, amount: exp.originalAmount || exp.amount, currency: exp.originalCurrency || salaryInfo.currency || 'USD', category: exp.category, date: exp.date })
+    setEditingId(exp.id);
+    setEditValues({
+      desc: exp.desc,
+      amount: exp.originalAmount || exp.amount,
+      currency: exp.originalCurrency || salaryInfo.currency || "USD",
+      category: exp.category,
+      date: exp.date,
+    });
   }
   async function saveEdit(id) {
-    const cat = CATEGORIES.find(c => c.id === editValues.category)
+    const cat = CATEGORIES.find((c) => c.id === editValues.category);
 
-    let finalAmount = Number(editValues.amount)
-    const effectiveRate = (salaryInfo.khrRate && salaryInfo.khrRate > 0) ? salaryInfo.khrRate : 4000;
+    let finalAmount = Number(editValues.amount);
+    const effectiveRate =
+      salaryInfo.khrRate && salaryInfo.khrRate > 0 ? salaryInfo.khrRate : 4000;
 
-    if (editValues.currency === 'KHR' && salaryInfo.currency === 'USD') {
-      finalAmount = finalAmount / effectiveRate
-    } else if (editValues.currency === 'USD' && salaryInfo.currency === 'KHR') {
-      finalAmount = finalAmount * effectiveRate
+    if (editValues.currency === "KHR" && salaryInfo.currency === "USD") {
+      finalAmount = finalAmount / effectiveRate;
+    } else if (editValues.currency === "USD" && salaryInfo.currency === "KHR") {
+      finalAmount = finalAmount * effectiveRate;
     }
 
     // Calculate period info for the backend reports
-    const expDate = new Date(editValues.date + 'T00:00:00')
-    let expMonth = expDate.getMonth()
-    let expYear = expDate.getFullYear()
-    let expPeriodLabel = ''
+    const expDate = new Date(editValues.date + "T00:00:00");
+    let expMonth = expDate.getMonth();
+    let expYear = expDate.getFullYear();
+    let expPeriodLabel = "";
 
-    if (salaryInfo.payrollType === 'bimonthly') {
-      const p = getBimonthlyPeriod(expDate)
-      expPeriodLabel = p.label
-      expMonth = p.end.getMonth()
-      expYear = p.end.getFullYear()
+    if (salaryInfo.payrollType === "bimonthly") {
+      const p = getBimonthlyPeriod(expDate);
+      expPeriodLabel = p.label;
+      expMonth = p.end.getMonth();
+      expYear = p.end.getFullYear();
     } else {
-      expPeriodLabel = `${MONTHS[expMonth]} ${expYear}`
+      expPeriodLabel = `${MONTHS[expMonth]} ${expYear}`;
     }
 
     const updatedData = {
@@ -588,45 +882,47 @@ export default function HomePage() {
       originalCurrency: editValues.currency,
       category: editValues.category,
       categoryLabel: cat?.label || editValues.category,
-      categoryIcon: cat?.icon || '💸',
-      type: cat?.type || 'needs',
+      categoryIcon: cat?.icon || "💸",
+      type: cat?.type || "needs",
       date: editValues.date,
       // Stamping for reports
       month: expMonth,
       year: expYear,
       periodLabel: expPeriodLabel,
-    }
+    };
 
     try {
       const res = await fetch(`/api/expenses/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedData)
-      })
-      if (!res.ok) throw new Error('Failed to update')
-      const updatedExp = await res.json()
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updatedData),
+      });
+      if (!res.ok) throw new Error("Failed to update");
+      const updatedExp = await res.json();
 
-      setExpenses(prev => prev.map(e => e.id === id ? { ...e, ...updatedExp } : e))
-      setEditingId(null)
-      push('Expense updated!', 'success')
+      setExpenses((prev) =>
+        prev.map((e) => (e.id === id ? { ...e, ...updatedExp } : e)),
+      );
+      setEditingId(null);
+      push("Expense updated!", "success");
     } catch (err) {
-      push(err.message, 'error')
+      push(err.message, "error");
     }
   }
 
-  const years = Array.from({ length: 5 }, (_, i) => now.getFullYear() - 2 + i)
+  const years = Array.from({ length: 5 }, (_, i) => now.getFullYear() - 2 + i);
 
   return (
     <div className="app-container">
       <Sidebar activeView={activeView} setActiveView={setActiveView} />
 
       <div className="main-content">
-
         {/* NOTIFICATIONS */}
         <div className="notification-container">
-          {notifs.map(n => (
+          {notifs.map((n) => (
             <div key={n.id} className={`notification ${n.kind}`}>
-              {n.kind === 'success' ? '✅' : n.kind === 'error' ? '❌' : 'ℹ️'} {n.msg}
+              {n.kind === "success" ? "✅" : n.kind === "error" ? "❌" : "ℹ️"}{" "}
+              {n.msg}
             </div>
           ))}
         </div>
@@ -641,53 +937,57 @@ export default function HomePage() {
         )}
 
         {/* GLOBAL HEADER */}
-        {(activeView === 'dashboard' || activeView === 'expenses') && (
+        {(activeView === "dashboard" || activeView === "expenses") && (
           <div className="header">
             <div className="header-inner">
               <div className="header-brand">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div
+                  style={{ display: "flex", alignItems: "center", gap: "12px" }}
+                >
                   <img src="/logo.svg" alt="App Logo" className="header-logo" />
                   <h1 className="header-title">
-                    {activeView === 'dashboard' ? 'Money Manager' : 'Expense Management'}
+                    {activeView === "dashboard"
+                      ? "Money Manager"
+                      : "Expense Management"}
                   </h1>
                 </div>
                 <p className="header-subtitle">
-                  {activeView === 'dashboard' 
-                    ? 'Track your spending using the 50/30/20 budget rule — Needs · Wants · Savings & Debt'
-                    : 'Manage your transactions and monitor your spending limits'}
+                  {activeView === "dashboard"
+                    ? "Track your spending using the 50/30/20 budget rule — Needs · Wants · Savings & Debt"
+                    : "Manage your transactions and monitor your spending limits"}
                 </p>
               </div>
               <div className="header-controls">
                 <div className="budget-input-group">
                   <label className="budget-input-label">Period Date</label>
-                  <input 
-                    type="month" 
-                    className="select-input" 
-                    value={`${year}-${String(month + 1).padStart(2, '0')}`}
-                    onChange={e => {
-                      const [y, m] = e.target.value.split('-');
+                  <input
+                    type="month"
+                    className="select-input"
+                    value={`${year}-${String(month + 1).padStart(2, "0")}`}
+                    onChange={(e) => {
+                      const [y, m] = e.target.value.split("-");
                       if (y && m) {
                         setYear(Number(y));
                         setMonth(Number(m) - 1);
                       }
                     }}
-                    style={{ paddingRight: 12, backgroundImage: 'none' }}
+                    style={{ paddingRight: 12, backgroundImage: "none" }}
                   />
                 </div>
-                  {isBimonthly && (
-                    <div className="budget-input-group">
-                      <label className="budget-input-label">Period (Auto)</label>
-                      <select 
-                        className="select-input" 
-                        value={bimonthlyPeriod} 
-                        disabled
-                        style={{ cursor: 'not-allowed', opacity: 0.8 }}
-                      >
-                        <option value="A">10th – 24th</option>
-                        <option value="B">25th – 9th</option>
-                      </select>
-                    </div>
-                  )}
+                {isBimonthly && (
+                  <div className="budget-input-group">
+                    <label className="budget-input-label">Period (Auto)</label>
+                    <select
+                      className="select-input"
+                      value={bimonthlyPeriod}
+                      disabled
+                      style={{ cursor: "not-allowed", opacity: 0.8 }}
+                    >
+                      <option value="A">10th – 24th</option>
+                      <option value="B">25th – 9th</option>
+                    </select>
+                  </div>
+                )}
                 <div className="budget-input-group">
                   <label className="budget-input-label">Salary</label>
                   <div className="salary-control-row">
@@ -700,18 +1000,32 @@ export default function HomePage() {
                       onSave={handleSalarySave}
                       hideSalary={hideSalary}
                     />
-                    <button 
+                    <button
                       className="hide-salary-toggle"
                       onClick={() => setHideSalary(!hideSalary)}
                       title={hideSalary ? "Show Salary" : "Hide Salary"}
                     >
                       {hideSalary ? (
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                        >
                           <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
                           <line x1="1" y1="1" x2="23" y2="23"></line>
                         </svg>
                       ) : (
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                        >
                           <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                           <circle cx="12" cy="12" r="3"></circle>
                         </svg>
@@ -725,25 +1039,29 @@ export default function HomePage() {
         )}
 
         {/* DASHBOARD VIEW */}
-        {activeView === 'dashboard' && (
+        {activeView === "dashboard" && (
           <div className="dashboard-view">
-
             {/* SUMMARY BAR */}
             {loading ? (
               <SummaryBarSkeleton />
             ) : (
               salary > 0 && (
-                  <SummaryBar
-                    totalBudget={salary} totalSpent={totalSpent} remaining={remaining}
-                    symbol={symbol} dailyBudget={dailyBudget} daysLeft={daysLeft}
-                    totalPeriodDays={totalPeriodDays}
-                    periodLabel={periodInfo?.label} isBimonthly={isBimonthly}
-                    showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate}
-                    hideSalary={hideSalary}
-                  />
+                <SummaryBar
+                  totalBudget={salary}
+                  totalSpent={totalSpent}
+                  remaining={remaining}
+                  symbol={symbol}
+                  dailyBudget={dailyBudget}
+                  daysLeft={daysLeft}
+                  totalPeriodDays={totalPeriodDays}
+                  periodLabel={periodInfo?.label}
+                  isBimonthly={isBimonthly}
+                  showKHR={salaryInfo.showKHR}
+                  khrRate={salaryInfo.khrRate}
+                  hideSalary={hideSalary}
+                />
               )
             )}
-
 
             {/* BUDGET CARDS */}
             <div>
@@ -751,18 +1069,26 @@ export default function HomePage() {
                 <p className="section-title" style={{ marginBottom: 0 }}>
                   Budget Overview
                   {!loading && isBimonthly && periodInfo && (
-                    <span className="section-period-tag">{periodInfo.label}</span>
+                    <span className="section-period-tag">
+                      {periodInfo.label}
+                    </span>
                   )}
                 </p>
                 {!loading && Math.max(0, remaining) > 0 && (
                   <div className="dashboard-leftover-badge">
                     <span className="leftover-label">💰 Leftover:</span>
                     <span className="leftover-amount">
-                      {hideSalary ? '••••' : fmtAmount(Math.max(0, remaining), symbol)}
+                      {hideSalary
+                        ? "••••"
+                        : fmtAmount(Math.max(0, remaining), symbol)}
                     </span>
-                    {salaryInfo.showKHR && salaryInfo.khrRate > 0 && !hideSalary && (
-                      <span className="leftover-khr">≈ {fmtKHR(Math.max(0, remaining), salaryInfo.khrRate)}</span>
-                    )}
+                    {salaryInfo.showKHR &&
+                      salaryInfo.khrRate > 0 &&
+                      !hideSalary && (
+                        <span className="leftover-khr">
+                          ≈ {fmtKHR(Math.max(0, remaining), salaryInfo.khrRate)}
+                        </span>
+                      )}
                   </div>
                 )}
               </div>
@@ -775,15 +1101,48 @@ export default function HomePage() {
                   </>
                 ) : (
                   <>
-                    <BudgetCard type="needs" label="Needs" icon="🏠" targetPct={50}
-                      allocated={allocated.needs} spent={spent.needs} symbol={symbol}
-                      showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate} hideSalary={hideSalary} />
-                    <BudgetCard type="wants" label="Wants" icon="🎉" targetPct={30}
-                      allocated={allocated.wants} spent={spent.wants} symbol={symbol}
-                      showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate} hideSalary={hideSalary} />
-                    <BudgetCard type="savings" label="Savings & Debt" icon="🏦" targetPct={20}
-                      allocated={allocated.savings} spent={spent.savings} symbol={symbol}
-                      showKHR={salaryInfo.showKHR} khrRate={salaryInfo.khrRate} hideSalary={hideSalary} />
+                    {!completedCategories.needs && (
+                      <BudgetCard
+                        type="needs"
+                        label="Needs"
+                        icon="💳"
+                        targetPct={50}
+                        allocated={allocated.needs}
+                        spent={spent.needs}
+                        symbol={symbol}
+                        showKHR={salaryInfo.showKHR}
+                        khrRate={salaryInfo.khrRate}
+                        hideSalary={hideSalary}
+                      />
+                    )}
+                    {!completedCategories.wants && (
+                      <BudgetCard
+                        type="wants"
+                        label="Wants"
+                        icon="🎉"
+                        targetPct={30}
+                        allocated={allocated.wants}
+                        spent={spent.wants}
+                        symbol={symbol}
+                        showKHR={salaryInfo.showKHR}
+                        khrRate={salaryInfo.khrRate}
+                        hideSalary={hideSalary}
+                      />
+                    )}
+                    {!completedCategories.savings && (
+                      <BudgetCard
+                        type="savings"
+                        label="Savings & Debt"
+                        icon="🏦"
+                        targetPct={20}
+                        allocated={allocated.savings}
+                        spent={spent.savings}
+                        symbol={symbol}
+                        showKHR={salaryInfo.showKHR}
+                        khrRate={salaryInfo.khrRate}
+                        hideSalary={hideSalary}
+                      />
+                    )}
                   </>
                 )}
               </div>
@@ -802,40 +1161,54 @@ export default function HomePage() {
                   <>
                     <div className="chart-card">
                       <div className="chart-card-title">Budget Breakdown</div>
-                      <div className="chart-card-sub">50/30/20 Rule Distribution</div>
+                      <div className="chart-card-sub">
+                        50/30/20 Rule Distribution
+                      </div>
                       <DonutChart
-                        needs={spent.needs} wants={spent.wants} savings={spent.savings}
-                        total={totalSpent} symbol={symbol} hideSalary={hideSalary}
+                        needs={spent.needs}
+                        wants={spent.wants}
+                        savings={spent.savings}
+                        total={totalSpent}
+                        symbol={symbol}
+                        hideSalary={hideSalary}
                       />
                     </div>
                     <div className="chart-card">
                       <div className="chart-card-title">Weekly Spending</div>
-                      <div className="chart-card-sub">Breakdown by category</div>
-                      <WeeklyBarChart expenses={activeExpenses} periodStart={isBimonthly && periodInfo ? periodInfo.start : null} hideSalary={hideSalary} />
+                      <div className="chart-card-sub">
+                        Breakdown by category
+                      </div>
+                      <WeeklyBarChart
+                        expenses={activeExpenses}
+                        periodStart={
+                          isBimonthly && periodInfo ? periodInfo.start : null
+                        }
+                        hideSalary={hideSalary}
+                      />
                     </div>
                   </>
                 )}
               </div>
             </div>
-
           </div>
         )}
 
         {/* FORMULA VIEW */}
-        {activeView === 'formula' && (
+        {activeView === "formula" && (
           <div className="dashboard-view">
             <div className="header">
               <div className="header-inner">
                 <div className="header-brand">
                   <h1 className="header-title">🧮 Formula Plan</h1>
                   <p className="header-subtitle">
-                    Your 50/30/20 budget breakdown based on your configured salary
+                    Your 50/30/20 budget breakdown based on your configured
+                    salary
                   </p>
                 </div>
               </div>
             </div>
-            
-            <div style={{ padding: '0 24px' }}>
+
+            <div style={{ padding: "0 24px" }}>
               {salary > 0 ? (
                 <PaycheckPlanPanel
                   salary={salary}
@@ -847,10 +1220,13 @@ export default function HomePage() {
                   khrRate={salaryInfo.khrRate}
                 />
               ) : (
-                <div className="empty-state" style={{ marginTop: '40px' }}>
+                <div className="empty-state" style={{ marginTop: "40px" }}>
                   <div className="empty-state-icon">💼</div>
                   <div className="empty-state-title">No Salary Configured</div>
-                  <div className="empty-state-sub">Please set your salary in the Dashboard to view your Formula Plan.</div>
+                  <div className="empty-state-sub">
+                    Please set your salary in the Dashboard to view your Formula
+                    Plan.
+                  </div>
                 </div>
               )}
             </div>
@@ -858,22 +1234,22 @@ export default function HomePage() {
         )}
 
         {/* HISTORY VIEW */}
-        {activeView === 'history' && <ReportsPage />}
+        {activeView === "history" && <ReportsPage />}
 
         {/* EXPENSES VIEW */}
-        {activeView === 'expenses' && (
+        {activeView === "expenses" && (
           <div className="expenses-view">
             <div className="expenses-view-header">
               <div className="expense-tab-switcher">
                 <button
-                  className={`expense-tab-btn ${expenseTab === 'list' ? 'active' : ''}`}
-                  onClick={() => setExpenseTab('list')}
+                  className={`expense-tab-btn ${expenseTab === "list" ? "active" : ""}`}
+                  onClick={() => setExpenseTab("list")}
                 >
                   📄 Recent Expenses
                 </button>
                 <button
-                  className={`expense-tab-btn ${expenseTab === 'add' ? 'active' : ''}`}
-                  onClick={() => setExpenseTab('add')}
+                  className={`expense-tab-btn ${expenseTab === "add" ? "active" : ""}`}
+                  onClick={() => setExpenseTab("add")}
                 >
                   ➕ Add Expense
                 </button>
@@ -882,70 +1258,179 @@ export default function HomePage() {
 
             <div className="expenses-view-body">
               {/* FORM */}
-              {expenseTab === 'add' && (
+              {expenseTab === "add" && (
                 <div className="expense-form-card expense-form-card--centered">
-                  <div className="expense-form-title">➕ Add Expense <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 400 }}>Log a new transaction</span></div>
+                  <div className="expense-form-title">
+                    ➕ Add Expense{" "}
+                    <span
+                      style={{
+                        fontSize: 12,
+                        color: "var(--text-muted)",
+                        fontWeight: 400,
+                      }}
+                    >
+                      Log a new transaction
+                    </span>
+                  </div>
                   <form onSubmit={handleAdd} id="form-add-expense">
                     <div className="form-group">
-                      <label className="form-label" htmlFor="input-desc">Description</label>
-                      <input id="input-desc" className="form-input" type="text" placeholder="e.g., Weekly groceries"
-                        value={form.desc} onChange={e => setForm(f => ({ ...f, desc: e.target.value }))} required />
+                      <label className="form-label" htmlFor="input-desc">
+                        Description
+                      </label>
+                      <input
+                        id="input-desc"
+                        className="form-input"
+                        type="text"
+                        placeholder="e.g., Weekly groceries"
+                        value={form.desc}
+                        onChange={(e) =>
+                          setForm((f) => ({ ...f, desc: e.target.value }))
+                        }
+                        required
+                      />
                     </div>
                     <div className="form-group">
-                      <label className="form-label" htmlFor="input-amount">Amount</label>
-                      <div style={{ display: 'flex', gap: '8px' }}>
+                      <label className="form-label" htmlFor="input-amount">
+                        Amount
+                      </label>
+                      <div style={{ display: "flex", gap: "8px" }}>
                         <select
                           className="form-select"
-                          style={{ width: '80px', padding: '10px 8px', backgroundImage: 'none' }}
+                          style={{
+                            width: "80px",
+                            padding: "10px 8px",
+                            backgroundImage: "none",
+                          }}
                           value={form.currency}
-                          onChange={e => setForm(f => ({ ...f, currency: e.target.value }))}
+                          onChange={(e) =>
+                            setForm((f) => ({ ...f, currency: e.target.value }))
+                          }
                         >
                           <option value="USD">USD</option>
                           <option value="KHR">KHR</option>
                         </select>
-                        <input id="input-amount" className="form-input" type="number" placeholder="0.00" min="0.01" step="0.01"
-                          value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} required />
+                        <input
+                          id="input-amount"
+                          className="form-input"
+                          type="number"
+                          placeholder="0.00"
+                          min="0.01"
+                          step="0.01"
+                          value={form.amount}
+                          onChange={(e) =>
+                            setForm((f) => ({ ...f, amount: e.target.value }))
+                          }
+                          required
+                        />
                       </div>
                     </div>
                     <div className="form-group">
-                      <label className="form-label" htmlFor="input-category">Category</label>
-                      <select id="input-category" className="form-select"
-                        value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
-                        <optgroup label="🏠 Needs (50%)">
-                          {CATEGORIES.filter(c => c.type === 'needs').map(c => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
+                      <label className="form-label" htmlFor="input-category">
+                        Category
+                      </label>
+                      <select
+                        id="input-category"
+                        className="form-select"
+                        value={form.category}
+                        onChange={(e) =>
+                          setForm((f) => ({ ...f, category: e.target.value }))
+                        }
+                      >
+                        <optgroup label="👛 Needs (50%)">
+                          {CATEGORIES.filter((c) => c.type === "needs").map(
+                            (c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.icon} {c.label}
+                              </option>
+                            ),
+                          )}
                         </optgroup>
                         <optgroup label="🎉 Wants (30%)">
-                          {CATEGORIES.filter(c => c.type === 'wants').map(c => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
+                          {CATEGORIES.filter((c) => c.type === "wants").map(
+                            (c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.icon} {c.label}
+                              </option>
+                            ),
+                          )}
                         </optgroup>
                         <optgroup label="🏦 Savings & Debt (20%)">
-                          {CATEGORIES.filter(c => c.type === 'savings').map(c => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
+                          {CATEGORIES.filter((c) => c.type === "savings").map(
+                            (c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.icon} {c.label}
+                              </option>
+                            ),
+                          )}
                         </optgroup>
                       </select>
                     </div>
                     <div className="form-group">
-                      <label className="form-label" htmlFor="input-date">Date</label>
-                      <input id="input-date" className="form-input" type="date"
-                        value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} required />
+                      <label className="form-label" htmlFor="input-date">
+                        Date
+                      </label>
+                      <input
+                        id="input-date"
+                        className="form-input"
+                        type="date"
+                        value={form.date}
+                        onChange={(e) =>
+                          setForm((f) => ({ ...f, date: e.target.value }))
+                        }
+                        required
+                      />
                     </div>
-                    <button type="submit" id="btn-add-expense" className={`btn-add-expense ${adding ? 'loading' : ''}`}>
-                      {adding ? '⏳ Adding…' : '+ Add Expense'}
+                    <button
+                      type="submit"
+                      id="btn-add-expense"
+                      className={`btn-add-expense ${adding ? "loading" : ""}`}
+                    >
+                      {adding ? "⏳ Adding…" : "+ Add Expense"}
                     </button>
                   </form>
                 </div>
               )}
 
               {/* EXPENSE LIST */}
-              {expenseTab === 'list' && (
+              {expenseTab === "list" && (
                 <div className="expense-list-card">
                   <div className="expense-list-header">
                     <div className="expense-list-title">Recent Expenses</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{activeExpenses.length} transactions this {isBimonthly ? 'period' : 'month'}</div>
+                    <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                      {expenseCountLabel}
+                    </div>
                     <div className="expense-list-actions">
-                      <button id="sort-date" className={`sort-btn ${sortField === 'date' ? 'active' : ''}`} onClick={() => toggleSort('date')}>
-                        📅 Date {sortField === 'date' ? (sortDir === 'asc' ? '↑' : '↓') : ''}
+                      <button
+                        id="sort-date"
+                        className={`sort-btn ${sortField === "date" ? "active" : ""}`}
+                        onClick={() => toggleSort("date")}
+                      >
+                        📅 Date{" "}
+                        {sortField === "date"
+                          ? sortDir === "asc"
+                            ? "↑"
+                            : "↓"
+                          : ""}
                       </button>
-                      <button id="sort-amount" className={`sort-btn ${sortField === 'amount' ? 'active' : ''}`} onClick={() => toggleSort('amount')}>
-                        💲 Amount {sortField === 'amount' ? (sortDir === 'asc' ? '↑' : '↓') : ''}
+                      <button
+                        id="sort-amount"
+                        className={`sort-btn ${sortField === "amount" ? "active" : ""}`}
+                        onClick={() => toggleSort("amount")}
+                      >
+                        💲 Amount{" "}
+                        {sortField === "amount"
+                          ? sortDir === "asc"
+                            ? "↑"
+                            : "↓"
+                          : ""}
+                      </button>
+                      <button
+                        id="filter-today"
+                        className={`sort-btn ${showTodayOnly ? "active" : ""}`}
+                        onClick={() => setShowTodayOnly((active) => !active)}
+                        title="Show only today's expenses"
+                      >
+                        📆 Today
                       </button>
                     </div>
                   </div>
@@ -953,68 +1438,206 @@ export default function HomePage() {
                   {sortedExpenses.length === 0 ? (
                     <div className="empty-state">
                       <div className="empty-state-icon">📭</div>
-                      <div className="empty-state-title">No expenses recorded for this period</div>
-                      <div className="empty-state-sub">Add your first expense using the "Add Expense" tab to start tracking.</div>
+                      <div className="empty-state-title">
+                        {showTodayOnly
+                          ? "No expenses recorded for today"
+                          : "No expenses recorded for this period"}
+                      </div>
+                      <div className="empty-state-sub">
+                        {showTodayOnly
+                          ? "Turn off the Today filter or add a new expense with today’s date."
+                          : 'Add your first expense using the "Add Expense" tab to start tracking.'}
+                      </div>
                     </div>
                   ) : (
                     <div className="expense-table-wrap">
                       <table className="expense-table">
                         <thead>
                           <tr>
-                            <th onClick={() => toggleSort('date')}>Date {sortField === 'date' ? (sortDir === 'asc' ? '↑' : '↓') : ''}</th>
+                            <th onClick={() => toggleSort("date")}>
+                              Date{" "}
+                              {sortField === "date"
+                                ? sortDir === "asc"
+                                  ? "↑"
+                                  : "↓"
+                                : ""}
+                            </th>
                             <th>Description</th>
-                            <th onClick={() => toggleSort('amount')}>Amount {sortField === 'amount' ? (sortDir === 'asc' ? '↑' : '↓') : ''}</th>
+                            <th onClick={() => toggleSort("amount")}>
+                              Amount{" "}
+                              {sortField === "amount"
+                                ? sortDir === "asc"
+                                  ? "↑"
+                                  : "↓"
+                                : ""}
+                            </th>
                             <th>Category</th>
                             <th>Actions</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {sortedExpenses.map(exp => (
+                          {pageItems.map((exp) => (
                             <tr key={exp.id}>
                               <td className="expense-date">
-                                {editingId === exp.id
-                                  ? <input className="edit-input" type="date" value={editValues.date} onChange={e => setEditValues(v => ({ ...v, date: e.target.value }))} />
-                                  : fmtDate(exp.date)}
+                                {editingId === exp.id ? (
+                                  <input
+                                    className="edit-input"
+                                    type="date"
+                                    value={editValues.date}
+                                    onChange={(e) =>
+                                      setEditValues((v) => ({
+                                        ...v,
+                                        date: e.target.value,
+                                      }))
+                                    }
+                                  />
+                                ) : (
+                                  fmtDate(exp.date)
+                                )}
                               </td>
                               <td className="expense-desc" title={exp.desc}>
-                                {editingId === exp.id
-                                  ? <input className="edit-input" style={{ maxWidth: 180 }} value={editValues.desc} onChange={e => setEditValues(v => ({ ...v, desc: e.target.value }))} />
-                                  : <>{exp.categoryIcon} {exp.desc}</>}
+                                {editingId === exp.id ? (
+                                  <input
+                                    className="edit-input"
+                                    style={{ maxWidth: 180 }}
+                                    value={editValues.desc}
+                                    onChange={(e) =>
+                                      setEditValues((v) => ({
+                                        ...v,
+                                        desc: e.target.value,
+                                      }))
+                                    }
+                                  />
+                                ) : (
+                                  <>
+                                    {exp.categoryIcon} {exp.desc}
+                                  </>
+                                )}
                               </td>
-                              <td className={`expense-amount`} style={{ color: exp.type === 'needs' ? 'var(--color-needs)' : exp.type === 'wants' ? 'var(--color-wants)' : 'var(--color-savings)' }}>
-                                {editingId === exp.id
-                                  ? <div style={{ display: 'flex', gap: '4px' }}>
-                                    <select className="edit-input" style={{ width: '60px', padding: '5px' }} value={editValues.currency} onChange={e => setEditValues(v => ({ ...v, currency: e.target.value }))}>
+                              <td
+                                className={`expense-amount`}
+                                style={{
+                                  color:
+                                    exp.type === "needs"
+                                      ? "var(--color-needs)"
+                                      : exp.type === "wants"
+                                        ? "var(--color-wants)"
+                                        : "var(--color-savings)",
+                                }}
+                              >
+                                {editingId === exp.id ? (
+                                  <div style={{ display: "flex", gap: "4px" }}>
+                                    <select
+                                      className="edit-input"
+                                      style={{ width: "60px", padding: "5px" }}
+                                      value={editValues.currency}
+                                      onChange={(e) =>
+                                        setEditValues((v) => ({
+                                          ...v,
+                                          currency: e.target.value,
+                                        }))
+                                      }
+                                    >
                                       <option value="USD">USD</option>
                                       <option value="KHR">KHR</option>
                                     </select>
-                                    <input className="edit-input" type="number" style={{ maxWidth: 100 }} value={editValues.amount} onChange={e => setEditValues(v => ({ ...v, amount: e.target.value }))} />
+                                    <input
+                                      className="edit-input"
+                                      type="number"
+                                      style={{ maxWidth: 100 }}
+                                      value={editValues.amount}
+                                      onChange={(e) =>
+                                        setEditValues((v) => ({
+                                          ...v,
+                                          amount: e.target.value,
+                                        }))
+                                      }
+                                    />
                                   </div>
-                                  : <>
+                                ) : (
+                                  <>
                                     {fmtAmount(exp.amount, symbol)}
-                                    {salaryInfo.showKHR && salaryInfo.khrRate > 0 && (
-                                      <div className="khr-sub-table">{fmtKHR(exp.amount, salaryInfo.khrRate)}</div>
-                                    )}
-                                  </>}
+                                    {salaryInfo.showKHR &&
+                                      salaryInfo.khrRate > 0 && (
+                                        <div className="khr-sub-table">
+                                          {fmtKHR(
+                                            exp.amount,
+                                            salaryInfo.khrRate,
+                                          )}
+                                        </div>
+                                      )}
+                                  </>
+                                )}
                               </td>
                               <td>
-                                {editingId === exp.id
-                                  ? <select className="form-select" style={{ fontSize: 12, padding: '4px 28px 4px 8px' }} value={editValues.category} onChange={e => setEditValues(v => ({ ...v, category: e.target.value }))}>
-                                    {CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
+                                {editingId === exp.id ? (
+                                  <select
+                                    className="form-select"
+                                    style={{
+                                      fontSize: 12,
+                                      padding: "4px 28px 4px 8px",
+                                    }}
+                                    value={editValues.category}
+                                    onChange={(e) =>
+                                      setEditValues((v) => ({
+                                        ...v,
+                                        category: e.target.value,
+                                      }))
+                                    }
+                                  >
+                                    {CATEGORIES.map((c) => (
+                                      <option key={c.id} value={c.id}>
+                                        {c.icon} {c.label}
+                                      </option>
+                                    ))}
                                   </select>
-                                  : <span className={`expense-category-badge ${exp.type}`}>{exp.categoryIcon} {exp.categoryLabel}</span>}
+                                ) : (
+                                  <span
+                                    className={`expense-category-badge ${exp.type}`}
+                                  >
+                                    {exp.categoryIcon} {exp.categoryLabel}
+                                  </span>
+                                )}
                               </td>
                               <td>
                                 <div className="expense-actions">
                                   {editingId === exp.id ? (
                                     <>
-                                      <button className="btn-icon edit" title="Save" onClick={() => saveEdit(exp.id)} id={`btn-save-${exp.id}`}>✓</button>
-                                      <button className="btn-icon" title="Cancel" onClick={() => setEditingId(null)} id={`btn-cancel-edit-${exp.id}`}>✕</button>
+                                      <button
+                                        className="btn-icon edit"
+                                        title="Save"
+                                        onClick={() => saveEdit(exp.id)}
+                                        id={`btn-save-${exp.id}`}
+                                      >
+                                        ✓
+                                      </button>
+                                      <button
+                                        className="btn-icon"
+                                        title="Cancel"
+                                        onClick={() => setEditingId(null)}
+                                        id={`btn-cancel-edit-${exp.id}`}
+                                      >
+                                        ✕
+                                      </button>
                                     </>
                                   ) : (
                                     <>
-                                      <button className="btn-icon edit" title="Edit" onClick={() => startEdit(exp)} id={`btn-edit-${exp.id}`}>✏️</button>
-                                      <button className="btn-icon delete" title="Delete" onClick={() => askDelete(exp)} id={`btn-delete-${exp.id}`}>🗑️</button>
+                                      <button
+                                        className="btn-icon edit"
+                                        title="Edit"
+                                        onClick={() => startEdit(exp)}
+                                        id={`btn-edit-${exp.id}`}
+                                      >
+                                        ✏️
+                                      </button>
+                                      <button
+                                        className="btn-icon delete"
+                                        title="Delete"
+                                        onClick={() => askDelete(exp)}
+                                        id={`btn-delete-${exp.id}`}
+                                      >
+                                        🗑️
+                                      </button>
                                     </>
                                   )}
                                 </div>
@@ -1023,6 +1646,75 @@ export default function HomePage() {
                           ))}
                         </tbody>
                       </table>
+                      {sortedExpenses.length > expensePageSize && (
+                        <div className="expense-pagination">
+                          <div className="expense-pagination-info">
+                            Showing {pageOffset + 1} -{" "}
+                            {pageOffset + pageItems.length} of{" "}
+                            {sortedExpenses.length}
+                          </div>
+                          <div className="expense-pagination-controls">
+                            <button
+                              className="pagination-btn"
+                              disabled={currentExpensePage === 1}
+                              onClick={() => setExpensePage(1)}
+                            >
+                              «
+                            </button>
+                            <button
+                              className="pagination-btn"
+                              disabled={currentExpensePage === 1}
+                              onClick={() =>
+                                setExpensePage((p) => Math.max(1, p - 1))
+                              }
+                            >
+                              Prev
+                            </button>
+                            <span className="expense-pagination-page">
+                              Page {currentExpensePage} of {totalExpensePages}
+                            </span>
+                            <button
+                              className="pagination-btn"
+                              disabled={
+                                currentExpensePage === totalExpensePages
+                              }
+                              onClick={() =>
+                                setExpensePage((p) =>
+                                  Math.min(totalExpensePages, p + 1),
+                                )
+                              }
+                            >
+                              Next
+                            </button>
+                            <button
+                              className="pagination-btn"
+                              disabled={
+                                currentExpensePage === totalExpensePages
+                              }
+                              onClick={() => setExpensePage(totalExpensePages)}
+                            >
+                              »
+                            </button>
+                          </div>
+                          <div className="expense-pagination-size">
+                            <label>
+                              Rows per page:
+                              <select
+                                className="form-select"
+                                value={expensePageSize}
+                                onChange={(e) =>
+                                  setExpensePageSize(Number(e.target.value))
+                                }
+                              >
+                                <option value={5}>5</option>
+                                <option value={10}>10</option>
+                                <option value={20}>20</option>
+                                <option value={50}>50</option>
+                              </select>
+                            </label>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1032,7 +1724,7 @@ export default function HomePage() {
         )}
 
         {/* CURRENCY BANK VIEW */}
-        {activeView === 'bank' && (
+        {activeView === "bank" && (
           <CurrencyBankPage
             salaryInfo={salaryInfo}
             salary={salary}
@@ -1041,22 +1733,26 @@ export default function HomePage() {
             remaining={remaining}
             periodInfo={periodInfo}
             isBimonthly={isBimonthly}
-            activePeriodLabel={isBimonthly && periodInfo ? periodInfo.label : `${MONTHS[month]} ${year}`}
+            activePeriodLabel={
+              isBimonthly && periodInfo
+                ? periodInfo.label
+                : `${MONTHS[month]} ${year}`
+            }
             totalPeriodDays={totalPeriodDays}
             daysLeft={daysLeft}
           />
         )}
 
         {/* GOALS VIEW */}
-        {activeView === 'goals' && (
-          <GoalsView 
-            symbol={symbol} 
-            showKHR={salaryInfo.showKHR} 
-            khrRate={salaryInfo.khrRate} 
+        {activeView === "goals" && (
+          <GoalsView
+            symbol={symbol}
+            showKHR={salaryInfo.showKHR}
+            khrRate={salaryInfo.khrRate}
             pushNotification={push}
           />
         )}
       </div>
     </div>
-  )
+  );
 }

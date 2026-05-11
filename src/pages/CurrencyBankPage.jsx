@@ -1,49 +1,60 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback } from "react";
 
 /* ── helpers ── */
-function fmtAmount(v, symbol = '$') {
-  return `${symbol}${Number(v).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+function fmtAmount(v, symbol = "$") {
+  return `${symbol}${Number(v).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 }
 function fmtKHR(v, rate) {
-  if (!rate || rate <= 0) return null
-  return `${Math.round(Number(v) * rate).toLocaleString('en-US')}៛`
+  if (!rate || rate <= 0) return null;
+  return `${Math.round(Number(v) * rate).toLocaleString("en-US")}៛`;
 }
 function fmtDate(str) {
-  const d = new Date(str + 'T00:00:00')
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  const d = new Date(str + "T00:00:00");
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 function todayISO() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 /* ── Notification hook ── */
-let _nid = 0
+let _nid = 0;
 function useNotifications() {
-  const [notifs, setNotifs] = useState([])
-  const push = useCallback((msg, kind = 'success') => {
-    const id = ++_nid
-    setNotifs(n => [...n, { id, msg, kind }])
-    setTimeout(() => setNotifs(n => n.filter(x => x.id !== id)), 3200)
-  }, [])
-  return { notifs, push }
+  const [notifs, setNotifs] = useState([]);
+  const push = useCallback((msg, kind = "success") => {
+    const id = ++_nid;
+    setNotifs((n) => [...n, { id, msg, kind }]);
+    setTimeout(() => setNotifs((n) => n.filter((x) => x.id !== id)), 3200);
+  }, []);
+  return { notifs, push };
 }
 
 /* ── Confirm Dialog ── */
 function ConfirmDialog({ message, onConfirm, onCancel }) {
   return (
-    <div className="confirm-overlay" onClick={e => e.target === e.currentTarget && onCancel()}>
+    <div
+      className="confirm-overlay"
+      onClick={(e) => e.target === e.currentTarget && onCancel()}
+    >
       <div className="confirm-dialog">
         <div className="confirm-dialog-icon">🏦</div>
         <div className="confirm-dialog-title">Withdraw from Bank?</div>
         <div className="confirm-dialog-message">{message}</div>
         <div className="confirm-dialog-actions">
-          <button className="btn-cancel" onClick={onCancel}>Cancel</button>
-          <button className="btn-confirm-delete" onClick={onConfirm}>Yes, Withdraw</button>
+          <button className="btn-cancel" onClick={onCancel}>
+            Cancel
+          </button>
+          <button className="btn-confirm-delete" onClick={onConfirm}>
+            Yes, Withdraw
+          </button>
         </div>
       </div>
     </div>
-  )
+  );
 }
 
 /* ── Leftover Summary Panel ── */
@@ -60,43 +71,47 @@ function LeftoverPanel({
   availableByCategory = {},
   periodDepositedTotal = 0,
   periodDepositedByCategory = {},
-  onQuickDeposit
+  onQuickDeposit,
 }) {
-  if (!salary || salary <= 0) return null
+  if (!salary || salary <= 0) return null;
 
   const categories = [
     {
-      id: 'needs',
-      label: 'Needs',
-      icon: '🏠',
-      color: 'var(--color-needs)',
-      bg: 'var(--color-needs-bg)',
+      id: "needs",
+      label: "Needs",
+      icon: "💳",
+      color: "var(--color-needs)",
+      bg: "var(--color-needs-bg)",
       allocated: allocated?.needs || 0,
       spent: spent?.needs || 0,
     },
     {
-      id: 'wants',
-      label: 'Wants',
-      icon: '🎉',
-      color: 'var(--color-wants)',
-      bg: 'var(--color-wants-bg)',
+      id: "wants",
+      label: "Wants",
+      icon: "🎉",
+      color: "var(--color-wants)",
+      bg: "var(--color-wants-bg)",
       allocated: allocated?.wants || 0,
       spent: spent?.wants || 0,
     },
     {
-      id: 'savings',
-      label: 'Savings & Debt',
-      icon: '🏦',
-      color: 'var(--color-savings)',
-      bg: 'var(--color-savings-bg)',
+      id: "savings",
+      label: "Savings & Debt",
+      icon: "🏦",
+      color: "var(--color-savings)",
+      bg: "var(--color-savings-bg)",
       allocated: allocated?.savings || 0,
       spent: spent?.savings || 0,
     },
-  ]
+  ];
 
-  const totalLeftover = ['needs', 'wants', 'savings']
-    .reduce((sum, key) => sum + Math.max(0, Number(availableByCategory?.[key] || 0)), 0)
-  const visibleCategories = categories.filter(cat => (Number(availableByCategory?.[cat.id] || 0) > 0))
+  const totalLeftover = ["needs", "wants", "savings"].reduce(
+    (sum, key) => sum + Math.max(0, Number(availableByCategory?.[key] || 0)),
+    0,
+  );
+  const visibleCategories = categories.filter(
+    (cat) => Number(availableByCategory?.[cat.id] || 0) > 0,
+  );
 
   return (
     <div className="bank-leftover-panel">
@@ -114,18 +129,31 @@ function LeftoverPanel({
 
       {/* Per-category breakdown */}
       <div className="bank-leftover-grid">
-        {visibleCategories.map(cat => {
-          const leftoverRaw = Number(availableByCategory?.[cat.id] ?? Math.max(0, cat.allocated - cat.spent))
-          const depositedForCategory = Number(periodDepositedByCategory?.[cat.id] || 0)
-          const leftover = Math.max(0, leftoverRaw)
-          const usedPct = cat.allocated > 0 ? Math.min(100, (cat.spent / cat.allocated) * 100) : 0
-          const isOver = cat.spent > cat.allocated
+        {visibleCategories.map((cat) => {
+          const leftoverRaw = Number(
+            availableByCategory?.[cat.id] ??
+              Math.max(0, cat.allocated - cat.spent),
+          );
+          const depositedForCategory = Number(
+            periodDepositedByCategory?.[cat.id] || 0,
+          );
+          const leftover = Math.max(0, leftoverRaw);
+          const usedPct =
+            cat.allocated > 0
+              ? Math.min(100, (cat.spent / cat.allocated) * 100)
+              : 0;
+          const isOver = cat.spent > cat.allocated;
 
           return (
             <div key={cat.id} className="bank-leftover-card">
               <div className="bank-leftover-card-top">
                 <span className="bank-leftover-card-icon">{cat.icon}</span>
-                <span className="bank-leftover-card-label" style={{ color: cat.color }}>{cat.label}</span>
+                <span
+                  className="bank-leftover-card-label"
+                  style={{ color: cat.color }}
+                >
+                  {cat.label}
+                </span>
               </div>
 
               {/* mini progress bar */}
@@ -134,7 +162,7 @@ function LeftoverPanel({
                   className="bank-leftover-progress-fill"
                   style={{
                     width: `${usedPct}%`,
-                    background: isOver ? 'var(--color-danger)' : cat.color,
+                    background: isOver ? "var(--color-danger)" : cat.color,
                   }}
                 />
               </div>
@@ -142,11 +170,18 @@ function LeftoverPanel({
               <div className="bank-leftover-row">
                 <div>
                   <div className="bank-leftover-card-sublabel">Allocated</div>
-                  <div className="bank-leftover-card-val">{fmtAmount(cat.allocated, symbol)}</div>
+                  <div className="bank-leftover-card-val">
+                    {fmtAmount(cat.allocated, symbol)}
+                  </div>
                 </div>
                 <div>
                   <div className="bank-leftover-card-sublabel">Spent</div>
-                  <div className="bank-leftover-card-val" style={{ color: cat.color }}>{fmtAmount(cat.spent, symbol)}</div>
+                  <div
+                    className="bank-leftover-card-val"
+                    style={{ color: cat.color }}
+                  >
+                    {fmtAmount(cat.spent, symbol)}
+                  </div>
                 </div>
                 <div>
                   <div className="bank-leftover-card-sublabel">Leftover</div>
@@ -154,12 +189,15 @@ function LeftoverPanel({
                     {fmtAmount(leftover, symbol)}
                   </div>
                   {depositedForCategory > 0 && (
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                      Deposited this period: {fmtAmount(depositedForCategory, symbol)}
+                    <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                      Deposited this period:{" "}
+                      {fmtAmount(depositedForCategory, symbol)}
                     </div>
                   )}
                   {showKHR && khrRate > 0 && (
-                    <div style={{ fontSize: 11, color: '#d4a843' }}>{fmtKHR(leftover, khrRate)}</div>
+                    <div style={{ fontSize: 11, color: "#d4a843" }}>
+                      {fmtKHR(leftover, khrRate)}
+                    </div>
                   )}
                 </div>
               </div>
@@ -174,40 +212,61 @@ function LeftoverPanel({
                 </button>
               )}
               {isOver && (
-                <div className="bank-over-badge">⚠ Over budget by {fmtAmount(cat.spent - cat.allocated, symbol)}</div>
+                <div className="bank-over-badge">
+                  ⚠ Over budget by{" "}
+                  {fmtAmount(cat.spent - cat.allocated, symbol)}
+                </div>
               )}
             </div>
-          )
+          );
         })}
       </div>
 
       {visibleCategories.length === 0 && (
-        <div className="empty-state" style={{ padding: '18px 16px' }}>
-          <div className="empty-state-title">All leftover already deposited for this period</div>
-          <div className="empty-state-sub">It will show again automatically in the next period/month.</div>
+        <div className="empty-state" style={{ padding: "18px 16px" }}>
+          <div className="empty-state-title">
+            All leftover already deposited for this period
+          </div>
+          <div className="empty-state-sub">
+            It will show again automatically in the next period/month.
+          </div>
         </div>
       )}
 
       {/* Total leftover footer */}
       <div className="bank-leftover-total">
         <div className="bank-leftover-total-left">
-          <span className="bank-leftover-total-label">Total Unspent Budget</span>
+          <span className="bank-leftover-total-label">
+            Total Unspent Budget
+          </span>
           {periodDepositedTotal > 0 && (
-            <span className="bank-leftover-total-khr" style={{ color: 'var(--text-muted)' }}>
+            <span
+              className="bank-leftover-total-khr"
+              style={{ color: "var(--text-muted)" }}
+            >
               Deposited this period: {fmtAmount(periodDepositedTotal, symbol)}
             </span>
           )}
           {showKHR && khrRate > 0 && (
-            <span className="bank-leftover-total-khr">{fmtKHR(totalLeftover, khrRate)}</span>
+            <span className="bank-leftover-total-khr">
+              {fmtKHR(totalLeftover, khrRate)}
+            </span>
           )}
         </div>
         <div className="bank-leftover-total-right">
-          <span className="bank-leftover-total-amount">{fmtAmount(totalLeftover, symbol)}</span>
+          <span className="bank-leftover-total-amount">
+            {fmtAmount(totalLeftover, symbol)}
+          </span>
           {totalLeftover > 0 && (
             <button
               className="bank-deposit-all-btn"
               id="btn-deposit-all-leftover"
-              onClick={() => onQuickDeposit({ id: 'all', label: 'All categories', icon: '💰' }, totalLeftover)}
+              onClick={() =>
+                onQuickDeposit(
+                  { id: "all", label: "All categories", icon: "💰" },
+                  totalLeftover,
+                )
+              }
             >
               🏦 Deposit All
             </button>
@@ -215,7 +274,7 @@ function LeftoverPanel({
         </div>
       </div>
     </div>
-  )
+  );
 }
 
 /* ══════════════════════════════════════
@@ -229,161 +288,224 @@ export default function CurrencyBankPage({
   remaining = 0,
   periodInfo = null,
   isBimonthly = false,
-  activePeriodLabel = '',
+  activePeriodLabel = "",
   totalPeriodDays = 0,
   daysLeft = 0,
 }) {
   const WALLET_CATEGORIES = [
-    { id: 'needs', label: 'Needs', icon: '🏠' },
-    { id: 'wants', label: 'Wants', icon: '🎉' },
-    { id: 'savings', label: 'Savings & Debt', icon: '🏦' },
-    { id: 'general', label: 'General', icon: '💰' },
-  ]
+    { id: "needs", label: "Needs", icon: "💳" },
+    { id: "wants", label: "Wants", icon: "🎉" },
+    { id: "savings", label: "Savings & Debt", icon: "🏦" },
+  ];
 
-  const symbol   = salaryInfo?.symbol  || '$'
-  const khrRate  = salaryInfo?.khrRate || 0
-  const showKHR  = salaryInfo?.showKHR || false
-  const currency = salaryInfo?.currency || 'USD'
+  const symbol = salaryInfo?.symbol || "$";
+  const khrRate = salaryInfo?.khrRate || 0;
+  const showKHR = salaryInfo?.showKHR || false;
+  const currency = salaryInfo?.currency || "USD";
 
-  const [entries, setEntries]       = useState([])
-  const [loading, setLoading]       = useState(true)
-  const [tab, setTab]               = useState('overview')
-  const [saving, setSaving]         = useState(false)
-  const [confirmDel, setConfirmDel] = useState(null)
-  const [editingId, setEditingId]   = useState(null)
-  const [editVals, setEditVals]     = useState({})
-  const { notifs, push }            = useNotifications()
+  const [entries, setEntries] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState("overview");
+  const [saving, setSaving] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [editVals, setEditVals] = useState({});
+  const [bankPage, setBankPage] = useState(1);
+  const [bankPageSize, setBankPageSize] = useState(10);
+  const { notifs, push } = useNotifications();
 
   const blankForm = {
-    label: '', amount: '', inputCurrency: currency,
-    note: '', date: todayISO(), periodLabel: '', walletCategory: 'general',
-  }
-  const [form, setForm] = useState(blankForm)
-  const [transferForm, setTransferForm] = useState({
-    fromCategory: 'general',
-    toCategory: 'savings',
-    amount: '',
+    label: "",
+    amount: "",
+    inputCurrency: currency,
+    note: "",
     date: todayISO(),
-    note: '',
-  })
+    periodLabel: "",
+    walletCategory: "general",
+  };
+  const [form, setForm] = useState(blankForm);
+  const [transferForm, setTransferForm] = useState({
+    fromCategory: "general",
+    toCategory: "savings",
+    amount: "",
+    date: todayISO(),
+    note: "",
+  });
 
   /* fetch entries */
   useEffect(() => {
     async function load() {
       try {
-        const res = await fetch('/api/bank')
-        if (res.ok) setEntries(await res.json())
-      } catch (err) { console.error(err) }
-      finally { setLoading(false) }
+        const res = await fetch("/api/bank");
+        if (res.ok) setEntries(await res.json());
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
     }
-    load()
-  }, [])
+    load();
+  }, []);
 
   const detectDepositCategory = useCallback((entry) => {
-    if (entry?.walletCategory && entry.walletCategory !== 'general') return entry.walletCategory
-    const text = `${entry?.label || ''} ${entry?.note || ''}`.toLowerCase()
-    if (text.includes('needs')) return 'needs'
-    if (text.includes('wants')) return 'wants'
-    if (text.includes('savings') || text.includes('debt')) return 'savings'
-    return 'general'
-  }, [])
+    if (entry?.walletCategory && entry.walletCategory !== "general")
+      return entry.walletCategory;
+    const text = `${entry?.label || ""} ${entry?.note || ""}`.toLowerCase();
+    if (text.includes("needs")) return "needs";
+    if (text.includes("wants")) return "wants";
+    if (text.includes("savings") || text.includes("debt")) return "savings";
+    return "general";
+  }, []);
 
-  const normalizedEntries = entries.map(e => ({
+  const normalizedEntries = entries.map((e) => ({
     ...e,
-    transactionType: e.transactionType || 'deposit',
+    transactionType: e.transactionType || "deposit",
     walletCategory: e.walletCategory || detectDepositCategory(e),
-  }))
+  }));
 
-  const walletBalances = normalizedEntries.reduce((acc, entry) => {
-    const txType = entry.transactionType || 'deposit'
-    const amount = Number(entry.amount) || 0
-    const category = entry.walletCategory || 'general'
-    if (txType === 'deposit') {
-      acc[category] = (acc[category] || 0) + amount
-    } else if (txType === 'withdraw') {
-      acc[category] = (acc[category] || 0) - amount
-    } else if (txType === 'transfer') {
-      const fromCategory = entry.fromCategory || 'general'
-      const toCategory = entry.toCategory || 'general'
-      acc[fromCategory] = (acc[fromCategory] || 0) - amount
-      acc[toCategory] = (acc[toCategory] || 0) + amount
-    }
-    return acc
-  }, { needs: 0, wants: 0, savings: 0, general: 0 })
+  const walletBalances = normalizedEntries.reduce(
+    (acc, entry) => {
+      const txType = entry.transactionType || "deposit";
+      const amount = Number(entry.amount) || 0;
+      const category = entry.walletCategory || "general";
+      if (txType === "deposit") {
+        acc[category] = (acc[category] || 0) + amount;
+      } else if (txType === "withdraw") {
+        acc[category] = (acc[category] || 0) - amount;
+      } else if (txType === "transfer") {
+        const fromCategory = entry.fromCategory || "general";
+        const toCategory = entry.toCategory || "general";
+        acc[fromCategory] = (acc[fromCategory] || 0) - amount;
+        acc[toCategory] = (acc[toCategory] || 0) + amount;
+      }
+      return acc;
+    },
+    { needs: 0, wants: 0, savings: 0, general: 0 },
+  );
 
   const safeWalletBalances = Object.fromEntries(
-    Object.entries(walletBalances).map(([key, value]) => [key, Math.max(0, value)])
-  )
-  const totalDeposited = Object.values(safeWalletBalances).reduce((sum, amount) => sum + amount, 0)
-  const currentPeriodLabel = (activePeriodLabel || '').trim()
+    Object.entries(walletBalances).map(([key, value]) => [
+      key,
+      Math.max(0, value),
+    ]),
+  );
+  const totalDeposited = Object.values(safeWalletBalances).reduce(
+    (sum, amount) => sum + amount,
+    0,
+  );
+  const currentPeriodLabel = (activePeriodLabel || "").trim();
 
   const periodEntries = currentPeriodLabel
-    ? normalizedEntries.filter(e => (e?.periodLabel || '').trim() === currentPeriodLabel && e.transactionType === 'deposit')
-    : []
-  const periodDepositedTotal = periodEntries.reduce((sum, e) => sum + (Number(e.amount) || 0), 0)
-  const periodDepositedByCategory = periodEntries.reduce((acc, e) => {
-    const category = detectDepositCategory(e)
-    if (!category) return acc
-    acc[category] = (acc[category] || 0) + (Number(e.amount) || 0)
-    return acc
-  }, { needs: 0, wants: 0, savings: 0 })
+    ? normalizedEntries.filter(
+        (e) =>
+          (e?.periodLabel || "").trim() === currentPeriodLabel &&
+          e.transactionType === "deposit",
+      )
+    : [];
+  const periodDepositedTotal = periodEntries.reduce(
+    (sum, e) => sum + (Number(e.amount) || 0),
+    0,
+  );
+  const periodDepositedByCategory = periodEntries.reduce(
+    (acc, e) => {
+      const category = detectDepositCategory(e);
+      if (!category) return acc;
+      acc[category] = (acc[category] || 0) + (Number(e.amount) || 0);
+      return acc;
+    },
+    { needs: 0, wants: 0, savings: 0 },
+  );
 
   const leftoverByCategoryRaw = {
     needs: Math.max(0, (allocated?.needs || 0) - (spent?.needs || 0)),
     wants: Math.max(0, (allocated?.wants || 0) - (spent?.wants || 0)),
     savings: Math.max(0, (allocated?.savings || 0) - (spent?.savings || 0)),
-  }
+  };
 
   const currentPeriodAvailableByCategory = {
-    needs: Math.max(0, leftoverByCategoryRaw.needs - (periodDepositedByCategory.needs || 0)),
-    wants: Math.max(0, leftoverByCategoryRaw.wants - (periodDepositedByCategory.wants || 0)),
-    savings: Math.max(0, leftoverByCategoryRaw.savings - (periodDepositedByCategory.savings || 0)),
-  }
+    needs: Math.max(
+      0,
+      leftoverByCategoryRaw.needs - (periodDepositedByCategory.needs || 0),
+    ),
+    wants: Math.max(
+      0,
+      leftoverByCategoryRaw.wants - (periodDepositedByCategory.wants || 0),
+    ),
+    savings: Math.max(
+      0,
+      leftoverByCategoryRaw.savings - (periodDepositedByCategory.savings || 0),
+    ),
+  };
+
+  const totalBankPages = Math.max(
+    1,
+    Math.ceil(normalizedEntries.length / bankPageSize),
+  );
+  const currentBankPage = Math.min(bankPage, totalBankPages);
+  const bankOffset = (currentBankPage - 1) * bankPageSize;
+  const bankPageItems = normalizedEntries.slice(
+    bankOffset,
+    bankOffset + bankPageSize,
+  );
+
+  useEffect(() => {
+    setBankPage(1);
+  }, [bankPageSize, normalizedEntries.length]);
+
+  useEffect(() => {
+    if (bankPage > totalBankPages) setBankPage(totalBankPages);
+  }, [totalBankPages, bankPage]);
 
   /* quick-deposit pre-fill from leftover panel */
   function handleQuickDeposit(cat, leftover) {
-    const periodTag = currentPeriodLabel
-    const detectedCategory = cat?.id === 'all'
-      ? 'general'
-      : (cat?.id || 'general')
+    const periodTag = currentPeriodLabel;
+    const detectedCategory =
+      cat?.id === "all" ? "general" : cat?.id || "general";
     setForm({
-      label: `${cat.label} leftover${periodTag ? ' — ' + periodTag : ''}`,
+      label: `${cat.label} leftover${periodTag ? " — " + periodTag : ""}`,
       amount: String(Number(leftover).toFixed(2)),
       inputCurrency: currency,
       note: `Unspent ${cat.label} budget`,
       date: todayISO(),
       periodLabel: periodTag,
       walletCategory: detectedCategory,
-    })
-    setTab('deposit')
+    });
+    setTab("deposit");
   }
 
   /* deposit */
   async function handleDeposit(ev) {
-    ev.preventDefault()
+    ev.preventDefault();
     if (!form.label.trim() || !form.amount || Number(form.amount) <= 0) {
-      push('Please fill all required fields.', 'error'); return
+      push("Please fill all required fields.", "error");
+      return;
     }
-    setSaving(true)
-    let finalAmount = Number(form.amount)
-    const rate = khrRate > 0 ? khrRate : 4000
-    if (form.inputCurrency === 'KHR' && currency === 'USD') finalAmount /= rate
-    else if (form.inputCurrency === 'USD' && currency === 'KHR') finalAmount *= rate
+    setSaving(true);
+    let finalAmount = Number(form.amount);
+    const rate = khrRate > 0 ? khrRate : 4000;
+    if (form.inputCurrency === "KHR" && currency === "USD") finalAmount /= rate;
+    else if (form.inputCurrency === "USD" && currency === "KHR")
+      finalAmount *= rate;
 
     try {
-      const normalizedCategory = form.walletCategory || 'general'
+      const normalizedCategory = form.walletCategory || "general";
       const isCurrentPeriodDeposit = Boolean(
         isBimonthly &&
         currentPeriodLabel &&
         form.periodLabel?.trim() === currentPeriodLabel &&
-        ['needs', 'wants', 'savings'].includes(normalizedCategory)
-      )
+        ["needs", "wants", "savings"].includes(normalizedCategory),
+      );
       if (isCurrentPeriodDeposit) {
-        const available = Number(currentPeriodAvailableByCategory[normalizedCategory] || 0)
+        const available = Number(
+          currentPeriodAvailableByCategory[normalizedCategory] || 0,
+        );
         if (finalAmount > available + 0.0001) {
-          push(`Only ${fmtAmount(available, symbol)} is available to deposit for ${normalizedCategory} this period.`, 'error')
-          setSaving(false)
-          return
+          push(
+            `Only ${fmtAmount(available, symbol)} is available to deposit for ${normalizedCategory} this period.`,
+            "error",
+          );
+          setSaving(false);
+          return;
         }
       }
 
@@ -391,54 +513,66 @@ export default function CurrencyBankPage({
         id: Date.now(),
         label: form.label.trim(),
         amount: finalAmount,
-        transactionType: 'deposit',
+        transactionType: "deposit",
         walletCategory: normalizedCategory,
         originalAmount: Number(form.amount),
         originalCurrency: form.inputCurrency,
         note: form.note.trim(),
         date: form.date,
         periodLabel: form.periodLabel.trim(),
-      }
+      };
 
-      const res = await fetch('/api/bank', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/bank", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-      })
-      if (!res.ok) throw new Error('Failed to deposit')
-      const saved = await res.json()
-      setEntries(prev => [saved, ...prev])
-      setForm({ ...blankForm, inputCurrency: currency })
-      setTab('overview')
-      push(`✅ Deposited ${fmtAmount(saved.amount, symbol)} into your Currency Bank!`, 'success')
-    } catch (err) { push(err.message, 'error') }
-    finally { setSaving(false) }
+      });
+      if (!res.ok) throw new Error("Failed to deposit");
+      const saved = await res.json();
+      setEntries((prev) => [saved, ...prev]);
+      setForm({ ...blankForm, inputCurrency: currency });
+      setTab("overview");
+      push(
+        `✅ Deposited ${fmtAmount(saved.amount, symbol)} into your Currency Bank!`,
+        "success",
+      );
+    } catch (err) {
+      push(err.message, "error");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleTransfer(ev) {
-    ev.preventDefault()
-    const amount = Number(transferForm.amount)
+    ev.preventDefault();
+    const amount = Number(transferForm.amount);
     if (!amount || amount <= 0) {
-      push('Transfer amount must be greater than 0.', 'error')
-      return
+      push("Transfer amount must be greater than 0.", "error");
+      return;
     }
     if (transferForm.fromCategory === transferForm.toCategory) {
-      push('Choose different source and destination wallets.', 'error')
-      return
+      push("Choose different source and destination wallets.", "error");
+      return;
     }
-    const fromBalance = Number(safeWalletBalances[transferForm.fromCategory] || 0)
+    const fromBalance = Number(
+      safeWalletBalances[transferForm.fromCategory] || 0,
+    );
     if (amount > fromBalance + 0.0001) {
-      push(`Not enough balance in ${transferForm.fromCategory} wallet.`, 'error')
-      return
+      push(
+        `Not enough balance in ${transferForm.fromCategory} wallet.`,
+        "error",
+      );
+      return;
     }
 
-    setSaving(true)
+    setSaving(true);
     try {
       const payload = {
         id: Date.now(),
         label: `Transfer ${transferForm.fromCategory} → ${transferForm.toCategory}`,
         amount,
-        transactionType: 'transfer',
-        walletCategory: 'general',
+        transactionType: "transfer",
+        walletCategory: "general",
         fromCategory: transferForm.fromCategory,
         toCategory: transferForm.toCategory,
         originalAmount: amount,
@@ -446,94 +580,115 @@ export default function CurrencyBankPage({
         note: transferForm.note.trim(),
         date: transferForm.date,
         periodLabel: currentPeriodLabel,
-      }
-      const res = await fetch('/api/bank', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      };
+      const res = await fetch("/api/bank", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-      })
-      if (!res.ok) throw new Error('Failed to transfer funds')
-      const saved = await res.json()
-      setEntries(prev => [saved, ...prev])
+      });
+      if (!res.ok) throw new Error("Failed to transfer funds");
+      const saved = await res.json();
+      setEntries((prev) => [saved, ...prev]);
       setTransferForm({
-        fromCategory: 'general',
-        toCategory: 'savings',
-        amount: '',
+        fromCategory: "general",
+        toCategory: "savings",
+        amount: "",
         date: todayISO(),
-        note: '',
-      })
-      setTab('overview')
-      push('Wallet transfer completed.', 'success')
+        note: "",
+      });
+      setTab("overview");
+      push("Wallet transfer completed.", "success");
     } catch (err) {
-      push(err.message, 'error')
+      push(err.message, "error");
     } finally {
-      setSaving(false)
+      setSaving(false);
     }
   }
 
   /* withdraw */
   async function doWithdraw() {
     try {
-      const res = await fetch(`/api/bank/${confirmDel.id}`, { method: 'DELETE' })
-      if (!res.ok) throw new Error('Failed to withdraw')
-      setEntries(prev => prev.filter(e => e.id !== confirmDel.id))
-      push(`Withdrew "${confirmDel.label}" from your bank.`, 'info')
-      setConfirmDel(null)
-    } catch (err) { push(err.message, 'error') }
+      const res = await fetch(`/api/bank/${confirmDel.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error("Failed to withdraw");
+      setEntries((prev) => prev.filter((e) => e.id !== confirmDel.id));
+      push(`Withdrew "${confirmDel.label}" from your bank.`, "info");
+      setConfirmDel(null);
+    } catch (err) {
+      push(err.message, "error");
+    }
   }
 
   /* edit */
   function startEdit(entry) {
-    setEditingId(entry.id)
+    setEditingId(entry.id);
     setEditVals({
-      label: entry.label, amount: entry.originalAmount || entry.amount,
+      label: entry.label,
+      amount: entry.originalAmount || entry.amount,
       inputCurrency: entry.originalCurrency || currency,
-      note: entry.note || '', date: entry.date, periodLabel: entry.periodLabel || '',
-      walletCategory: entry.walletCategory || 'general',
-      transactionType: entry.transactionType || 'deposit',
-      fromCategory: entry.fromCategory || '',
-      toCategory: entry.toCategory || '',
-    })
+      note: entry.note || "",
+      date: entry.date,
+      periodLabel: entry.periodLabel || "",
+      walletCategory: entry.walletCategory || "general",
+      transactionType: entry.transactionType || "deposit",
+      fromCategory: entry.fromCategory || "",
+      toCategory: entry.toCategory || "",
+    });
   }
   async function saveEdit(id) {
-    let finalAmount = Number(editVals.amount)
-    const rate = khrRate > 0 ? khrRate : 4000
-    if (editVals.inputCurrency === 'KHR' && currency === 'USD') finalAmount /= rate
-    else if (editVals.inputCurrency === 'USD' && currency === 'KHR') finalAmount *= rate
+    let finalAmount = Number(editVals.amount);
+    const rate = khrRate > 0 ? khrRate : 4000;
+    if (editVals.inputCurrency === "KHR" && currency === "USD")
+      finalAmount /= rate;
+    else if (editVals.inputCurrency === "USD" && currency === "KHR")
+      finalAmount *= rate;
     const payload = {
-      label: editVals.label, amount: finalAmount,
-      originalAmount: Number(editVals.amount), originalCurrency: editVals.inputCurrency,
-      note: editVals.note, date: editVals.date, periodLabel: editVals.periodLabel,
-      walletCategory: editVals.walletCategory || 'general',
-      transactionType: editVals.transactionType || 'deposit',
-      fromCategory: editVals.fromCategory || '',
-      toCategory: editVals.toCategory || '',
-    }
+      label: editVals.label,
+      amount: finalAmount,
+      originalAmount: Number(editVals.amount),
+      originalCurrency: editVals.inputCurrency,
+      note: editVals.note,
+      date: editVals.date,
+      periodLabel: editVals.periodLabel,
+      walletCategory: editVals.walletCategory || "general",
+      transactionType: editVals.transactionType || "deposit",
+      fromCategory: editVals.fromCategory || "",
+      toCategory: editVals.toCategory || "",
+    };
     try {
       const res = await fetch(`/api/bank/${id}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-      })
-      if (!res.ok) throw new Error('Failed to update')
-      const updated = await res.json()
-      setEntries(prev => prev.map(e => e.id === id ? { ...e, ...updated } : e))
-      setEditingId(null)
-      push('Bank entry updated!', 'success')
-    } catch (err) { push(err.message, 'error') }
+      });
+      if (!res.ok) throw new Error("Failed to update");
+      const updated = await res.json();
+      setEntries((prev) =>
+        prev.map((e) => (e.id === id ? { ...e, ...updated } : e)),
+      );
+      setEditingId(null);
+      push("Bank entry updated!", "success");
+    } catch (err) {
+      push(err.message, "error");
+    }
   }
 
   /* sparkline */
-  const last6 = [...normalizedEntries].filter(e => (e.transactionType || 'deposit') === 'deposit').slice(0, 6).reverse()
-  const maxAmt = Math.max(...last6.map(e => e.amount), 1)
+  const last6 = [...normalizedEntries]
+    .filter((e) => (e.transactionType || "deposit") === "deposit")
+    .slice(0, 6)
+    .reverse();
+  const maxAmt = Math.max(...last6.map((e) => e.amount), 1);
 
   return (
     <div className="bank-page">
-
       {/* NOTIFICATIONS */}
       <div className="notification-container">
-        {notifs.map(n => (
+        {notifs.map((n) => (
           <div key={n.id} className={`notification ${n.kind}`}>
-            {n.kind === 'success' ? '✅' : n.kind === 'error' ? '❌' : 'ℹ️'} {n.msg}
+            {n.kind === "success" ? "✅" : n.kind === "error" ? "❌" : "ℹ️"}{" "}
+            {n.msg}
           </div>
         ))}
       </div>
@@ -560,22 +715,33 @@ export default function CurrencyBankPage({
         </div>
         <div className="bank-total-card">
           <div className="bank-total-label">Total Saved</div>
-          <div className="bank-total-amount">{fmtAmount(totalDeposited, symbol)}</div>
+          <div className="bank-total-amount">
+            {fmtAmount(totalDeposited, symbol)}
+          </div>
           {showKHR && khrRate > 0 && (
-            <div className="bank-total-khr">{fmtKHR(totalDeposited, khrRate)}</div>
+            <div className="bank-total-khr">
+              {fmtKHR(totalDeposited, khrRate)}
+            </div>
           )}
-          <div className="bank-total-count">{entries.length} transaction{entries.length !== 1 ? 's' : ''}</div>
+          <div className="bank-total-count">
+            {entries.length} transaction{entries.length !== 1 ? "s" : ""}
+          </div>
         </div>
       </div>
 
       <div className="paycheck-plan-grid" style={{ marginBottom: 16 }}>
-        {WALLET_CATEGORIES.map(cat => (
-          <div key={cat.id} className={`paycheck-bucket ${cat.id === 'needs' ? 'needs' : cat.id === 'wants' ? 'wants' : 'savings'}`}>
+        {WALLET_CATEGORIES.map((cat) => (
+          <div
+            key={cat.id}
+            className={`paycheck-bucket ${cat.id === "needs" ? "needs" : cat.id === "wants" ? "wants" : "savings"}`}
+          >
             <div className="paycheck-bucket-top">
               <span className="paycheck-bucket-emoji">{cat.icon}</span>
               <span className="paycheck-bucket-label">{cat.label} Wallet</span>
             </div>
-            <div className="paycheck-bucket-amount">{fmtAmount(Math.max(0, safeWalletBalances[cat.id] || 0), symbol)}</div>
+            <div className="paycheck-bucket-amount">
+              {fmtAmount(Math.max(0, safeWalletBalances[cat.id] || 0), symbol)}
+            </div>
           </div>
         ))}
       </div>
@@ -606,10 +772,14 @@ export default function CurrencyBankPage({
               <div key={i} className="bank-sparkline-col">
                 <div
                   className="bank-sparkline-bar"
-                  style={{ height: `${Math.max(8, (e.amount / maxAmt) * 72)}px` }}
+                  style={{
+                    height: `${Math.max(8, (e.amount / maxAmt) * 72)}px`,
+                  }}
                   title={`${e.label}: ${fmtAmount(e.amount, symbol)}`}
                 />
-                <div className="bank-sparkline-label">{fmtAmount(e.amount, symbol)}</div>
+                <div className="bank-sparkline-label">
+                  {fmtAmount(e.amount, symbol)}
+                </div>
               </div>
             ))}
           </div>
@@ -619,22 +789,22 @@ export default function CurrencyBankPage({
       {/* TABS */}
       <div className="bank-tab-row">
         <button
-          className={`bank-tab-btn ${tab === 'overview' ? 'active' : ''}`}
-          onClick={() => setTab('overview')}
+          className={`bank-tab-btn ${tab === "overview" ? "active" : ""}`}
+          onClick={() => setTab("overview")}
           id="bank-tab-overview"
         >
           📋 Savings History
         </button>
         <button
-          className={`bank-tab-btn ${tab === 'deposit' ? 'active' : ''}`}
-          onClick={() => setTab('deposit')}
+          className={`bank-tab-btn ${tab === "deposit" ? "active" : ""}`}
+          onClick={() => setTab("deposit")}
           id="bank-tab-deposit"
         >
           ➕ New Deposit
         </button>
         <button
-          className={`bank-tab-btn ${tab === 'transfer' ? 'active' : ''}`}
-          onClick={() => setTab('transfer')}
+          className={`bank-tab-btn ${tab === "transfer" ? "active" : ""}`}
+          onClick={() => setTab("transfer")}
           id="bank-tab-transfer"
         >
           🔄 Transfer Wallets
@@ -642,132 +812,255 @@ export default function CurrencyBankPage({
       </div>
 
       {/* DEPOSIT FORM */}
-      {tab === 'deposit' && (
+      {tab === "deposit" && (
         <div className="bank-form-card">
           <div className="bank-form-title">💰 Deposit Leftover Money</div>
           <form onSubmit={handleDeposit} id="form-bank-deposit">
             <div className="form-group">
-              <label className="form-label" htmlFor="bank-input-label">Label / Description *</label>
-              <input id="bank-input-label" className="form-input" type="text"
+              <label className="form-label" htmlFor="bank-input-label">
+                Label / Description *
+              </label>
+              <input
+                id="bank-input-label"
+                className="form-input"
+                type="text"
                 placeholder="e.g. Needs leftover — Period A May 2026"
-                value={form.label} onChange={e => setForm(f => ({ ...f, label: e.target.value }))} required />
+                value={form.label}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, label: e.target.value }))
+                }
+                required
+              />
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="bank-input-period">Period (optional)</label>
-              <input id="bank-input-period" className="form-input" type="text"
+              <label className="form-label" htmlFor="bank-input-period">
+                Period (optional)
+              </label>
+              <input
+                id="bank-input-period"
+                className="form-input"
+                type="text"
                 placeholder="e.g. Period A (10th–24th)"
-                value={form.periodLabel} onChange={e => setForm(f => ({ ...f, periodLabel: e.target.value }))} />
+                value={form.periodLabel}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, periodLabel: e.target.value }))
+                }
+              />
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="bank-input-wallet-category">Wallet Category *</label>
+              <label
+                className="form-label"
+                htmlFor="bank-input-wallet-category"
+              >
+                Wallet Category *
+              </label>
               <select
                 id="bank-input-wallet-category"
                 className="form-select"
                 value={form.walletCategory}
-                onChange={e => setForm(f => ({ ...f, walletCategory: e.target.value }))}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, walletCategory: e.target.value }))
+                }
               >
-                {WALLET_CATEGORIES.map(cat => (
-                  <option key={cat.id} value={cat.id}>{cat.icon} {cat.label}</option>
+                {WALLET_CATEGORIES.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.icon} {cat.label}
+                  </option>
                 ))}
               </select>
-              {currentPeriodLabel && currentPeriodLabel === form.periodLabel?.trim() && ['needs', 'wants', 'savings'].includes(form.walletCategory) && (
-                <div className="bank-calc-hint">
-                  Available this period: <strong>{fmtAmount(currentPeriodAvailableByCategory[form.walletCategory] || 0, symbol)}</strong>
-                </div>
-              )}
+              {currentPeriodLabel &&
+                currentPeriodLabel === form.periodLabel?.trim() &&
+                ["needs", "wants", "savings"].includes(form.walletCategory) && (
+                  <div className="bank-calc-hint">
+                    Available this period:{" "}
+                    <strong>
+                      {fmtAmount(
+                        currentPeriodAvailableByCategory[form.walletCategory] ||
+                          0,
+                        symbol,
+                      )}
+                    </strong>
+                  </div>
+                )}
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="bank-input-amount">Amount *</label>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <select className="form-select" style={{ width: 80, padding: '10px 8px', backgroundImage: 'none' }}
+              <label className="form-label" htmlFor="bank-input-amount">
+                Amount *
+              </label>
+              <div style={{ display: "flex", gap: 8 }}>
+                <select
+                  className="form-select"
+                  style={{
+                    width: 80,
+                    padding: "10px 8px",
+                    backgroundImage: "none",
+                  }}
                   value={form.inputCurrency}
-                  onChange={e => setForm(f => ({ ...f, inputCurrency: e.target.value }))}>
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, inputCurrency: e.target.value }))
+                  }
+                >
                   <option value="USD">USD</option>
                   <option value="KHR">KHR</option>
                 </select>
-                <input id="bank-input-amount" className="form-input" type="number"
-                  placeholder="0.00" min="0.01" step="0.01"
-                  value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} required />
+                <input
+                  id="bank-input-amount"
+                  className="form-input"
+                  type="number"
+                  placeholder="0.00"
+                  min="0.01"
+                  step="0.01"
+                  value={form.amount}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, amount: e.target.value }))
+                  }
+                  required
+                />
               </div>
               {form.amount && (
                 <div className="bank-calc-hint">
-                  Depositing: <strong>{fmtAmount(
-                    form.inputCurrency === 'KHR' && currency === 'USD'
-                      ? Number(form.amount) / (khrRate > 0 ? khrRate : 4000)
-                      : Number(form.amount), symbol
-                  )}</strong>
+                  Depositing:{" "}
+                  <strong>
+                    {fmtAmount(
+                      form.inputCurrency === "KHR" && currency === "USD"
+                        ? Number(form.amount) / (khrRate > 0 ? khrRate : 4000)
+                        : Number(form.amount),
+                      symbol,
+                    )}
+                  </strong>
                   {showKHR && khrRate > 0 && (
-                    <span style={{ marginLeft: 8, color: 'var(--text-muted)', fontSize: 12 }}>
-                      ({fmtKHR(
-                        form.inputCurrency === 'KHR' && currency === 'USD'
+                    <span
+                      style={{
+                        marginLeft: 8,
+                        color: "var(--text-muted)",
+                        fontSize: 12,
+                      }}
+                    >
+                      (
+                      {fmtKHR(
+                        form.inputCurrency === "KHR" && currency === "USD"
                           ? Number(form.amount) / (khrRate > 0 ? khrRate : 4000)
-                          : Number(form.amount), khrRate
-                      )})
+                          : Number(form.amount),
+                        khrRate,
+                      )}
+                      )
                     </span>
                   )}
                 </div>
               )}
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="bank-input-date">Date *</label>
-              <input id="bank-input-date" className="form-input" type="date"
-                value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} required />
+              <label className="form-label" htmlFor="bank-input-date">
+                Date *
+              </label>
+              <input
+                id="bank-input-date"
+                className="form-input"
+                type="date"
+                value={form.date}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, date: e.target.value }))
+                }
+                required
+              />
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="bank-input-note">Note (optional)</label>
-              <input id="bank-input-note" className="form-input" type="text"
+              <label className="form-label" htmlFor="bank-input-note">
+                Note (optional)
+              </label>
+              <input
+                id="bank-input-note"
+                className="form-input"
+                type="text"
                 placeholder="e.g. Cooked at home more often"
-                value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} />
+                value={form.note}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, note: e.target.value }))
+                }
+              />
             </div>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <button type="button" className="btn-cancel" style={{ flex: '0 0 auto' }}
-                onClick={() => { setForm({ ...blankForm, inputCurrency: currency }); setTab('overview') }}>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="btn-cancel"
+                style={{ flex: "0 0 auto" }}
+                onClick={() => {
+                  setForm({ ...blankForm, inputCurrency: currency });
+                  setTab("overview");
+                }}
+              >
                 Cancel
               </button>
-              <button type="submit" id="btn-bank-deposit"
-                className={`btn-add-expense ${saving ? 'loading' : ''}`}
-                style={{ flex: 1, background: 'linear-gradient(135deg, #10b981, #059669)' }}>
-                {saving ? '⏳ Saving…' : '🏦 Deposit to Bank'}
+              <button
+                type="submit"
+                id="btn-bank-deposit"
+                className={`btn-add-expense ${saving ? "loading" : ""}`}
+                style={{
+                  flex: 1,
+                  background: "linear-gradient(135deg, #10b981, #059669)",
+                }}
+              >
+                {saving ? "⏳ Saving…" : "🏦 Deposit to Bank"}
               </button>
             </div>
           </form>
         </div>
       )}
 
-      {tab === 'transfer' && (
+      {tab === "transfer" && (
         <div className="bank-form-card">
           <div className="bank-form-title">🔄 Transfer Between Wallets</div>
           <form onSubmit={handleTransfer} id="form-bank-transfer">
             <div className="form-group">
-              <label className="form-label" htmlFor="bank-transfer-from">From Wallet *</label>
+              <label className="form-label" htmlFor="bank-transfer-from">
+                From Wallet *
+              </label>
               <select
                 id="bank-transfer-from"
                 className="form-select"
                 value={transferForm.fromCategory}
-                onChange={e => setTransferForm(v => ({ ...v, fromCategory: e.target.value }))}
+                onChange={(e) =>
+                  setTransferForm((v) => ({
+                    ...v,
+                    fromCategory: e.target.value,
+                  }))
+                }
               >
-                {WALLET_CATEGORIES.map(cat => (
+                {WALLET_CATEGORIES.map((cat) => (
                   <option key={cat.id} value={cat.id}>
-                    {cat.icon} {cat.label} ({fmtAmount(Math.max(0, safeWalletBalances[cat.id] || 0), symbol)})
+                    {cat.icon} {cat.label} (
+                    {fmtAmount(
+                      Math.max(0, safeWalletBalances[cat.id] || 0),
+                      symbol,
+                    )}
+                    )
                   </option>
                 ))}
               </select>
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="bank-transfer-to">To Wallet *</label>
+              <label className="form-label" htmlFor="bank-transfer-to">
+                To Wallet *
+              </label>
               <select
                 id="bank-transfer-to"
                 className="form-select"
                 value={transferForm.toCategory}
-                onChange={e => setTransferForm(v => ({ ...v, toCategory: e.target.value }))}
+                onChange={(e) =>
+                  setTransferForm((v) => ({ ...v, toCategory: e.target.value }))
+                }
               >
-                {WALLET_CATEGORIES.map(cat => (
-                  <option key={cat.id} value={cat.id}>{cat.icon} {cat.label}</option>
+                {WALLET_CATEGORIES.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.icon} {cat.label}
+                  </option>
                 ))}
               </select>
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="bank-transfer-amount">Amount *</label>
+              <label className="form-label" htmlFor="bank-transfer-amount">
+                Amount *
+              </label>
               <input
                 id="bank-transfer-amount"
                 className="form-input"
@@ -776,46 +1069,60 @@ export default function CurrencyBankPage({
                 min="0.01"
                 step="0.01"
                 value={transferForm.amount}
-                onChange={e => setTransferForm(v => ({ ...v, amount: e.target.value }))}
+                onChange={(e) =>
+                  setTransferForm((v) => ({ ...v, amount: e.target.value }))
+                }
                 required
               />
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="bank-transfer-date">Date *</label>
+              <label className="form-label" htmlFor="bank-transfer-date">
+                Date *
+              </label>
               <input
                 id="bank-transfer-date"
                 className="form-input"
                 type="date"
                 value={transferForm.date}
-                onChange={e => setTransferForm(v => ({ ...v, date: e.target.value }))}
+                onChange={(e) =>
+                  setTransferForm((v) => ({ ...v, date: e.target.value }))
+                }
                 required
               />
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="bank-transfer-note">Note (optional)</label>
+              <label className="form-label" htmlFor="bank-transfer-note">
+                Note (optional)
+              </label>
               <input
                 id="bank-transfer-note"
                 className="form-input"
                 type="text"
                 placeholder="e.g. Move spare cash to emergency savings"
                 value={transferForm.note}
-                onChange={e => setTransferForm(v => ({ ...v, note: e.target.value }))}
+                onChange={(e) =>
+                  setTransferForm((v) => ({ ...v, note: e.target.value }))
+                }
               />
             </div>
-            <button type="submit" className={`btn-add-expense ${saving ? 'loading' : ''}`}>
-              {saving ? '⏳ Transferring…' : '🔄 Transfer Funds'}
+            <button
+              type="submit"
+              className={`btn-add-expense ${saving ? "loading" : ""}`}
+            >
+              {saving ? "⏳ Transferring…" : "🔄 Transfer Funds"}
             </button>
           </form>
         </div>
       )}
 
       {/* SAVINGS HISTORY */}
-      {tab === 'overview' && (
+      {tab === "overview" && (
         <div className="bank-history-card">
           <div className="bank-history-header">
             <div className="bank-history-title">Savings History</div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              {entries.length} total transaction{entries.length !== 1 ? 's' : ''}
+            <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+              {entries.length} total transaction
+              {entries.length !== 1 ? "s" : ""}
             </div>
           </div>
 
@@ -827,13 +1134,21 @@ export default function CurrencyBankPage({
           ) : entries.length === 0 ? (
             <div className="empty-state">
               <div className="empty-state-icon">🏦</div>
-              <div className="empty-state-title">Your Currency Bank is empty</div>
+              <div className="empty-state-title">
+                Your Currency Bank is empty
+              </div>
               <div className="empty-state-sub">
                 Use the leftover amounts above to make your first deposit!
               </div>
-              <button className="btn-add-expense"
-                style={{ marginTop: 16, background: 'linear-gradient(135deg, #10b981, #059669)', fontSize: 14 }}
-                onClick={() => setTab('deposit')}>
+              <button
+                className="btn-add-expense"
+                style={{
+                  marginTop: 16,
+                  background: "linear-gradient(135deg, #10b981, #059669)",
+                  fontSize: 14,
+                }}
+                onClick={() => setTab("deposit")}
+              >
                 ➕ Make First Deposit
               </button>
             </div>
@@ -853,73 +1168,182 @@ export default function CurrencyBankPage({
                   </tr>
                 </thead>
                 <tbody>
-                  {normalizedEntries.map(entry => (
+                  {bankPageItems.map((entry) => (
                     <tr key={entry.id}>
                       <td className="expense-date">
-                        {editingId === entry.id
-                          ? <input className="edit-input" type="date" value={editVals.date}
-                              onChange={e => setEditVals(v => ({ ...v, date: e.target.value }))} />
-                          : fmtDate(entry.date)}
+                        {editingId === entry.id ? (
+                          <input
+                            className="edit-input"
+                            type="date"
+                            value={editVals.date}
+                            onChange={(e) =>
+                              setEditVals((v) => ({
+                                ...v,
+                                date: e.target.value,
+                              }))
+                            }
+                          />
+                        ) : (
+                          fmtDate(entry.date)
+                        )}
                       </td>
                       <td className="expense-desc">
-                        {editingId === entry.id
-                          ? <input className="edit-input" style={{ maxWidth: 160 }} value={editVals.label}
-                              onChange={e => setEditVals(v => ({ ...v, label: e.target.value }))} />
-                          : <><span style={{ marginRight: 6 }}>💰</span>{entry.label}</>}
+                        {editingId === entry.id ? (
+                          <input
+                            className="edit-input"
+                            style={{ maxWidth: 160 }}
+                            value={editVals.label}
+                            onChange={(e) =>
+                              setEditVals((v) => ({
+                                ...v,
+                                label: e.target.value,
+                              }))
+                            }
+                          />
+                        ) : (
+                          <>
+                            <span style={{ marginRight: 6 }}>💰</span>
+                            {entry.label}
+                          </>
+                        )}
                       </td>
-                      <td style={{ fontSize: 12, color: 'var(--text-muted)', textTransform: 'capitalize' }}>
-                        {entry.transactionType || 'deposit'}
+                      <td
+                        style={{
+                          fontSize: 12,
+                          color: "var(--text-muted)",
+                          textTransform: "capitalize",
+                        }}
+                      >
+                        {entry.transactionType || "deposit"}
                       </td>
-                      <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                        {(WALLET_CATEGORIES.find(c => c.id === (entry.walletCategory || 'general'))?.label) || 'General'}
+                      <td style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                        {WALLET_CATEGORIES.find(
+                          (c) => c.id === (entry.walletCategory || "general"),
+                        )?.label || "General"}
                       </td>
-                      <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                        {editingId === entry.id
-                          ? <input className="edit-input" style={{ maxWidth: 120 }} value={editVals.periodLabel}
-                              onChange={e => setEditVals(v => ({ ...v, periodLabel: e.target.value }))} />
-                          : entry.periodLabel || '—'}
+                      <td style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                        {editingId === entry.id ? (
+                          <input
+                            className="edit-input"
+                            style={{ maxWidth: 120 }}
+                            value={editVals.periodLabel}
+                            onChange={(e) =>
+                              setEditVals((v) => ({
+                                ...v,
+                                periodLabel: e.target.value,
+                              }))
+                            }
+                          />
+                        ) : (
+                          entry.periodLabel || "—"
+                        )}
                       </td>
-                      <td className="expense-amount" style={{ color: 'var(--color-savings)' }}>
-                        {editingId === entry.id
-                          ? <div style={{ display: 'flex', gap: 4 }}>
-                              <select className="edit-input" style={{ width: 60, padding: '5px' }}
-                                value={editVals.inputCurrency}
-                                onChange={e => setEditVals(v => ({ ...v, inputCurrency: e.target.value }))}>
-                                <option value="USD">USD</option>
-                                <option value="KHR">KHR</option>
-                              </select>
-                              <input className="edit-input" type="number" style={{ maxWidth: 100 }}
-                                value={editVals.amount}
-                                onChange={e => setEditVals(v => ({ ...v, amount: e.target.value }))} />
-                            </div>
-                          : <>
-                              {fmtAmount(entry.amount, symbol)}
-                              {showKHR && khrRate > 0 && (
-                                <div className="khr-sub-table">{fmtKHR(entry.amount, khrRate)}</div>
-                              )}
-                            </>}
+                      <td
+                        className="expense-amount"
+                        style={{ color: "var(--color-savings)" }}
+                      >
+                        {editingId === entry.id ? (
+                          <div style={{ display: "flex", gap: 4 }}>
+                            <select
+                              className="edit-input"
+                              style={{ width: 60, padding: "5px" }}
+                              value={editVals.inputCurrency}
+                              onChange={(e) =>
+                                setEditVals((v) => ({
+                                  ...v,
+                                  inputCurrency: e.target.value,
+                                }))
+                              }
+                            >
+                              <option value="USD">USD</option>
+                              <option value="KHR">KHR</option>
+                            </select>
+                            <input
+                              className="edit-input"
+                              type="number"
+                              style={{ maxWidth: 100 }}
+                              value={editVals.amount}
+                              onChange={(e) =>
+                                setEditVals((v) => ({
+                                  ...v,
+                                  amount: e.target.value,
+                                }))
+                              }
+                            />
+                          </div>
+                        ) : (
+                          <>
+                            {fmtAmount(entry.amount, symbol)}
+                            {showKHR && khrRate > 0 && (
+                              <div className="khr-sub-table">
+                                {fmtKHR(entry.amount, khrRate)}
+                              </div>
+                            )}
+                          </>
+                        )}
                       </td>
-                      <td style={{ fontSize: 12, color: 'var(--text-muted)', maxWidth: 140 }}>
-                        {editingId === entry.id
-                          ? <input className="edit-input" style={{ maxWidth: 140 }} value={editVals.note}
-                              onChange={e => setEditVals(v => ({ ...v, note: e.target.value }))} />
-                          : entry.note || '—'}
+                      <td
+                        style={{
+                          fontSize: 12,
+                          color: "var(--text-muted)",
+                          maxWidth: 140,
+                        }}
+                      >
+                        {editingId === entry.id ? (
+                          <input
+                            className="edit-input"
+                            style={{ maxWidth: 140 }}
+                            value={editVals.note}
+                            onChange={(e) =>
+                              setEditVals((v) => ({
+                                ...v,
+                                note: e.target.value,
+                              }))
+                            }
+                          />
+                        ) : (
+                          entry.note || "—"
+                        )}
                       </td>
                       <td>
                         <div className="expense-actions">
                           {editingId === entry.id ? (
                             <>
-                              <button className="btn-icon edit" title="Save"
-                                onClick={() => saveEdit(entry.id)} id={`btn-bank-save-${entry.id}`}>✓</button>
-                              <button className="btn-icon" title="Cancel"
-                                onClick={() => setEditingId(null)} id={`btn-bank-cancel-${entry.id}`}>✕</button>
+                              <button
+                                className="btn-icon edit"
+                                title="Save"
+                                onClick={() => saveEdit(entry.id)}
+                                id={`btn-bank-save-${entry.id}`}
+                              >
+                                ✓
+                              </button>
+                              <button
+                                className="btn-icon"
+                                title="Cancel"
+                                onClick={() => setEditingId(null)}
+                                id={`btn-bank-cancel-${entry.id}`}
+                              >
+                                ✕
+                              </button>
                             </>
                           ) : (
                             <>
-                              <button className="btn-icon edit" title="Edit"
-                                onClick={() => startEdit(entry)} id={`btn-bank-edit-${entry.id}`}>✏️</button>
-                              <button className="btn-icon delete" title="Withdraw"
-                                onClick={() => setConfirmDel(entry)} id={`btn-bank-del-${entry.id}`}>🏧</button>
+                              <button
+                                className="btn-icon edit"
+                                title="Edit"
+                                onClick={() => startEdit(entry)}
+                                id={`btn-bank-edit-${entry.id}`}
+                              >
+                                ✏️
+                              </button>
+                              <button
+                                className="btn-icon delete"
+                                title="Withdraw"
+                                onClick={() => setConfirmDel(entry)}
+                                id={`btn-bank-del-${entry.id}`}
+                              >
+                                🏧
+                              </button>
                             </>
                           )}
                         </div>
@@ -928,10 +1352,71 @@ export default function CurrencyBankPage({
                   ))}
                 </tbody>
               </table>
+              {normalizedEntries.length > bankPageSize && (
+                <div className="expense-pagination">
+                  <div className="expense-pagination-info">
+                    Showing {bankOffset + 1} -{" "}
+                    {bankOffset + bankPageItems.length} of{" "}
+                    {normalizedEntries.length}
+                  </div>
+                  <div className="expense-pagination-controls">
+                    <button
+                      className="pagination-btn"
+                      disabled={currentBankPage === 1}
+                      onClick={() => setBankPage(1)}
+                    >
+                      «
+                    </button>
+                    <button
+                      className="pagination-btn"
+                      disabled={currentBankPage === 1}
+                      onClick={() => setBankPage((p) => Math.max(1, p - 1))}
+                    >
+                      Prev
+                    </button>
+                    <span className="expense-pagination-page">
+                      Page {currentBankPage} of {totalBankPages}
+                    </span>
+                    <button
+                      className="pagination-btn"
+                      disabled={currentBankPage === totalBankPages}
+                      onClick={() =>
+                        setBankPage((p) => Math.min(totalBankPages, p + 1))
+                      }
+                    >
+                      Next
+                    </button>
+                    <button
+                      className="pagination-btn"
+                      disabled={currentBankPage === totalBankPages}
+                      onClick={() => setBankPage(totalBankPages)}
+                    >
+                      »
+                    </button>
+                  </div>
+                  <div className="expense-pagination-size">
+                    <label>
+                      Rows per page:
+                      <select
+                        className="form-select"
+                        value={bankPageSize}
+                        onChange={(e) =>
+                          setBankPageSize(Number(e.target.value))
+                        }
+                      >
+                        <option value={5}>5</option>
+                        <option value={10}>10</option>
+                        <option value={20}>20</option>
+                        <option value={50}>50</option>
+                      </select>
+                    </label>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
       )}
     </div>
-  )
+  );
 }
