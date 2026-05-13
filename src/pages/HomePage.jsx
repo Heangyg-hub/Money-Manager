@@ -641,7 +641,7 @@ export default function HomePage() {
     savings: salary * 0.2,
   };
 
-  const spent = filteredExpenses.reduce(
+  const spent = activeExpenses.reduce(
     (acc, e) => {
       acc[e.type] = (acc[e.type] || 0) + e.amount;
       return acc;
@@ -650,6 +650,8 @@ export default function HomePage() {
   );
   const totalSpent = spent.needs + spent.wants + spent.savings;
   const remaining = salary - totalSpent;
+
+  const filteredSpentTotal = filteredExpenses.reduce((acc, e) => acc + e.amount, 0);
 
   // Calculate leftover by category and deposits for current period
   const periodLabel =
@@ -1396,8 +1398,11 @@ export default function HomePage() {
                 <div className="expense-list-card">
                   <div className="expense-list-header">
                     <div className="expense-list-title">Recent Expenses</div>
-                    <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                      {expenseCountLabel}
+                    <div style={{ fontSize: 13, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: "10px" }}>
+                      <span>{expenseCountLabel}</span>
+                      <span style={{ padding: "2px 8px", background: "rgba(16, 185, 129, 0.1)", color: "#10b981", borderRadius: "4px", fontWeight: "600" }}>
+                        Total Spent: {hideSalary ? "••••" : fmtAmount(filteredSpentTotal, symbol)}
+                      </span>
                     </div>
                     <div className="expense-list-actions">
                       <button
