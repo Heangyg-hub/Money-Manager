@@ -938,6 +938,7 @@
 
 .expense-table-wrap {
   overflow-x: auto;
+  min-width: 0;
 }
 
 .expense-table {
@@ -982,6 +983,8 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 10px 16px;
+  width: 100%;
+  box-sizing: border-box;
   padding: 14px 16px 16px;
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-secondary);

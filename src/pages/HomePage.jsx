@@ -1716,6 +1716,7 @@ export default function HomePage() {
                           ))}
                         </tbody>
                       </table>
+                    </div>
                       <div
                         className="expense-table-total"
                         role="region"
@@ -1742,7 +1743,6 @@ export default function HomePage() {
                             )}
                         </div>
                       </div>
-                    </div>
                     </>
                   )}
                 </div>
