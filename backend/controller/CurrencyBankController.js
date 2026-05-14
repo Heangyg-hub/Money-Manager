@@ -28,6 +28,7 @@ const CurrencyBankController = {
                 note: data.note || '',
                 date: data.date,
                 periodLabel: data.periodLabel || '',
+                envelopeReturn: Boolean(data.envelopeReturn),
             });
             await entry.save();
             res.status(201).json(entry);

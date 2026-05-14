@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
+import { ReportsHistorySkeleton } from "../components/DataSkeletons";
 
 const fmt = (v) =>
-  `$${Number(v).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  `${Number(v).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} $`;
 
 export default function ReportsPage() {
   const [periods, setPeriods] = useState([]);
@@ -20,7 +21,7 @@ export default function ReportsPage() {
       });
   }, []);
 
-  if (loading) return <div className="empty-state">Loading reports...</div>;
+  if (loading) return <ReportsHistorySkeleton />;
 
   return (
     <div
@@ -121,7 +122,15 @@ function HistoryCard({ period }) {
         </div>
         <div className="history-progress-item">
           <div className="history-progress-label">
-            <span>🎉 Wants</span>
+            <span className="history-progress-cat">
+              <img
+                src="/image/dog.png"
+                alt=""
+                className="history-cat-icon"
+                draggable={false}
+              />
+              Wants
+            </span>
             <span>{wantsPct.toFixed(0)}%</span>
           </div>
           <div className="history-progress-bar">
@@ -133,7 +142,15 @@ function HistoryCard({ period }) {
         </div>
         <div className="history-progress-item">
           <div className="history-progress-label">
-            <span>🏦 Savings</span>
+            <span className="history-progress-cat">
+              <img
+                src="/image/piggy-bank.png"
+                alt=""
+                className="history-cat-icon"
+                draggable={false}
+              />
+              Savings
+            </span>
             <span>{savingsPct.toFixed(0)}%</span>
           </div>
           <div className="history-progress-bar">

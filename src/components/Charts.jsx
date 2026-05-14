@@ -21,7 +21,7 @@ export function DonutChart({ needs, wants, savings, total, symbol, hideSalary })
   const wantsOffset = -(needsStroke)
   const savingsOffset = -(needsStroke + wantsStroke)
 
-  const fmt = v => `${symbol}${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  const fmt = v => `${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${symbol}`
   const pct = v => total ? ((v / total) * 100).toFixed(1) : '0.0'
 
   return (
@@ -77,7 +77,7 @@ export function DonutChart({ needs, wants, savings, total, symbol, hideSalary })
 }
 
 /* ---- SVG Bar Chart (weekly) ---- */
-export function WeeklyBarChart({ expenses, periodStart, hideSalary }) {
+export function WeeklyBarChart({ expenses, periodStart, hideSalary, symbol = '$' }) {
   const W = 560, H = 200, padL = 48, padB = 36, padT = 16, padR = 16
   const chartW = W - padL - padR
   const chartH = H - padT - padB
@@ -118,7 +118,7 @@ export function WeeklyBarChart({ expenses, periodStart, hideSalary }) {
 
   function fmtAmount(value) {
     if (hideSalary) return '••••'
-    return `$${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    return `${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${symbol}`
   }
 
   function handleBarHover(event, payload) {

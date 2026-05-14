@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, Fragment } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import SalarySetup, { getBimonthlyPeriod } from "../components/SalarySetup";
 import { DonutChart, WeeklyBarChart } from "../components/Charts";
 import CATEGORIES from "../components/categories";
@@ -6,6 +6,17 @@ import Sidebar from "../components/Sidebar";
 import CurrencyBankPage from "./CurrencyBankPage";
 import GoalsView from "../components/GoalsView";
 import ReportsPage from "./ReportsPage";
+import {
+  BudgetCardSkeleton,
+  ChartSkeleton,
+  ExpenseListSkeleton,
+  FormulaPlanSkeleton,
+  SummaryBarSkeleton,
+} from "../components/DataSkeletons";
+import {
+  netPeriodDepositedByCategory,
+  detectBankWalletCategoryLegacyHome,
+} from "../utils/bankEnvelopePeriod";
 
 /* ── helpers ── */
 const MONTHS = [
@@ -24,12 +35,12 @@ const MONTHS = [
 ];
 
 function fmtAmount(v, symbol) {
-  return `${symbol}${Number(v).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  return `${Number(v).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${symbol}`;
 }
 function fmtKHR(v, rate) {
   if (!rate || rate <= 0) return null;
   const khr = Math.round(Number(v) * rate);
-  return `${khr.toLocaleString("en-US")}៛`;
+  return `${khr.toLocaleString("en-US")} ៛`;
 }
 function fmtDate(str) {
   const d = new Date(str + "T00:00:00");
@@ -44,6 +55,14 @@ function todayISO() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** Local calendar date key (no UTC shift). */
+function dateToLocalKey(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 /* ── BudgetCard ── */
 function BudgetCard({
   type,
@@ -52,6 +71,7 @@ function BudgetCard({
   targetPct,
   allocated,
   spent,
+  depositedThisPeriod = 0,
   symbol,
   showKHR,
   khrRate,
@@ -69,6 +89,15 @@ function BudgetCard({
       : "✓ On track";
   let statusClass = isOver ? "over" : isWarn ? "warn" : "ok";
 
+  const rawEnvelopeLeftover =
+    allocated - spent - (depositedThisPeriod || 0);
+  const leftoverHeroClass =
+    rawEnvelopeLeftover > 0
+      ? "positive"
+      : rawEnvelopeLeftover < 0
+        ? "negative"
+        : "zero";
+
   return (
     <div className={`budget-card ${type}`}>
       <div className="budget-card-header">
@@ -76,31 +105,31 @@ function BudgetCard({
           <div className="budget-card-label">{label}</div>
           <div className="budget-card-target">Target: {targetPct}%</div>
         </div>
-        <div className="budget-card-icon">{icon}</div>
+        <div className="budget-card-icon">
+          {typeof icon === "string" &&
+          (icon.startsWith("/") || icon.startsWith("http")) ? (
+            <img
+              src={icon}
+              alt=""
+              className="budget-card-icon-img"
+              draggable={false}
+            />
+          ) : (
+            icon
+          )}
+        </div>
       </div>
-      <div className="budget-card-amount">
-        {hideSalary ? "••••" : fmtAmount(spent, symbol)}
+      <div className="budget-card-leftover-label">
+        {rawEnvelopeLeftover < 0 ? "Over budget" : "Leftover"}
       </div>
-      {showKHR && khrRate > 0 && (
-        <div className="khr-sub">{fmtKHR(spent, khrRate)}</div>
-      )}
-      <div
-        className="budget-card-subtitle"
-        style={{ display: "flex", flexDirection: "column", gap: "4px" }}
-      >
-        {allocated - spent > 0 && (
-          <div style={{ color: "#10b981", fontWeight: 600, fontSize: "12px" }}>
-            Leftover:{" "}
-            {hideSalary ? "••••" : fmtAmount(allocated - spent, symbol)}
-            {showKHR && khrRate > 0 && !hideSalary && (
-              <span
-                className="khr-sub-inline"
-                style={{ color: "#d4a843", marginLeft: "4px" }}
-              >
-                ≈ {fmtKHR(allocated - spent, khrRate)}
-              </span>
-            )}
-          </div>
+      <div className="budget-card-leftover-block">
+        <div
+          className={`budget-card-amount budget-card-leftover-hero ${leftoverHeroClass}`}
+        >
+          {hideSalary ? "••••" : fmtAmount(rawEnvelopeLeftover, symbol)}
+        </div>
+        {showKHR && khrRate > 0 && !hideSalary && (
+          <div className="khr-sub">{fmtKHR(rawEnvelopeLeftover, khrRate)}</div>
         )}
       </div>
       <div className="budget-card-progress-row">
@@ -116,88 +145,6 @@ function BudgetCard({
         />
         <div className="progress-target-marker" style={{ left: "100%" }} />
       </div>
-    </div>
-  );
-}
-
-function BudgetCardSkeleton() {
-  return (
-    <div className="budget-card skeleton-card">
-      <div className="budget-card-header">
-        <div style={{ flex: 1 }}>
-          <div
-            className="skeleton skeleton-text"
-            style={{ width: "40%" }}
-          ></div>
-          <div
-            className="skeleton skeleton-text"
-            style={{ width: "60%", height: "10px" }}
-          ></div>
-        </div>
-        <div className="skeleton skeleton-circle"></div>
-      </div>
-      <div
-        className="skeleton skeleton-title"
-        style={{ width: "70%", height: "36px", marginBottom: "20px" }}
-      ></div>
-      <div className="skeleton skeleton-text" style={{ width: "50%" }}></div>
-      <div className="budget-card-progress-row" style={{ marginTop: "16px" }}>
-        <div
-          className="skeleton skeleton-text"
-          style={{ width: "30%", marginBottom: 0 }}
-        ></div>
-        <div
-          className="skeleton skeleton-text"
-          style={{
-            width: "40%",
-            height: "20px",
-            borderRadius: "10px",
-            marginBottom: 0,
-          }}
-        ></div>
-      </div>
-      <div
-        className="skeleton"
-        style={{ height: "6px", width: "100%", borderRadius: "3px" }}
-      ></div>
-    </div>
-  );
-}
-
-function SummaryBarSkeleton() {
-  return (
-    <div className="summary-bar" style={{ opacity: 0.7 }}>
-      {[1, 2, 3, 4, 5].map((i) => (
-        <Fragment key={i}>
-          <div className="summary-item" style={{ flex: 1 }}>
-            <div
-              className="skeleton skeleton-text"
-              style={{ width: "60%", height: "10px" }}
-            ></div>
-            <div
-              className="skeleton skeleton-text"
-              style={{ width: "80%", height: "18px" }}
-            ></div>
-          </div>
-          {i < 5 && <div className="summary-divider" />}
-        </Fragment>
-      ))}
-    </div>
-  );
-}
-
-function ChartSkeleton() {
-  return (
-    <div className="chart-card skeleton-card">
-      <div className="skeleton skeleton-title" style={{ width: "40%" }}></div>
-      <div
-        className="skeleton skeleton-text"
-        style={{ width: "60%", marginBottom: "24px" }}
-      ></div>
-      <div
-        className="skeleton"
-        style={{ width: "100%", height: "180px", borderRadius: "12px" }}
-      ></div>
     </div>
   );
 }
@@ -269,7 +216,7 @@ function PaycheckPlanPanel({
   const buckets = [
     {
       type: "needs",
-      emoji: "💳",
+      iconSrc: "/image/wallet.png",
       label: "Needs",
       pct: 50,
       amount: needs,
@@ -277,7 +224,7 @@ function PaycheckPlanPanel({
     },
     {
       type: "wants",
-      emoji: "🎉",
+      iconSrc: "/image/dog.png",
       label: "Wants",
       pct: 30,
       amount: wants,
@@ -285,7 +232,7 @@ function PaycheckPlanPanel({
     },
     {
       type: "savings",
-      emoji: "🏦",
+      iconSrc: "/image/piggy-bank.png",
       label: "Savings",
       pct: 20,
       amount: savings,
@@ -307,9 +254,23 @@ function PaycheckPlanPanel({
         {buckets.map((b) => (
           <div key={b.type} className={`paycheck-bucket ${b.type}`}>
             <div className="paycheck-bucket-top">
-              <span className="paycheck-bucket-emoji">{b.emoji}</span>
-              <span className="paycheck-bucket-label">
-                {b.label} ({b.pct}%)
+              <div className="paycheck-bucket-head-text">
+                <span className="paycheck-bucket-title">{b.label}</span>
+                <span className="paycheck-bucket-target">
+                  Target: {b.pct}%
+                </span>
+              </div>
+              <span className="paycheck-bucket-emoji">
+                {b.iconSrc ? (
+                  <img
+                    src={b.iconSrc}
+                    alt=""
+                    className="paycheck-bucket-icon-img"
+                    draggable={false}
+                  />
+                ) : (
+                  b.emoji
+                )}
               </span>
             </div>
             <div className="paycheck-bucket-amount">
@@ -317,7 +278,7 @@ function PaycheckPlanPanel({
             </div>
             {showKHR && khrRate > 0 && !hideSalary && (
               <div className="paycheck-bucket-khr">
-                {Math.round(b.amount * khrRate).toLocaleString()}៛
+                {Math.round(b.amount * khrRate).toLocaleString()} ៛
               </div>
             )}
             <div className="paycheck-bucket-daily">
@@ -344,7 +305,6 @@ function PaycheckPlanPanel({
 
 function SummaryBar({
   totalBudget,
-  totalSpent,
   remaining,
   symbol,
   dailyBudget,
@@ -386,14 +346,6 @@ function SummaryBar({
           {hideSalary ? "••••" : fmtAmount(totalBudget, symbol)}
         </div>
         {sub(totalBudget)}
-      </div>
-      <div className="summary-divider" />
-      <div className="summary-item">
-        <div className="summary-item-label">Total Spent</div>
-        <div className="summary-item-value">
-          {hideSalary ? "••••" : fmtAmount(totalSpent, symbol)}
-        </div>
-        {sub(totalSpent)}
       </div>
       <div className="summary-divider" />
       <div className="summary-item">
@@ -462,7 +414,8 @@ export default function HomePage() {
   const [editingId, setEditingId] = useState(null);
   const [editValues, setEditValues] = useState({});
   const [expenseTab, setExpenseTab] = useState("list");
-  const [showTodayOnly, setShowTodayOnly] = useState(false);
+  /** When set (YYYY-MM-DD), list and spend totals use only that day within the current period/month. */
+  const [expenseDayFilterKey, setExpenseDayFilterKey] = useState(null);
   const [expensePage, setExpensePage] = useState(1);
   const [expensePageSize, setExpensePageSize] = useState(10);
   const [activeView, setActiveView] = useState(
@@ -628,12 +581,41 @@ export default function HomePage() {
   });
 
   const activeExpenses = isBimonthly ? periodExpenses : monthExpenses;
+
+  const periodStartDate =
+    isBimonthly && periodInfo
+      ? periodInfo.start
+      : new Date(year, month, 1);
+  const periodEndDate =
+    isBimonthly && periodInfo
+      ? periodInfo.end
+      : new Date(year, month + 1, 0);
+  const periodDayMinKey = dateToLocalKey(periodStartDate);
+  const periodDayMaxKey = dateToLocalKey(periodEndDate);
+
   const todayKey = todayISO();
-  const filteredExpenses = showTodayOnly
-    ? activeExpenses.filter((e) => e.date === todayKey)
+  /** Do not allow picking calendar days after today while still respecting period end. */
+  const periodDayPickerMaxKey =
+    todayKey < periodDayMinKey
+      ? periodDayMaxKey
+      : todayKey <= periodDayMaxKey
+        ? todayKey
+        : periodDayMaxKey;
+
+  useEffect(() => {
+    const t = todayISO();
+    if (t >= periodDayMinKey && t <= periodDayMaxKey) {
+      setExpenseDayFilterKey(t);
+    } else {
+      setExpenseDayFilterKey(null);
+    }
+  }, [month, year, salaryInfo.payrollType, bimonthlyPeriod, periodDayMinKey, periodDayMaxKey]);
+
+  const filteredExpenses = expenseDayFilterKey
+    ? activeExpenses.filter((e) => e.date === expenseDayFilterKey)
     : activeExpenses;
-  const expenseCountLabel = showTodayOnly
-    ? `${filteredExpenses.length} transactions today`
+  const expenseCountLabel = expenseDayFilterKey
+    ? `${filteredExpenses.length} transaction${filteredExpenses.length === 1 ? "" : "s"} on ${fmtDate(expenseDayFilterKey)}`
     : `${activeExpenses.length} transactions this ${isBimonthly ? "period" : "month"}`;
   const allocated = {
     needs: salary * 0.5,
@@ -641,7 +623,8 @@ export default function HomePage() {
     savings: salary * 0.2,
   };
 
-  const spent = filteredExpenses.reduce(
+  /** Full period/month totals — never use the expense list day filter here. */
+  const spent = activeExpenses.reduce(
     (acc, e) => {
       acc[e.type] = (acc[e.type] || 0) + e.amount;
       return acc;
@@ -649,32 +632,30 @@ export default function HomePage() {
     { needs: 0, wants: 0, savings: 0 },
   );
   const totalSpent = spent.needs + spent.wants + spent.savings;
-  const remaining = salary - totalSpent;
+
+  /** Sum for the expense table footer (respects day filter when active). */
+  const spentInExpenseView = filteredExpenses.reduce(
+    (acc, e) => {
+      acc[e.type] = (acc[e.type] || 0) + e.amount;
+      return acc;
+    },
+    { needs: 0, wants: 0, savings: 0 },
+  );
+  const totalSpentInExpenseView =
+    spentInExpenseView.needs +
+    spentInExpenseView.wants +
+    spentInExpenseView.savings;
+  /** Total unspent from the paycheck (ignores bank deposits). */
+  const grossUnspent = salary - totalSpent;
 
   // Calculate leftover by category and deposits for current period
   const periodLabel =
     isBimonthly && periodInfo ? periodInfo.label : `${MONTHS[month]} ${year}`;
-  const periodDeposits = bankEntries
-    .filter(
-      (e) =>
-        (e.periodLabel || "").trim() === periodLabel.trim() &&
-        (e.transactionType || "deposit") === "deposit",
-    )
-    .reduce(
-      (acc, entry) => {
-        const category =
-          entry.walletCategory ||
-          ((entry.label || "").toLowerCase().includes("wants")
-            ? "wants"
-            : (entry.label || "").toLowerCase().includes("savings") ||
-                (entry.label || "").toLowerCase().includes("debt")
-              ? "savings"
-              : "needs");
-        acc[category] = (acc[category] || 0) + (Number(entry.amount) || 0);
-        return acc;
-      },
-      { needs: 0, wants: 0, savings: 0 },
-    );
+  const periodDeposits = netPeriodDepositedByCategory(
+    bankEntries,
+    periodLabel,
+    detectBankWalletCategoryLegacyHome,
+  );
 
   const categoryLeftover = {
     needs: Math.max(0, allocated.needs - spent.needs),
@@ -688,12 +669,31 @@ export default function HomePage() {
     savings: categoryLeftover.savings <= (periodDeposits.savings || 0),
   };
 
+  /** Unspent allocation still available in envelopes (not yet moved to the bank). */
+  const availableLeftoverByCategory = {
+    needs: Math.max(0, categoryLeftover.needs - (periodDeposits.needs || 0)),
+    wants: Math.max(0, categoryLeftover.wants - (periodDeposits.wants || 0)),
+    savings: Math.max(
+      0,
+      categoryLeftover.savings - (periodDeposits.savings || 0),
+    ),
+  };
+  const envelopeRemaining =
+    availableLeftoverByCategory.needs +
+    availableLeftoverByCategory.wants +
+    availableLeftoverByCategory.savings;
+
+  /** Summary matches cards: unspent in envelopes, unless the whole period is overspent. */
+  const dashboardRemaining =
+    grossUnspent < 0 ? grossUnspent : envelopeRemaining;
+
   // Period progress: total days and how many have passed
   const totalPeriodDays =
     isBimonthly && periodInfo
       ? periodInfo.days
       : new Date(year, month + 1, 0).getDate();
-  const dailyBudget = daysLeft > 0 ? remaining / daysLeft : 0;
+  const dailyBudget =
+    daysLeft > 0 ? dashboardRemaining / daysLeft : 0;
 
   /* sorting */
   const sortedExpenses = [...filteredExpenses].sort((a, b) => {
@@ -723,7 +723,7 @@ export default function HomePage() {
 
   useEffect(() => {
     setExpensePage(1);
-  }, [showTodayOnly, expensePageSize, filteredExpenses.length]);
+  }, [expenseDayFilterKey, expensePageSize, filteredExpenses.length]);
 
   useEffect(() => {
     if (expensePage > totalExpensePages) setExpensePage(1);
@@ -1048,8 +1048,7 @@ export default function HomePage() {
               salary > 0 && (
                 <SummaryBar
                   totalBudget={salary}
-                  totalSpent={totalSpent}
-                  remaining={remaining}
+                  remaining={dashboardRemaining}
                   symbol={symbol}
                   dailyBudget={dailyBudget}
                   daysLeft={daysLeft}
@@ -1074,23 +1073,7 @@ export default function HomePage() {
                     </span>
                   )}
                 </p>
-                {!loading && Math.max(0, remaining) > 0 && (
-                  <div className="dashboard-leftover-badge">
-                    <span className="leftover-label">💰 Leftover:</span>
-                    <span className="leftover-amount">
-                      {hideSalary
-                        ? "••••"
-                        : fmtAmount(Math.max(0, remaining), symbol)}
-                    </span>
-                    {salaryInfo.showKHR &&
-                      salaryInfo.khrRate > 0 &&
-                      !hideSalary && (
-                        <span className="leftover-khr">
-                          ≈ {fmtKHR(Math.max(0, remaining), salaryInfo.khrRate)}
-                        </span>
-                      )}
-                  </div>
-                )}
+            
               </div>
               <div className="budget-cards-grid">
                 {loading ? (
@@ -1105,10 +1088,11 @@ export default function HomePage() {
                       <BudgetCard
                         type="needs"
                         label="Needs"
-                        icon="💳"
+                        icon="/image/wallet.png"
                         targetPct={50}
                         allocated={allocated.needs}
                         spent={spent.needs}
+                        depositedThisPeriod={periodDeposits.needs || 0}
                         symbol={symbol}
                         showKHR={salaryInfo.showKHR}
                         khrRate={salaryInfo.khrRate}
@@ -1119,10 +1103,11 @@ export default function HomePage() {
                       <BudgetCard
                         type="wants"
                         label="Wants"
-                        icon="🎉"
+                        icon="/image/dog.png"
                         targetPct={30}
                         allocated={allocated.wants}
                         spent={spent.wants}
+                        depositedThisPeriod={periodDeposits.wants || 0}
                         symbol={symbol}
                         showKHR={salaryInfo.showKHR}
                         khrRate={salaryInfo.khrRate}
@@ -1133,10 +1118,11 @@ export default function HomePage() {
                       <BudgetCard
                         type="savings"
                         label="Savings & Debt"
-                        icon="🏦"
+                        icon="/image/piggy-bank.png"
                         targetPct={20}
                         allocated={allocated.savings}
                         spent={spent.savings}
+                        depositedThisPeriod={periodDeposits.savings || 0}
                         symbol={symbol}
                         showKHR={salaryInfo.showKHR}
                         khrRate={salaryInfo.khrRate}
@@ -1184,6 +1170,7 @@ export default function HomePage() {
                           isBimonthly && periodInfo ? periodInfo.start : null
                         }
                         hideSalary={hideSalary}
+                        symbol={symbol}
                       />
                     </div>
                   </>
@@ -1209,7 +1196,9 @@ export default function HomePage() {
             </div>
 
             <div style={{ padding: "0 24px" }}>
-              {salary > 0 ? (
+              {loading ? (
+                <FormulaPlanSkeleton />
+              ) : salary > 0 ? (
                 <PaycheckPlanPanel
                   salary={salary}
                   symbol={symbol}
@@ -1261,7 +1250,12 @@ export default function HomePage() {
               {expenseTab === "add" && (
                 <div className="expense-form-card expense-form-card--centered">
                   <div className="expense-form-title">
-                    ➕ Add Expense{" "}
+                    <img
+                      src="/image/wallet.png"
+                      alt=""
+                      className="expense-form-title-icon"
+                    />
+                    <span>Add Expense</span>{" "}
                     <span
                       style={{
                         fontSize: 12,
@@ -1397,21 +1391,28 @@ export default function HomePage() {
                   <div className="expense-list-header">
                     <div className="expense-list-title">Recent Expenses</div>
                     <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                      {expenseCountLabel}
+                      {loading ? "Loading…" : expenseCountLabel}
                     </div>
                     <div className="expense-list-actions">
-                      <button
-                        id="sort-date"
-                        className={`sort-btn ${sortField === "date" ? "active" : ""}`}
-                        onClick={() => toggleSort("date")}
+                    
+                      <label
+                        className={`expense-day-picker sort-btn ${expenseDayFilterKey ? "active" : ""}`}
+                        title="Pick a day in this period to see spending for that date"
                       >
-                        📅 Date{" "}
-                        {sortField === "date"
-                          ? sortDir === "asc"
-                            ? "↑"
-                            : "↓"
-                          : ""}
-                      </button>
+                        <span>Day</span>
+                        <input
+                          id="filter-by-day"
+                          type="date"
+                          className="expense-day-picker-input"
+                          value={expenseDayFilterKey || ""}
+                          min={periodDayMinKey}
+                          max={periodDayPickerMaxKey}
+                          aria-label="Filter expenses by calendar day"
+                          onChange={(e) =>
+                            setExpenseDayFilterKey(e.target.value || null)
+                          }
+                        />
+                      </label>
                       <button
                         id="sort-amount"
                         className={`sort-btn ${sortField === "amount" ? "active" : ""}`}
@@ -1424,37 +1425,106 @@ export default function HomePage() {
                             : "↓"
                           : ""}
                       </button>
-                      <button
-                        id="filter-today"
-                        className={`sort-btn ${showTodayOnly ? "active" : ""}`}
-                        onClick={() => setShowTodayOnly((active) => !active)}
-                        title="Show only today's expenses"
-                      >
-                        📆 Today
-                      </button>
+                    
                     </div>
                   </div>
 
-                  {sortedExpenses.length === 0 ? (
+                  {loading ? (
+                    <ExpenseListSkeleton />
+                  ) : sortedExpenses.length === 0 ? (
                     <div className="empty-state">
                       <div className="empty-state-icon">📭</div>
                       <div className="empty-state-title">
-                        {showTodayOnly
-                          ? "No expenses recorded for today"
+                        {expenseDayFilterKey
+                          ? `No expenses on ${fmtDate(expenseDayFilterKey)}`
                           : "No expenses recorded for this period"}
                       </div>
                       <div className="empty-state-sub">
-                        {showTodayOnly
-                          ? "Turn off the Today filter or add a new expense with today’s date."
+                        {expenseDayFilterKey
+                          ? "Choose another day, clear the date filter, or add an expense for that date."
                           : 'Add your first expense using the "Add Expense" tab to start tracking.'}
                       </div>
                     </div>
                   ) : (
-                    <div className="expense-table-wrap">
+                    <>
+                      {sortedExpenses.length > expensePageSize && (
+                        <div className="expense-pagination">
+                          <div className="expense-pagination-info">
+                            Showing {pageOffset + 1} -{" "}
+                            {pageOffset + pageItems.length} of{" "}
+                            {sortedExpenses.length}
+                          </div>
+                          <div className="expense-pagination-controls">
+                            <button
+                              className="pagination-btn"
+                              disabled={currentExpensePage === 1}
+                              onClick={() => setExpensePage(1)}
+                            >
+                              «
+                            </button>
+                            <button
+                              className="pagination-btn"
+                              disabled={currentExpensePage === 1}
+                              onClick={() =>
+                                setExpensePage((p) => Math.max(1, p - 1))
+                              }
+                            >
+                              Prev
+                            </button>
+                            <span className="expense-pagination-page">
+                              Page {currentExpensePage} of {totalExpensePages}
+                            </span>
+                            <button
+                              className="pagination-btn"
+                              disabled={
+                                currentExpensePage === totalExpensePages
+                              }
+                              onClick={() =>
+                                setExpensePage((p) =>
+                                  Math.min(totalExpensePages, p + 1),
+                                )
+                              }
+                            >
+                              Next
+                            </button>
+                            <button
+                              className="pagination-btn"
+                              disabled={
+                                currentExpensePage === totalExpensePages
+                              }
+                              onClick={() => setExpensePage(totalExpensePages)}
+                            >
+                              »
+                            </button>
+                          </div>
+                          <div className="expense-pagination-size">
+                            <label>
+                             
+                              <select
+                                className="form-select"
+                                value={expensePageSize}
+                                onChange={(e) =>
+                                  setExpensePageSize(Number(e.target.value))
+                                }
+                              >
+                                <option value={5}>5</option>
+                                <option value={10}>10</option>
+                                <option value={20}>20</option>
+                                <option value={50}>50</option>
+                              </select>
+                            </label>
+                          </div>
+                        </div>
+                      )}
+                      <div className="expense-table-wrap">
                       <table className="expense-table">
                         <thead>
                           <tr>
-                            <th onClick={() => toggleSort("date")}>
+                            <th
+                              id="sort-date"
+                              onClick={() => toggleSort("date")}
+                              title="Sort by date"
+                            >
                               Date{" "}
                               {sortField === "date"
                                 ? sortDir === "asc"
@@ -1646,76 +1716,34 @@ export default function HomePage() {
                           ))}
                         </tbody>
                       </table>
-                      {sortedExpenses.length > expensePageSize && (
-                        <div className="expense-pagination">
-                          <div className="expense-pagination-info">
-                            Showing {pageOffset + 1} -{" "}
-                            {pageOffset + pageItems.length} of{" "}
-                            {sortedExpenses.length}
-                          </div>
-                          <div className="expense-pagination-controls">
-                            <button
-                              className="pagination-btn"
-                              disabled={currentExpensePage === 1}
-                              onClick={() => setExpensePage(1)}
-                            >
-                              «
-                            </button>
-                            <button
-                              className="pagination-btn"
-                              disabled={currentExpensePage === 1}
-                              onClick={() =>
-                                setExpensePage((p) => Math.max(1, p - 1))
-                              }
-                            >
-                              Prev
-                            </button>
-                            <span className="expense-pagination-page">
-                              Page {currentExpensePage} of {totalExpensePages}
-                            </span>
-                            <button
-                              className="pagination-btn"
-                              disabled={
-                                currentExpensePage === totalExpensePages
-                              }
-                              onClick={() =>
-                                setExpensePage((p) =>
-                                  Math.min(totalExpensePages, p + 1),
-                                )
-                              }
-                            >
-                              Next
-                            </button>
-                            <button
-                              className="pagination-btn"
-                              disabled={
-                                currentExpensePage === totalExpensePages
-                              }
-                              onClick={() => setExpensePage(totalExpensePages)}
-                            >
-                              »
-                            </button>
-                          </div>
-                          <div className="expense-pagination-size">
-                            <label>
-                              Rows per page:
-                              <select
-                                className="form-select"
-                                value={expensePageSize}
-                                onChange={(e) =>
-                                  setExpensePageSize(Number(e.target.value))
-                                }
-                              >
-                                <option value={5}>5</option>
-                                <option value={10}>10</option>
-                                <option value={20}>20</option>
-                                <option value={50}>50</option>
-                              </select>
-                            </label>
-                          </div>
+                      <div
+                        className="expense-table-total"
+                        role="region"
+                        aria-label="Total spending for this view"
+                      >
+                        <span className="expense-table-total-label">
+                          Total spent
+                          {expenseDayFilterKey
+                            ? ` (${fmtDate(expenseDayFilterKey)})`
+                            : ""}
+                        </span>
+                        <div className="expense-table-total-amounts">
+                          <span className="expense-table-total-main">
+                            {fmtAmount(totalSpentInExpenseView, symbol)}
+                          </span>
+                          {salaryInfo.showKHR &&
+                            salaryInfo.khrRate > 0 && (
+                              <span className="expense-table-total-khr">
+                                {fmtKHR(
+                                  totalSpentInExpenseView,
+                                  salaryInfo.khrRate,
+                                )}
+                              </span>
+                            )}
                         </div>
-                      )}
+                      </div>
                     </div>
+                    </>
                   )}
                 </div>
               )}
@@ -1730,7 +1758,7 @@ export default function HomePage() {
             salary={salary}
             allocated={allocated}
             spent={spent}
-            remaining={remaining}
+            remaining={dashboardRemaining}
             periodInfo={periodInfo}
             isBimonthly={isBimonthly}
             activePeriodLabel={

@@ -29,6 +29,8 @@ const CurrencyBankSchema = new mongoose.Schema({
     note: { type: String, default: '' },               // optional user note
     date: { type: String, required: true },            // ISO date string
     periodLabel: { type: String, default: '' },        // e.g. "Period A (10th–24th)"
+    /** When true on a withdraw, reduces period "deposited" so funds count again toward spending. */
+    envelopeReturn: { type: Boolean, default: false },
 }, { timestamps: true });
 
 module.exports = mongoose.model('CurrencyBank', CurrencyBankSchema);

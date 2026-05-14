@@ -57,7 +57,7 @@ export function getBimonthlyPeriod(date = new Date()) {
 }
 
 function fmt(val, symbol) {
-  return `${symbol}${Number(val).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  return `${Number(val).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${symbol}`;
 }
 
 // Approximate default KHR rates vs common currencies (offline fallback)
@@ -154,7 +154,7 @@ export default function SalarySetup({
           {salary
             ? hideSalary
               ? "••••"
-              : `${cur.symbol}${Number(salary).toLocaleString()}`
+              : `${Number(salary).toLocaleString()} ${cur.symbol}`
             : "Set Salary"}
         </span>
         {payrollType === "bimonthly" && (
@@ -259,7 +259,6 @@ export default function SalarySetup({
                   {isBi ? "Total Monthly Salary" : "Monthly Net Salary"}
                 </label>
                 <div className="salary-input-wrap">
-                  <span className="salary-input-prefix">{cur.symbol}</span>
                   <input
                     id="salary-amount"
                     type="number"
@@ -270,6 +269,7 @@ export default function SalarySetup({
                     min="0"
                     step="100"
                   />
+                  <span className="salary-input-suffix">{cur.symbol}</span>
                 </div>
                 {isBi && monthly > 0 && (
                   <div className="salary-per-paycheck-note">
@@ -314,7 +314,14 @@ export default function SalarySetup({
                   </div>
                   <div className="salary-bucket wants">
                     <div className="salary-bucket-top">
-                      <span className="salary-bucket-emoji">🎉</span>
+                      <span className="salary-bucket-emoji">
+                        <img
+                          src="/image/dog.png"
+                          alt=""
+                          className="salary-bucket-icon-img"
+                          draggable={false}
+                        />
+                      </span>
                       <span className="salary-bucket-label">Wants (30%)</span>
                     </div>
                     <div className="salary-bucket-amount">
@@ -329,7 +336,14 @@ export default function SalarySetup({
                   </div>
                   <div className="salary-bucket savings">
                     <div className="salary-bucket-top">
-                      <span className="salary-bucket-emoji">🏦</span>
+                      <span className="salary-bucket-emoji">
+                        <img
+                          src="/image/piggy-bank.png"
+                          alt=""
+                          className="salary-bucket-icon-img"
+                          draggable={false}
+                        />
+                      </span>
                       <span className="salary-bucket-label">Savings (20%)</span>
                     </div>
                     <div className="salary-bucket-amount">
@@ -388,7 +402,6 @@ export default function SalarySetup({
                       1 {localCurrency} =
                     </label>
                     <div className="salary-input-wrap" style={{ flex: 1 }}>
-                      <span className="salary-input-prefix">៛</span>
                       <input
                         id="khr-rate-input"
                         type="number"
@@ -399,6 +412,7 @@ export default function SalarySetup({
                         min="0"
                         step="1"
                       />
+                      <span className="salary-input-suffix">៛</span>
                     </div>
                     <span className="khr-rate-hint">KHR</span>
                     {monthly > 0 && (
@@ -407,7 +421,7 @@ export default function SalarySetup({
                         title="Your monthly salary in KHR"
                       >
                         Monthly Salary: ≈{" "}
-                        {Math.round(monthly * effectiveRate).toLocaleString()}៛
+                        {Math.round(monthly * effectiveRate).toLocaleString()} ៛
                       </span>
                     )}
                   </div>

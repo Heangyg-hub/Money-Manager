@@ -1,12 +1,18 @@
 import { useState, useEffect, useCallback } from "react";
+import {
+  BankHistoryTableSkeleton,
+  BankTotalCardSkeleton,
+  BankWalletGridSkeleton,
+} from "../components/DataSkeletons";
+import { netPeriodDepositedByCategory } from "../utils/bankEnvelopePeriod";
 
 /* ── helpers ── */
 function fmtAmount(v, symbol = "$") {
-  return `${symbol}${Number(v).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  return `${Number(v).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${symbol}`;
 }
 function fmtKHR(v, rate) {
   if (!rate || rate <= 0) return null;
-  return `${Math.round(Number(v) * rate).toLocaleString("en-US")}៛`;
+  return `${Math.round(Number(v) * rate).toLocaleString("en-US")} ៛`;
 }
 function fmtDate(str) {
   const d = new Date(str + "T00:00:00");
@@ -79,7 +85,7 @@ function LeftoverPanel({
     {
       id: "needs",
       label: "Needs",
-      icon: "💳",
+      iconSrc: "/image/wallet.png",
       color: "var(--color-needs)",
       bg: "var(--color-needs-bg)",
       allocated: allocated?.needs || 0,
@@ -88,7 +94,7 @@ function LeftoverPanel({
     {
       id: "wants",
       label: "Wants",
-      icon: "🎉",
+      iconSrc: "/image/dog.png",
       color: "var(--color-wants)",
       bg: "var(--color-wants-bg)",
       allocated: allocated?.wants || 0,
@@ -97,7 +103,7 @@ function LeftoverPanel({
     {
       id: "savings",
       label: "Savings & Debt",
-      icon: "🏦",
+      iconSrc: "/image/piggy-bank.png",
       color: "var(--color-savings)",
       bg: "var(--color-savings-bg)",
       allocated: allocated?.savings || 0,
@@ -147,12 +153,24 @@ function LeftoverPanel({
           return (
             <div key={cat.id} className="bank-leftover-card">
               <div className="bank-leftover-card-top">
-                <span className="bank-leftover-card-icon">{cat.icon}</span>
-                <span
-                  className="bank-leftover-card-label"
-                  style={{ color: cat.color }}
-                >
-                  {cat.label}
+                <div className="bank-leftover-card-head-text">
+                  <span
+                    className="bank-leftover-card-title"
+                    style={{ color: cat.color }}
+                  >
+                    {cat.label}
+                  </span>
+                  <span className="bank-leftover-card-target">Wallet</span>
+                </div>
+                <span className="bank-leftover-card-icon">
+                  {cat.iconSrc ? (
+                    <img
+                      src={cat.iconSrc}
+                      alt=""
+                      className="paycheck-bucket-icon-img"
+                      draggable={false}
+                    />
+                  ) : null}
                 </span>
               </div>
 
@@ -277,6 +295,72 @@ function LeftoverPanel({
   );
 }
 
+/* ── Return bank savings → current period spending ── */
+function EnvelopeReturnDialog({
+  categoryLabel,
+  symbol,
+  maxBalance,
+  periodLabel,
+  busy,
+  onClose,
+  onConfirm,
+}) {
+  const [amount, setAmount] = useState("");
+
+  return (
+    <div
+      className="confirm-overlay"
+      onClick={(e) => e.target === e.currentTarget && !busy && onClose()}
+    >
+      <div className="envelope-return-dialog">
+        <div className="envelope-return-dialog-icon">💡</div>
+        <div className="envelope-return-dialog-title">
+          Add to Current Period Leftover
+        </div>
+        <p className="envelope-return-dialog-desc">
+          Move up to {fmtAmount(maxBalance, symbol)} from your{" "}
+          <strong>{categoryLabel}</strong> bank wallet back into this period&apos;s
+          spending pool ({periodLabel || "this period"}). Your saved balance goes
+          down by the same amount.
+        </p>
+        <label className="form-label" htmlFor="envelope-return-amount">
+          Amount
+        </label>
+        <input
+          id="envelope-return-amount"
+          className="form-input"
+          type="number"
+          min="0.01"
+          step="0.01"
+          placeholder="0.00"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          disabled={busy}
+          autoFocus
+        />
+        <div className="envelope-return-dialog-actions">
+          <button
+            type="button"
+            className="btn-cancel"
+            onClick={onClose}
+            disabled={busy}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn-confirm-delete"
+            onClick={() => onConfirm(amount)}
+            disabled={busy}
+          >
+            {busy ? "…" : "Add to period"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ══════════════════════════════════════
    CURRENCY BANK PAGE
 ══════════════════════════════════════ */
@@ -293,9 +377,9 @@ export default function CurrencyBankPage({
   daysLeft = 0,
 }) {
   const WALLET_CATEGORIES = [
-    { id: "needs", label: "Needs", icon: "💳" },
-    { id: "wants", label: "Wants", icon: "🎉" },
-    { id: "savings", label: "Savings & Debt", icon: "🏦" },
+    { id: "needs", label: "Needs", iconSrc: "/image/wallet.png" },
+    { id: "wants", label: "Wants", iconSrc: "/image/dog.png" },
+    { id: "savings", label: "Savings & Debt", iconSrc: "/image/piggy-bank.png" },
   ];
 
   const symbol = salaryInfo?.symbol || "$";
@@ -308,6 +392,7 @@ export default function CurrencyBankPage({
   const [tab, setTab] = useState("overview");
   const [saving, setSaving] = useState(false);
   const [confirmDel, setConfirmDel] = useState(null);
+  const [envelopeReturnCat, setEnvelopeReturnCat] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [editVals, setEditVals] = useState({});
   const [bankPage, setBankPage] = useState(1);
@@ -406,14 +491,10 @@ export default function CurrencyBankPage({
     (sum, e) => sum + (Number(e.amount) || 0),
     0,
   );
-  const periodDepositedByCategory = periodEntries.reduce(
-    (acc, e) => {
-      const category = detectDepositCategory(e);
-      if (!category) return acc;
-      acc[category] = (acc[category] || 0) + (Number(e.amount) || 0);
-      return acc;
-    },
-    { needs: 0, wants: 0, savings: 0 },
+  const periodDepositedByCategory = netPeriodDepositedByCategory(
+    normalizedEntries,
+    currentPeriodLabel,
+    detectDepositCategory,
   );
 
   const leftoverByCategoryRaw = {
@@ -605,6 +686,59 @@ export default function CurrencyBankPage({
     }
   }
 
+  async function submitEnvelopeReturn(amountRaw) {
+    if (!envelopeReturnCat) return;
+    const amount = Number(amountRaw);
+    if (!amount || amount <= 0) {
+      push("Enter a valid amount.", "error");
+      return;
+    }
+    const bal = Number(safeWalletBalances[envelopeReturnCat.id] || 0);
+    if (amount > bal + 0.0001) {
+      push(`This wallet only has ${fmtAmount(bal, symbol)}.`, "error");
+      return;
+    }
+    const pl = currentPeriodLabel;
+    if (!pl) {
+      push("Open Currency Bank from the dashboard so the period is set.", "error");
+      return;
+    }
+    const catLabel = envelopeReturnCat.label;
+    setSaving(true);
+    try {
+      const payload = {
+        id: Date.now(),
+        label: `Return to period — ${catLabel} — ${pl}`,
+        amount,
+        transactionType: "withdraw",
+        walletCategory: envelopeReturnCat.id,
+        envelopeReturn: true,
+        originalAmount: amount,
+        originalCurrency: currency,
+        note: "Moved from Currency Bank into Current Period Leftover for spending",
+        date: todayISO(),
+        periodLabel: pl,
+      };
+      const res = await fetch("/api/bank", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error("Failed to record return");
+      const saved = await res.json();
+      setEntries((prev) => [saved, ...prev]);
+      setEnvelopeReturnCat(null);
+      push(
+        `Added ${fmtAmount(saved.amount, symbol)} back to your ${catLabel} period pool.`,
+        "success",
+      );
+    } catch (err) {
+      push(err.message, "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   /* withdraw */
   async function doWithdraw() {
     try {
@@ -701,6 +835,17 @@ export default function CurrencyBankPage({
           onCancel={() => setConfirmDel(null)}
         />
       )}
+      {envelopeReturnCat && (
+        <EnvelopeReturnDialog
+          categoryLabel={envelopeReturnCat.label}
+          symbol={symbol}
+          maxBalance={safeWalletBalances[envelopeReturnCat.id] || 0}
+          periodLabel={currentPeriodLabel}
+          busy={saving}
+          onClose={() => !saving && setEnvelopeReturnCat(null)}
+          onConfirm={submitEnvelopeReturn}
+        />
+      )}
 
       {/* PAGE HEADER */}
       <div className="bank-page-header">
@@ -713,38 +858,87 @@ export default function CurrencyBankPage({
             </p>
           </div>
         </div>
-        <div className="bank-total-card">
-          <div className="bank-total-label">Total Saved</div>
-          <div className="bank-total-amount">
-            {fmtAmount(totalDeposited, symbol)}
-          </div>
-          {showKHR && khrRate > 0 && (
-            <div className="bank-total-khr">
-              {fmtKHR(totalDeposited, khrRate)}
-            </div>
+        <div className="bank-total-card" aria-busy={loading}>
+          {loading ? (
+            <BankTotalCardSkeleton />
+          ) : (
+            <>
+              <div className="bank-total-label">Total Saved</div>
+              <div className="bank-total-amount">
+                {fmtAmount(totalDeposited, symbol)}
+              </div>
+              {showKHR && khrRate > 0 && (
+                <div className="bank-total-khr">
+                  {fmtKHR(totalDeposited, khrRate)}
+                </div>
+              )}
+              <div className="bank-total-count">
+                {entries.length} transaction{entries.length !== 1 ? "s" : ""}
+              </div>
+            </>
           )}
-          <div className="bank-total-count">
-            {entries.length} transaction{entries.length !== 1 ? "s" : ""}
-          </div>
         </div>
       </div>
 
-      <div className="paycheck-plan-grid" style={{ marginBottom: 16 }}>
-        {WALLET_CATEGORIES.map((cat) => (
-          <div
-            key={cat.id}
-            className={`paycheck-bucket ${cat.id === "needs" ? "needs" : cat.id === "wants" ? "wants" : "savings"}`}
-          >
-            <div className="paycheck-bucket-top">
-              <span className="paycheck-bucket-emoji">{cat.icon}</span>
-              <span className="paycheck-bucket-label">{cat.label} Wallet</span>
+      {loading ? (
+        <BankWalletGridSkeleton />
+      ) : (
+        <div className="paycheck-plan-grid" style={{ marginBottom: 16 }}>
+          {WALLET_CATEGORIES.map((cat) => (
+            <div
+              key={cat.id}
+              className={`paycheck-bucket ${cat.id === "needs" ? "needs" : cat.id === "wants" ? "wants" : "savings"}`}
+            >
+              <div className="paycheck-bucket-top">
+                <div className="paycheck-bucket-head-text">
+                  <span className="paycheck-bucket-title">{cat.label}</span>
+                  <span className="paycheck-bucket-target">Wallet</span>
+                </div>
+                <span className="paycheck-bucket-emoji">
+                  {cat.iconSrc ? (
+                    <img
+                      src={cat.iconSrc}
+                      alt=""
+                      className="paycheck-bucket-icon-img"
+                      draggable={false}
+                    />
+                  ) : null}
+                </span>
+              </div>
+              <div className="paycheck-bucket-bottom">
+                <div className="paycheck-bucket-amount-col">
+                  <div className="paycheck-bucket-amount">
+                    {fmtAmount(
+                      Math.max(0, safeWalletBalances[cat.id] || 0),
+                      symbol,
+                    )}
+                  </div>
+                  {showKHR && khrRate > 0 && (
+                    <div className="paycheck-bucket-khr paycheck-bucket-khr--wallet">
+                      {fmtKHR(
+                        Math.max(0, safeWalletBalances[cat.id] || 0),
+                        khrRate,
+                      )}
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="paycheck-bucket-add-btn"
+                  aria-label={`Add from bank to Current Period Leftover — ${cat.label}`}
+                  title="Add from bank to Current Period Leftover"
+                  disabled={
+                    loading || (safeWalletBalances[cat.id] || 0) <= 0
+                  }
+                  onClick={() => setEnvelopeReturnCat(cat)}
+                >
+                  +
+                </button>
+              </div>
             </div>
-            <div className="paycheck-bucket-amount">
-              {fmtAmount(Math.max(0, safeWalletBalances[cat.id] || 0), symbol)}
-            </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       {/* LEFTOVER SUMMARY PANEL */}
       <LeftoverPanel
@@ -763,29 +957,7 @@ export default function CurrencyBankPage({
         onQuickDeposit={handleQuickDeposit}
       />
 
-      {/* SPARKLINE */}
-      {last6.length > 0 && (
-        <div className="bank-sparkline-card">
-          <div className="bank-sparkline-title">Recent Deposits</div>
-          <div className="bank-sparkline-bars">
-            {last6.map((e, i) => (
-              <div key={i} className="bank-sparkline-col">
-                <div
-                  className="bank-sparkline-bar"
-                  style={{
-                    height: `${Math.max(8, (e.amount / maxAmt) * 72)}px`,
-                  }}
-                  title={`${e.label}: ${fmtAmount(e.amount, symbol)}`}
-                />
-                <div className="bank-sparkline-label">
-                  {fmtAmount(e.amount, symbol)}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
+     
       {/* TABS */}
       <div className="bank-tab-row">
         <button
@@ -864,7 +1036,7 @@ export default function CurrencyBankPage({
               >
                 {WALLET_CATEGORIES.map((cat) => (
                   <option key={cat.id} value={cat.id}>
-                    {cat.icon} {cat.label}
+                    {cat.label}
                   </option>
                 ))}
               </select>
@@ -1028,7 +1200,7 @@ export default function CurrencyBankPage({
               >
                 {WALLET_CATEGORIES.map((cat) => (
                   <option key={cat.id} value={cat.id}>
-                    {cat.icon} {cat.label} (
+                    {cat.label} (
                     {fmtAmount(
                       Math.max(0, safeWalletBalances[cat.id] || 0),
                       symbol,
@@ -1052,7 +1224,7 @@ export default function CurrencyBankPage({
               >
                 {WALLET_CATEGORIES.map((cat) => (
                   <option key={cat.id} value={cat.id}>
-                    {cat.icon} {cat.label}
+                    {cat.label}
                   </option>
                 ))}
               </select>
@@ -1127,10 +1299,7 @@ export default function CurrencyBankPage({
           </div>
 
           {loading ? (
-            <div className="empty-state">
-              <div className="empty-state-icon">⏳</div>
-              <div className="empty-state-title">Loading your bank…</div>
-            </div>
+            <BankHistoryTableSkeleton />
           ) : entries.length === 0 ? (
             <div className="empty-state">
               <div className="empty-state-icon">🏦</div>
@@ -1153,7 +1322,69 @@ export default function CurrencyBankPage({
               </button>
             </div>
           ) : (
-            <div className="expense-table-wrap">
+            <>
+              {normalizedEntries.length > bankPageSize && (
+                <div className="expense-pagination">
+                  <div className="expense-pagination-info">
+                    Showing {bankOffset + 1} -{" "}
+                    {bankOffset + bankPageItems.length} of{" "}
+                    {normalizedEntries.length}
+                  </div>
+                  <div className="expense-pagination-controls">
+                    <button
+                      className="pagination-btn"
+                      disabled={currentBankPage === 1}
+                      onClick={() => setBankPage(1)}
+                    >
+                      «
+                    </button>
+                    <button
+                      className="pagination-btn"
+                      disabled={currentBankPage === 1}
+                      onClick={() => setBankPage((p) => Math.max(1, p - 1))}
+                    >
+                      Prev
+                    </button>
+                    <span className="expense-pagination-page">
+                      Page {currentBankPage} of {totalBankPages}
+                    </span>
+                    <button
+                      className="pagination-btn"
+                      disabled={currentBankPage === totalBankPages}
+                      onClick={() =>
+                        setBankPage((p) => Math.min(totalBankPages, p + 1))
+                      }
+                    >
+                      Next
+                    </button>
+                    <button
+                      className="pagination-btn"
+                      disabled={currentBankPage === totalBankPages}
+                      onClick={() => setBankPage(totalBankPages)}
+                    >
+                      »
+                    </button>
+                  </div>
+                  <div className="expense-pagination-size">
+                    <label>
+                      Rows per page:
+                      <select
+                        className="form-select"
+                        value={bankPageSize}
+                        onChange={(e) =>
+                          setBankPageSize(Number(e.target.value))
+                        }
+                      >
+                        <option value={5}>5</option>
+                        <option value={10}>10</option>
+                        <option value={20}>20</option>
+                        <option value={50}>50</option>
+                      </select>
+                    </label>
+                  </div>
+                </div>
+              )}
+              <div className="expense-table-wrap">
               <table className="expense-table">
                 <thead>
                   <tr>
@@ -1352,68 +1583,8 @@ export default function CurrencyBankPage({
                   ))}
                 </tbody>
               </table>
-              {normalizedEntries.length > bankPageSize && (
-                <div className="expense-pagination">
-                  <div className="expense-pagination-info">
-                    Showing {bankOffset + 1} -{" "}
-                    {bankOffset + bankPageItems.length} of{" "}
-                    {normalizedEntries.length}
-                  </div>
-                  <div className="expense-pagination-controls">
-                    <button
-                      className="pagination-btn"
-                      disabled={currentBankPage === 1}
-                      onClick={() => setBankPage(1)}
-                    >
-                      «
-                    </button>
-                    <button
-                      className="pagination-btn"
-                      disabled={currentBankPage === 1}
-                      onClick={() => setBankPage((p) => Math.max(1, p - 1))}
-                    >
-                      Prev
-                    </button>
-                    <span className="expense-pagination-page">
-                      Page {currentBankPage} of {totalBankPages}
-                    </span>
-                    <button
-                      className="pagination-btn"
-                      disabled={currentBankPage === totalBankPages}
-                      onClick={() =>
-                        setBankPage((p) => Math.min(totalBankPages, p + 1))
-                      }
-                    >
-                      Next
-                    </button>
-                    <button
-                      className="pagination-btn"
-                      disabled={currentBankPage === totalBankPages}
-                      onClick={() => setBankPage(totalBankPages)}
-                    >
-                      »
-                    </button>
-                  </div>
-                  <div className="expense-pagination-size">
-                    <label>
-                      Rows per page:
-                      <select
-                        className="form-select"
-                        value={bankPageSize}
-                        onChange={(e) =>
-                          setBankPageSize(Number(e.target.value))
-                        }
-                      >
-                        <option value={5}>5</option>
-                        <option value={10}>10</option>
-                        <option value={20}>20</option>
-                        <option value={50}>50</option>
-                      </select>
-                    </label>
-                  </div>
-                </div>
-              )}
             </div>
+            </>
           )}
         </div>
       )}

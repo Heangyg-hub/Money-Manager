@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { GoalsViewSkeleton } from '../components/DataSkeletons';
 
 const COMMON_ICONS = ['🎯', '📱', '🏍️', '🚗', '💻', '🎮', '🏠', '✈️', '💍', '🎓'];
 
@@ -159,10 +160,10 @@ export default function GoalsView({ symbol, showKHR, khrRate, pushNotification }
     }
   };
 
-  const fmtAmount = (val) => `${symbol}${Number(val).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
-  const fmtKHR = (val) => showKHR && khrRate > 0 ? ` ≈ ${Math.round(val * khrRate).toLocaleString()}៛` : '';
+  const fmtAmount = (val) => `${Number(val).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${symbol}`;
+  const fmtKHR = (val) => showKHR && khrRate > 0 ? ` ≈ ${Math.round(val * khrRate).toLocaleString()} ៛` : '';
 
-  if (loading) return <div style={{ padding: 24 }}>Loading goals...</div>;
+  if (loading) return <GoalsViewSkeleton />;
 
   return (
     <div className="dashboard-view" style={{ padding: '0 24px' }}>

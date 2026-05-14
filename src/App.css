@@ -174,6 +174,11 @@
   margin-bottom: 32px;
 }
 
+/* One card left (others deposited): avoid a stretched full-width card */
+.budget-cards-grid .budget-card:only-child {
+  max-width: 420px;
+}
+
 .budget-card {
   background: var(--bg-card);
   backdrop-filter: blur(12px);
@@ -230,9 +235,14 @@
 
 .budget-card-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
+  gap: 12px;
   margin-bottom: 16px;
+}
+
+.budget-card-header > div:first-child {
+  min-width: 0;
 }
 
 .budget-card-label {
@@ -249,10 +259,53 @@
   margin-top: 2px;
 }
 
+.budget-card-icon-img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.25));
+}
+
 .budget-card-icon {
   font-size: 28px;
   line-height: 1;
   filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.1));
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.budget-card-icon:has(.budget-card-icon-img) {
+  filter: none;
+}
+
+.budget-card-leftover-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.budget-card .budget-card-amount.budget-card-leftover-hero.positive {
+  color: #10b981;
+}
+
+.budget-card .budget-card-amount.budget-card-leftover-hero.negative {
+  color: #f87171;
+}
+
+.budget-card .budget-card-amount.budget-card-leftover-hero.zero {
+  color: var(--text-muted);
+}
+
+.budget-card-leftover-block {
+  margin-bottom: 16px;
+}
+
+.budget-card-leftover-block .khr-sub {
+  margin-bottom: 0;
 }
 
 .budget-card-amount {
@@ -593,7 +646,15 @@
   margin-bottom: 20px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.expense-form-title-icon {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .form-group {
@@ -744,43 +805,59 @@
   background: var(--color-needs-bg);
 }
 
-.expense-pagination {
-  display: flex;
-  flex-wrap: nowrap;
+.expense-day-picker {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px 12px;
-  border-top: 1px solid var(--border-subtle); 
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.expense-day-picker-input {
+  font-family: var(--font-family);
+  font-size: 12px;
+  color: var(--text-primary);
   background: var(--bg-card);
-  overflow-x: auto;
-  overflow-y: hidden;
-  white-space: nowrap;
-  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  min-height: 28px;
+  box-sizing: border-box;
+  max-width: 150px;
 }
 
-.expense-pagination::-webkit-scrollbar {
-  height: 6px;
+.expense-day-picker.sort-btn.active .expense-day-picker-input {
+  border-color: var(--border-focus);
 }
 
-.expense-pagination::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.4);
-  border-radius: 999px;
-}
-
-.expense-pagination::-webkit-scrollbar-track {
-  background: transparent;
+.expense-pagination {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 10px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  overflow-x: hidden;
+  box-sizing: border-box;
 }
 
 .expense-pagination-info {
+  justify-self: start;
+  min-width: 0;
   color: var(--text-muted);
   font-size: 13px;
 }
 
 .expense-pagination-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  justify-self: center;
+  max-width: 100%;
 }
 
 .pagination-btn {
@@ -801,21 +878,62 @@
 .expense-pagination-page {
   color: var(--text-secondary);
   font-size: 13px;
-  min-width: 100px;
+  min-width: 0;
+  flex: 0 1 auto;
   text-align: center;
+  white-space: normal;
 }
 
 .expense-pagination-size {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  justify-self: end;
+  min-width: 0;
   color: var(--text-muted);
   font-size: 13px;
 }
 
+.expense-pagination-size label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
 .expense-pagination-size select {
-  min-width: 72px;
-  margin-left: 6px;
+  min-width: 56px;
+  max-width: 100%;
+  margin-left: 0;
+}
+
+@media (max-width: 720px) {
+  .expense-pagination {
+    grid-template-columns: 1fr;
+    row-gap: 12px;
+  }
+
+  .expense-pagination-info {
+    justify-self: center;
+    text-align: center;
+  }
+
+  .expense-pagination-controls {
+    justify-self: center;
+  }
+
+  .expense-pagination-size {
+    justify-self: center;
+    justify-content: center;
+  }
+
+  .expense-pagination-size label {
+    justify-content: center;
+  }
 }
 
 .expense-table-wrap {
@@ -856,6 +974,45 @@
 
 .expense-table tr:last-child td {
   border-bottom: none;
+}
+
+.expense-table-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-secondary);
+}
+
+.expense-table-total-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.expense-table-total-amounts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.expense-table-total-main {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--color-needs);
+  letter-spacing: -0.02em;
+}
+
+.expense-table-total-khr {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-wants);
 }
 
 .expense-table tbody tr {
@@ -1842,6 +1999,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  position: relative;
 }
 
 .paycheck-bucket.needs {
@@ -1862,11 +2020,47 @@
 .paycheck-bucket-top {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.paycheck-bucket-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.paycheck-bucket-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.55px;
+}
+
+.paycheck-bucket-target {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0.3px;
 }
 
 .paycheck-bucket-emoji {
-  font-size: 18px;
+  font-size: 22px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.paycheck-bucket-icon-img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  display: block;
 }
 
 .paycheck-bucket-label {
@@ -1882,6 +2076,106 @@
   font-weight: 800;
   color: var(--text-primary);
   letter-spacing: -0.5px;
+}
+
+.paycheck-bucket-bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.paycheck-bucket-amount-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.paycheck-bucket-khr.paycheck-bucket-khr--wallet {
+  font-size: 13px;
+  font-weight: 600;
+  color: #6ee7b7;
+  margin-top: 0;
+}
+
+.paycheck-bucket-khr.paycheck-bucket-khr--wallet::before {
+  content: none;
+}
+
+.paycheck-bucket-add-btn {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.15s ease,
+    transform 0.12s ease,
+    border-color 0.15s ease;
+}
+
+.paycheck-bucket-add-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.35);
+  transform: scale(1.05);
+}
+
+.paycheck-bucket-add-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.envelope-return-dialog {
+  background: var(--bg-card, #1a2332);
+  border-radius: var(--radius-md);
+  padding: 22px 24px;
+  max-width: 400px;
+  width: calc(100% - 32px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+}
+
+.envelope-return-dialog-icon {
+  font-size: 28px;
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.envelope-return-dialog-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.envelope-return-dialog-desc {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  margin: 0 0 16px;
+}
+
+.envelope-return-dialog-desc strong {
+  color: var(--text-primary);
+}
+
+.envelope-return-dialog-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 18px;
 }
 
 .paycheck-bucket-khr {
@@ -2041,9 +2335,9 @@
   align-items: center;
 }
 
-.salary-input-prefix {
+.salary-input-suffix {
   position: absolute;
-  left: 12px;
+  right: 12px;
   font-size: 14px;
   font-weight: 600;
   color: var(--text-muted);
@@ -2052,7 +2346,7 @@
 }
 
 .salary-input {
-  padding-left: 28px !important;
+  padding-right: 36px !important;
 }
 
 /* ---- Salary Analysis ---- */
@@ -2111,6 +2405,16 @@
 
 .salary-bucket-emoji {
   font-size: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.salary-bucket-icon-img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  display: block;
 }
 
 .salary-bucket-label {
@@ -2566,6 +2870,19 @@
   justify-content: space-between;
   font-size: 12px;
   font-weight: 500;
+}
+
+.history-progress-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.history-cat-icon {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .history-progress-bar {
@@ -3272,18 +3589,39 @@
 .bank-leftover-card-top {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bank-leftover-card-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bank-leftover-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.55px;
+  line-height: 1.2;
+}
+
+.bank-leftover-card-target {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
 }
 
 .bank-leftover-card-icon {
-  font-size: 18px;
-}
-
-.bank-leftover-card-label {
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 /* mini progress bar */
