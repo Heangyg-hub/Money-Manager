@@ -6,6 +6,8 @@ import Sidebar from "../components/Sidebar";
 import CurrencyBankPage from "./CurrencyBankPage";
 import GoalsView from "../components/GoalsView";
 import ReportsPage from "./ReportsPage";
+import AdminUsersPage from "./AdminUsersPage";
+import { useAuth } from "../context/AuthContext";
 import {
   BudgetCardSkeleton,
   ChartSkeleton,
@@ -385,6 +387,7 @@ function SummaryBar({
    MAIN HOME PAGE
 ══════════════════════════════════════ */
 export default function HomePage() {
+  const { user, isAdmin, logout } = useAuth();
   const now = new Date();
 
   const [month, setMonth] = useState(() => {
@@ -428,6 +431,12 @@ export default function HomePage() {
   useEffect(() => {
     localStorage.setItem("activeView", activeView);
   }, [activeView]);
+
+  useEffect(() => {
+    if (activeView === "admin" && !isAdmin) {
+      setActiveView("dashboard");
+    }
+  }, [activeView, isAdmin]);
 
   useEffect(() => {
     localStorage.setItem("hideSalary", hideSalary);
@@ -836,6 +845,30 @@ export default function HomePage() {
     }
   }
 
+  /* reset data */
+  async function handleResetData() {
+    const confirmed = window.confirm(
+      "Are you sure you want to reset all your data? This will permanently delete all your expenses, currency bank entries, saving goals, period snapshots, and salary settings. This action cannot be undone."
+    );
+    if (!confirmed) return;
+
+    try {
+      const res = await fetch("/api/auth/reset-data", {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const errData = await res.json();
+        throw new Error(errData.message || "Failed to reset data");
+      }
+      push("All your data has been reset successfully. Starting from zero!", "success");
+      setTimeout(() => {
+        window.location.reload();
+      }, 1500);
+    } catch (err) {
+      push(err.message, "error");
+    }
+  }
+
   /* edit */
   function startEdit(exp) {
     setEditingId(exp.id);
@@ -914,7 +947,7 @@ export default function HomePage() {
 
   return (
     <div className="app-container">
-      <Sidebar activeView={activeView} setActiveView={setActiveView} />
+      <Sidebar activeView={activeView} setActiveView={setActiveView} user={user} isAdmin={isAdmin} onLogout={logout} onResetData={handleResetData} />
 
       <div className="main-content">
         {/* NOTIFICATIONS */}
@@ -1779,6 +1812,11 @@ export default function HomePage() {
             khrRate={salaryInfo.khrRate}
             pushNotification={push}
           />
+        )}
+
+        {/* ADMIN VIEW */}
+        {activeView === "admin" && isAdmin && (
+          <AdminUsersPage />
         )}
       </div>
     </div>

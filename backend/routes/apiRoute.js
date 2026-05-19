@@ -3,6 +3,7 @@ const router = express.Router();
 const { ExpenseController, SalaryController, CurrencyBankController, GoalController, PeriodSnapshotController } = require('../controller/apiController');
 const multer = require('multer');
 const path = require('path');
+const { protect } = require('../middleware/authMiddleware');
 
 const { put } = require('@vercel/blob');
 
@@ -27,7 +28,7 @@ const isProd = blobToken ? true : false;
 const upload = isProd ? memoryUpload : diskUpload;
 
 // Upload route
-router.post('/upload', upload.single('image'), async (req, res) => {
+router.post('/upload', protect, upload.single('image'), async (req, res) => {
   if (!req.file) return res.status(400).json({ message: 'No file uploaded' });
 
   if (isProd) {
@@ -49,31 +50,31 @@ router.post('/upload', upload.single('image'), async (req, res) => {
 });
 
 //expenses
-router.get('/expenses', ExpenseController.getExpenses);
-router.post('/expenses', ExpenseController.addExpense);
-router.put('/expenses/:id', ExpenseController.updateExpense);
-router.delete('/expenses/:id', ExpenseController.deleteExpense);
+router.get('/expenses', protect, ExpenseController.getExpenses);
+router.post('/expenses', protect, ExpenseController.addExpense);
+router.put('/expenses/:id', protect, ExpenseController.updateExpense);
+router.delete('/expenses/:id', protect, ExpenseController.deleteExpense);
 
 //salary
-router.get('/salary', SalaryController.getSalaryInfo);
-router.post('/salary', SalaryController.updateSalaryInfo);
+router.get('/salary', protect, SalaryController.getSalaryInfo);
+router.post('/salary', protect, SalaryController.updateSalaryInfo);
 
 //currency bank
-router.get('/bank', CurrencyBankController.getEntries);
-router.post('/bank', CurrencyBankController.addEntry);
-router.put('/bank/:id', CurrencyBankController.updateEntry);
-router.delete('/bank/:id', CurrencyBankController.deleteEntry);
+router.get('/bank', protect, CurrencyBankController.getEntries);
+router.post('/bank', protect, CurrencyBankController.addEntry);
+router.put('/bank/:id', protect, CurrencyBankController.updateEntry);
+router.delete('/bank/:id', protect, CurrencyBankController.deleteEntry);
 
 //goals
-router.get('/goals', GoalController.getGoals);
-router.post('/goals', GoalController.addGoal);
-router.put('/goals/:id', GoalController.updateGoal);
-router.delete('/goals/:id', GoalController.deleteGoal);
+router.get('/goals', protect, GoalController.getGoals);
+router.post('/goals', protect, GoalController.addGoal);
+router.put('/goals/:id', protect, GoalController.updateGoal);
+router.delete('/goals/:id', protect, GoalController.deleteGoal);
 
 //reports
-router.get('/report/periods', PeriodSnapshotController.getPeriods);
-router.get('/report/periods/:periodKey', PeriodSnapshotController.getPeriod);
-router.post('/report/rebuild', PeriodSnapshotController.rebuildPeriod);
-router.get('/report/trend', PeriodSnapshotController.getTrend);
+router.get('/report/periods', protect, PeriodSnapshotController.getPeriods);
+router.get('/report/periods/:periodKey', protect, PeriodSnapshotController.getPeriod);
+router.post('/report/rebuild', protect, PeriodSnapshotController.rebuildPeriod);
+router.get('/report/trend', protect, PeriodSnapshotController.getTrend);
 
 module.exports = router;

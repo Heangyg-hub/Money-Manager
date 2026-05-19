@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const connectDB = require('./Config/appConfig');
 const apiRoutes = require('./routes/apiRoute');
+const authRoutes = require('./routes/authRoute');
 const path = require('path');
 
 const app = express();
@@ -18,8 +19,10 @@ app.use(express.static('public'));
 app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
 
 // Routes
+app.use('/api/auth', authRoutes);
 app.use('/api', apiRoutes);
-app.use('/', apiRoutes); // Fallback for Vercel experimental services which may strip the /api prefix
+app.use('/auth', authRoutes); // Fallback for Vercel
+app.use('/', apiRoutes);      // Fallback for Vercel
 
 // Start Server
 if (process.env.NODE_ENV !== 'production' && require.main === module) {

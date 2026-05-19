@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const CurrencyBankSchema = new mongoose.Schema({
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     id: { type: Number, required: true, unique: true },
     label: { type: String, required: true },          // e.g. "Period A savings"
     amount: { type: Number, required: true },          // USD amount deposited

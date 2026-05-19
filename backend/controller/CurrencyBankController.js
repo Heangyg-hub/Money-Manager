@@ -4,7 +4,7 @@ const CurrencyBankController = {
     // GET all bank entries
     async getEntries(req, res) {
         try {
-            const entries = await CurrencyBank.find().sort({ date: -1 });
+            const entries = await CurrencyBank.find({ userId: req.user.id }).sort({ date: -1 });
             res.json(entries);
         } catch (err) {
             res.status(500).json({ error: err.message });
@@ -16,6 +16,7 @@ const CurrencyBankController = {
         try {
             const data = req.body;
             const entry = new CurrencyBank({
+                userId: req.user.id,
                 id: data.id || Date.now(),
                 label: data.label,
                 amount: data.amount,
@@ -42,7 +43,7 @@ const CurrencyBankController = {
         try {
             const { id } = req.params;
             const updated = await CurrencyBank.findOneAndUpdate(
-                { id: Number(id) },
+                { id: Number(id), userId: req.user.id },
                 { $set: req.body },
                 { returnDocument: 'after' }
             );
@@ -57,7 +58,7 @@ const CurrencyBankController = {
     async deleteEntry(req, res) {
         try {
             const { id } = req.params;
-            const deleted = await CurrencyBank.findOneAndDelete({ id: Number(id) });
+            const deleted = await CurrencyBank.findOneAndDelete({ id: Number(id), userId: req.user.id });
             if (!deleted) return res.status(404).json({ error: 'Entry not found' });
             res.json({ success: true });
         } catch (err) {

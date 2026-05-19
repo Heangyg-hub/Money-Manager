@@ -6,7 +6,11 @@ const SalaryInfo = require('../models/SalaryInfo');
  * Rebuild (upsert) a PeriodSnapshot for a given periodKey.
  * Called automatically after any expense create/update/delete.
  */
-async function rebuildSnapshot(periodKey) {
+async function rebuildSnapshot(periodKey, userId) {
+    if (!userId) {
+        console.error('[PeriodSnapshot] Cannot rebuild snapshot: userId is required');
+        return;
+    }
     try {
         // Parse periodKey: e.g. "2026-4-B" or "2026-4-monthly"
         const parts = periodKey.split('-');
@@ -15,7 +19,7 @@ async function rebuildSnapshot(periodKey) {
         const periodType = parts[2]; // 'A', 'B', or 'monthly'
 
         // Get salary
-        const salaryInfo = await SalaryInfo.findOne();
+        const salaryInfo = await SalaryInfo.findOne({ userId });
         const monthlySalary = salaryInfo?.salary || 0;
         const currency = salaryInfo?.currency || 'USD';
         const payrollType = salaryInfo?.payrollType || 'monthly';
@@ -42,16 +46,16 @@ async function rebuildSnapshot(periodKey) {
         }
 
         // Aggregate expenses for this period
-        const expenses = await Expense.find({ year, month, periodLabel });
+        const expenses = await Expense.find({ userId, year, month, periodLabel });
         const needsSpent = expenses.filter(e => e.type === 'needs').reduce((s, e) => s + e.amount, 0);
         const wantsSpent = expenses.filter(e => e.type === 'wants').reduce((s, e) => s + e.amount, 0);
         const savingsSpent = expenses.filter(e => e.type === 'savings').reduce((s, e) => s + e.amount, 0);
         const totalSpent = needsSpent + wantsSpent + savingsSpent;
 
         await PeriodSnapshot.findOneAndUpdate(
-            { periodKey },
+            { periodKey, userId },
             {
-                periodKey, month, year, periodLabel, payrollType,
+                userId, periodKey, month, year, periodLabel, payrollType,
                 periodStart, periodEnd, salary: paycheck, currency,
                 needsBudget: paycheck * 0.5,
                 wantsBudget: paycheck * 0.3,
@@ -71,7 +75,7 @@ async function rebuildSnapshot(periodKey) {
 /** GET /api/report/periods — list all snapshots, newest first */
 exports.getPeriods = async (req, res) => {
     try {
-        const snapshots = await PeriodSnapshot.find().sort({ year: -1, month: -1, createdAt: -1 });
+        const snapshots = await PeriodSnapshot.find({ userId: req.user.id }).sort({ year: -1, month: -1, createdAt: -1 });
         res.json(snapshots);
     } catch (err) {
         res.status(500).json({ message: err.message });
@@ -81,7 +85,7 @@ exports.getPeriods = async (req, res) => {
 /** GET /api/report/periods/:periodKey — single snapshot */
 exports.getPeriod = async (req, res) => {
     try {
-        const snap = await PeriodSnapshot.findOne({ periodKey: req.params.periodKey });
+        const snap = await PeriodSnapshot.findOne({ periodKey: req.params.periodKey, userId: req.user.id });
         if (!snap) return res.status(404).json({ message: 'Snapshot not found' });
         res.json(snap);
     } catch (err) {
@@ -94,8 +98,8 @@ exports.rebuildPeriod = async (req, res) => {
     try {
         const { periodKey } = req.body;
         if (!periodKey) return res.status(400).json({ message: 'periodKey required' });
-        await rebuildSnapshot(periodKey);
-        const snap = await PeriodSnapshot.findOne({ periodKey });
+        await rebuildSnapshot(periodKey, req.user.id);
+        const snap = await PeriodSnapshot.findOne({ periodKey, userId: req.user.id });
         res.json(snap);
     } catch (err) {
         res.status(500).json({ message: err.message });
@@ -105,7 +109,7 @@ exports.rebuildPeriod = async (req, res) => {
 /** GET /api/report/trend — last 6 months summary */
 exports.getTrend = async (req, res) => {
     try {
-        const snapshots = await PeriodSnapshot.find()
+        const snapshots = await PeriodSnapshot.find({ userId: req.user.id })
             .sort({ year: -1, month: -1, createdAt: -1 })
             .limit(12);
         res.json(snapshots);
