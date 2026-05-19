@@ -3,7 +3,7 @@ const migrateLegacyData = require('./migrate');
 
 const connectDB = async () => {
     try {
-        const uri = process.env.MongoDB_URI_Money || 'mongodb://127.0.0.1:27017/Manage_Money';
+        const uri = process.env.MongoDB_URI_Money || process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/Manage_Money';
         await mongoose.connect(uri);
         console.log('MongoDB Connected to Manage_Money database...');
         // Run database migration to ensure legacy data has a userId

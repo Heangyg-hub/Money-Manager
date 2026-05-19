@@ -9,6 +9,8 @@ const path = require('path');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+const mongoose = require('mongoose');
+
 // Connect to MongoDB
 connectDB();
 
@@ -17,6 +19,20 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static('public'));
 app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
+
+// Health check endpoint for diagnostics
+app.get('/api/health', (req, res) => {
+    res.json({
+        status: 'ok',
+        database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+        dbState: mongoose.connection.readyState,
+        env: {
+            MongoDB_URI_Money: !!process.env.MongoDB_URI_Money,
+            MONGODB_URI: !!process.env.MONGODB_URI,
+            JWT_SECRET: !!process.env.JWT_SECRET
+        }
+    });
+});
 
 // Routes
 app.use('/api/auth', authRoutes);
