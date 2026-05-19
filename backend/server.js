@@ -21,7 +21,7 @@ app.use(express.static('public'));
 app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
 
 // Health check endpoint for diagnostics
-app.get('/api/health', (req, res) => {
+const healthHandler = (req, res) => {
     res.json({
         status: 'ok',
         database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
@@ -32,7 +32,9 @@ app.get('/api/health', (req, res) => {
             JWT_SECRET: !!process.env.JWT_SECRET
         }
     });
-});
+};
+app.get('/api/health', healthHandler);
+app.get('/health', healthHandler);
 
 // Routes
 app.use('/api/auth', authRoutes);
