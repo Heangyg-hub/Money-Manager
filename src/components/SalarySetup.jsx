@@ -90,6 +90,33 @@ export default function SalarySetup({
   const [show, setShow] = useState(false);
   const [showKHR, setShowKHR] = useState(initialShowKHR || false);
   const [khrRate, setKhrRate] = useState(initialKhrRate || "");
+  const [isFetchingRate, setIsFetchingRate] = useState(false);
+
+  // Fetch live exchange rate when needed
+  useEffect(() => {
+    if (showKHR && localCurrency !== "KHR") {
+      async function fetchRate() {
+        try {
+          setIsFetchingRate(true);
+          const apiKey = import.meta.env.VITE_EXCHANGE_RATE_API || 'f587536d6b66bdd60f392b38';
+          const res = await fetch(`https://v6.exchangerate-api.com/v6/${apiKey}/latest/${localCurrency}`);
+          const data = await res.json();
+          if (data && data.conversion_rates && data.conversion_rates.KHR) {
+            setKhrRate(data.conversion_rates.KHR.toString());
+          }
+        } catch (err) {
+          console.error("Failed to fetch exchange rate", err);
+          // If API fails, keep the existing or default offline rate
+          if (!khrRate) {
+            setKhrRate(KHR_RATES[localCurrency]?.toString() || "4000");
+          }
+        } finally {
+          setIsFetchingRate(false);
+        }
+      }
+      fetchRate();
+    }
+  }, [showKHR, localCurrency]);
 
   // Update local state when modal opens to ensure it has latest data
   useEffect(() => {
@@ -134,8 +161,7 @@ export default function SalarySetup({
       currency: localCurrency,
       symbol: cur.symbol,
       payrollType: localPayroll,
-      showKHR,
-      khrRate: showKHR ? effectiveRate : 0,
+      showKHR
     });
     setShow(false);
   }
@@ -371,63 +397,7 @@ export default function SalarySetup({
               </div>
             )}
 
-            {/* KHR Display Toggle */}
-            {localCurrency !== "KHR" && (
-              <div className="khr-toggle-section">
-                <div className="khr-toggle-header">
-                  <div>
-                    <div className="khr-toggle-title">
-                      🇰🇭 Show Khmer Riel (KHR) on dashboard
-                    </div>
-                    <div className="khr-toggle-sub">
-                      Display ៛ equivalent alongside your primary currency
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    id="btn-toggle-khr"
-                    className={`toggle-switch ${showKHR ? "on" : ""}`}
-                    onClick={() => setShowKHR((v) => !v)}
-                    aria-label="Toggle KHR display"
-                  >
-                    <span className="toggle-knob" />
-                  </button>
-                </div>
-                {showKHR && (
-                  <div className="khr-rate-row">
-                    <label
-                      className="form-label"
-                      style={{ whiteSpace: "nowrap" }}
-                    >
-                      1 {localCurrency} =
-                    </label>
-                    <div className="salary-input-wrap" style={{ flex: 1 }}>
-                      <input
-                        id="khr-rate-input"
-                        type="number"
-                        className="form-input salary-input"
-                        placeholder={KHR_RATES[localCurrency] || "4000"}
-                        value={khrRate}
-                        onChange={(e) => setKhrRate(e.target.value)}
-                        min="0"
-                        step="1"
-                      />
-                      <span className="salary-input-suffix">៛</span>
-                    </div>
-                    <span className="khr-rate-hint">KHR</span>
-                    {monthly > 0 && (
-                      <span
-                        className="khr-rate-preview"
-                        title="Your monthly salary in KHR"
-                      >
-                        Monthly Salary: ≈{" "}
-                        {Math.round(monthly * effectiveRate).toLocaleString()} ៛
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
+
 
             <div
               style={{

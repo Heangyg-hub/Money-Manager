@@ -10,6 +10,7 @@ export default function Sidebar({ activeView, setActiveView, user, isAdmin, onLo
     { id: 'goals',      label: 'Saving Goals',      icon: '🎯' },
     { id: 'history',    label: 'Financial History', icon: '📜' },
     { id: 'formula',    label: 'Formula Plan',      icon: '🧮' },
+    { id: 'exchange',   label: 'Exchange Rate',     icon: '💱' },
   ];
 
   const adminItem = { id: 'admin', label: 'User Management', icon: '👥' };

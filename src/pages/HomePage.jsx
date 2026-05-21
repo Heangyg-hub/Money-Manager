@@ -109,7 +109,7 @@ function BudgetCard({
         </div>
         <div className="budget-card-icon">
           {typeof icon === "string" &&
-          (icon.startsWith("/") || icon.startsWith("http")) ? (
+            (icon.startsWith("/") || icon.startsWith("http")) ? (
             <img
               src={icon}
               alt=""
@@ -407,7 +407,8 @@ export default function HomePage() {
     symbol: "$",
     payrollType: "monthly",
     showKHR: false,
-    khrRate: 0,
+    customKhrRate: 0,
+    useCustomRate: false,
   });
   const [expenses, setExpenses] = useState([]);
   const [bankEntries, setBankEntries] = useState([]);
@@ -442,6 +443,47 @@ export default function HomePage() {
     localStorage.setItem("hideSalary", hideSalary);
   }, [hideSalary]);
 
+  const [liveKhrRate, setLiveKhrRate] = useState(0);
+  const [apiQuota, setApiQuota] = useState(null);
+
+  useEffect(() => {
+    async function fetchLiveRate() {
+      if (!salaryInfo.currency || salaryInfo.currency === "KHR") return;
+      try {
+        const apiKey = import.meta.env.VITE_EXCHANGE_RATE_API || 'f587536d6b66bdd60f392b38';
+        const res = await fetch(`https://v6.exchangerate-api.com/v6/${apiKey}/latest/${salaryInfo.currency}`);
+        const data = await res.json();
+        if (data?.conversion_rates?.KHR) {
+          setLiveKhrRate(data.conversion_rates.KHR);
+        }
+
+        try {
+          const quotaRes = await fetch(`https://v6.exchangerate-api.com/v6/${apiKey}/quota`);
+          const quotaData = await quotaRes.json();
+          if (quotaData?.result === "success") {
+            setApiQuota({
+              remaining: quotaData.requests_remaining,
+              total: quotaData.plan_quota,
+              refreshDay: quotaData.refresh_day_of_month
+            });
+          }
+        } catch (e) {
+          console.error("Failed to fetch quota", e);
+        }
+      } catch (err) {
+        console.error("Failed to fetch live KHR rate", err);
+        const KHR_RATES = { USD: 4000, THB: 118, EUR: 4500, GBP: 5200, JPY: 28, CNY: 570, KRW: 3, SGD: 3050, MYR: 900, VND: 0.16 };
+        setLiveKhrRate(KHR_RATES[salaryInfo.currency] || 4000);
+      }
+    }
+    fetchLiveRate();
+  }, [salaryInfo.currency]);
+
+  // Smart dual-rate: if useCustomRate is on AND a custom rate is set, use it; otherwise use live API
+  const effectiveKhrRate = salaryInfo.useCustomRate && salaryInfo.customKhrRate > 0
+    ? salaryInfo.customKhrRate
+    : liveKhrRate > 0 ? liveKhrRate : 4000;
+
   /* form state */
   const [form, setForm] = useState({
     desc: "",
@@ -471,7 +513,8 @@ export default function HomePage() {
             symbol: salaryData.symbol || "$",
             payrollType: salaryData.payrollType || "monthly",
             showKHR: salaryData.showKHR || false,
-            khrRate: salaryData.khrRate || 0,
+            customKhrRate: salaryData.customKhrRate || 0,
+            useCustomRate: salaryData.useCustomRate || false,
           });
           setForm((f) => ({ ...f, currency: salaryData.currency || "USD" }));
         }
@@ -521,6 +564,24 @@ export default function HomePage() {
         ...data,
       });
       push("Salary info updated", "success");
+    } catch (err) {
+      push(err.message, "error");
+    }
+  };
+
+  const handleToggleKHR = async () => {
+    const newVal = !salaryInfo.showKHR;
+    const updated = { ...salaryInfo, showKHR: newVal };
+    setSalaryInfo(updated);
+    try {
+      const payload = { ...updated, month, year };
+      const res = await fetch("/api/salary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error("Failed to save preference");
+      push(`Khmer Riel (KHR) display ${newVal ? 'enabled' : 'disabled'}`, "success");
     } catch (err) {
       push(err.message, "error");
     }
@@ -757,8 +818,7 @@ export default function HomePage() {
     const cat = CATEGORIES.find((c) => c.id === form.category);
 
     let finalAmount = Number(form.amount);
-    const effectiveRate =
-      salaryInfo.khrRate && salaryInfo.khrRate > 0 ? salaryInfo.khrRate : 4000;
+    const effectiveRate = effectiveKhrRate;
 
     if (form.currency === "KHR" && salaryInfo.currency === "USD") {
       finalAmount = finalAmount / effectiveRate;
@@ -884,8 +944,7 @@ export default function HomePage() {
     const cat = CATEGORIES.find((c) => c.id === editValues.category);
 
     let finalAmount = Number(editValues.amount);
-    const effectiveRate =
-      salaryInfo.khrRate && salaryInfo.khrRate > 0 ? salaryInfo.khrRate : 4000;
+    const effectiveRate = effectiveKhrRate;
 
     if (editValues.currency === "KHR" && salaryInfo.currency === "USD") {
       finalAmount = finalAmount / effectiveRate;
@@ -1029,7 +1088,7 @@ export default function HomePage() {
                       currency={salaryInfo.currency}
                       payrollType={salaryInfo.payrollType}
                       showKHR={salaryInfo.showKHR}
-                      khrRate={salaryInfo.khrRate}
+                      khrRate={effectiveKhrRate}
                       onSave={handleSalarySave}
                       hideSalary={hideSalary}
                     />
@@ -1089,7 +1148,7 @@ export default function HomePage() {
                   periodLabel={periodInfo?.label}
                   isBimonthly={isBimonthly}
                   showKHR={salaryInfo.showKHR}
-                  khrRate={salaryInfo.khrRate}
+                  khrRate={effectiveKhrRate}
                   hideSalary={hideSalary}
                 />
               )
@@ -1106,7 +1165,7 @@ export default function HomePage() {
                     </span>
                   )}
                 </p>
-            
+
               </div>
               <div className="budget-cards-grid">
                 {loading ? (
@@ -1128,7 +1187,7 @@ export default function HomePage() {
                         depositedThisPeriod={periodDeposits.needs || 0}
                         symbol={symbol}
                         showKHR={salaryInfo.showKHR}
-                        khrRate={salaryInfo.khrRate}
+                        khrRate={effectiveKhrRate}
                         hideSalary={hideSalary}
                       />
                     )}
@@ -1143,7 +1202,7 @@ export default function HomePage() {
                         depositedThisPeriod={periodDeposits.wants || 0}
                         symbol={symbol}
                         showKHR={salaryInfo.showKHR}
-                        khrRate={salaryInfo.khrRate}
+                        khrRate={effectiveKhrRate}
                         hideSalary={hideSalary}
                       />
                     )}
@@ -1158,7 +1217,7 @@ export default function HomePage() {
                         depositedThisPeriod={periodDeposits.savings || 0}
                         symbol={symbol}
                         showKHR={salaryInfo.showKHR}
-                        khrRate={salaryInfo.khrRate}
+                        khrRate={effectiveKhrRate}
                         hideSalary={hideSalary}
                       />
                     )}
@@ -1239,7 +1298,7 @@ export default function HomePage() {
                   isBimonthly={isBimonthly}
                   periodInfo={periodInfo}
                   showKHR={salaryInfo.showKHR}
-                  khrRate={salaryInfo.khrRate}
+                  khrRate={effectiveKhrRate}
                 />
               ) : (
                 <div className="empty-state" style={{ marginTop: "40px" }}>
@@ -1254,6 +1313,205 @@ export default function HomePage() {
             </div>
           </div>
         )}
+
+        {/* EXCHANGE RATE VIEW */}
+        {activeView === "exchange" && (
+          <div className="dashboard-view">
+            <div className="header">
+              <div className="header-inner">
+                <div className="header-brand">
+                  <h1 className="header-title">💱 Exchange Rate</h1>
+                  <p className="header-subtitle">Smart dual-rate system — live forex vs your stable business rate</p>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ padding: "24px" }}>
+              {salaryInfo.currency !== "KHR" ? (
+                <div style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+                  gap: "24px",
+                  alignItems: "start"
+                }}>
+
+                  {/* LEFT COLUMN — Rates */}
+                  <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+
+                    {/* Active Rate Hero */}
+                    <div style={{
+                      background: "var(--bg-card)", padding: "32px", borderRadius: "16px",
+                      border: `1px solid ${salaryInfo.useCustomRate ? "rgba(245,158,11,0.4)" : "var(--border)"}`,
+                      display: "flex", flexDirection: "column", alignItems: "center", gap: "12px",
+                      boxShadow: "0 8px 24px rgba(0,0,0,0.1)"
+                    }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <span style={{ width: "8px", height: "8px", background: salaryInfo.useCustomRate ? "#f59e0b" : "#10b981", borderRadius: "50%", display: "inline-block" }}></span>
+                        <span style={{ color: salaryInfo.useCustomRate ? "#f59e0b" : "#10b981", fontWeight: 600, fontSize: "0.85em", textTransform: "uppercase", letterSpacing: "1px" }}>
+                          {salaryInfo.useCustomRate ? "Custom Business Rate (Active)" : "Live API Rate (Active)"}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: "2.5em", fontWeight: 700, color: "var(--text)", textAlign: "center", display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: "8px" }}>
+                        <span>1 {salaryInfo.currency} =</span>
+                        <span style={{ color: salaryInfo.useCustomRate ? "#f59e0b" : "var(--primary)" }}>
+                          {effectiveKhrRate.toLocaleString()} ៛
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Side-by-side rate comparison */}
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                      <div style={{
+                        padding: "16px", borderRadius: "12px",
+                        border: `2px solid ${!salaryInfo.useCustomRate ? "#10b981" : "var(--border)"}`,
+                        background: !salaryInfo.useCustomRate ? "rgba(16,185,129,0.07)" : "var(--bg-card)",
+                      }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "8px" }}>
+                          <span style={{ width: "6px", height: "6px", background: "#10b981", borderRadius: "50%", display: "inline-block" }}></span>
+                          <span style={{ fontSize: "0.78em", color: "#10b981", fontWeight: 700, textTransform: "uppercase" }}>Live API</span>
+                          {!salaryInfo.useCustomRate && <span style={{ marginLeft: "auto", fontSize: "0.7em", background: "#10b981", color: "#fff", borderRadius: "6px", padding: "1px 7px", fontWeight: 700 }}>ACTIVE</span>}
+                        </div>
+                        <div style={{ fontSize: "1.35em", fontWeight: 700, color: "var(--text)" }}>
+                          {liveKhrRate > 0 ? liveKhrRate.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "..."} <span style={{ fontSize: "0.55em", color: "var(--text-muted)" }}>KHR</span>
+                        </div>
+                        <div style={{ fontSize: "0.78em", color: "var(--text-muted)", marginTop: "4px" }}>Real-time forex market</div>
+                      </div>
+
+                      <div style={{
+                        padding: "16px", borderRadius: "12px",
+                        border: `2px solid ${salaryInfo.useCustomRate ? "#f59e0b" : "var(--border)"}`,
+                        background: salaryInfo.useCustomRate ? "rgba(245,158,11,0.07)" : "var(--bg-card)",
+                      }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "8px" }}>
+                          <span style={{ width: "6px", height: "6px", background: "#f59e0b", borderRadius: "50%", display: "inline-block" }}></span>
+                          <span style={{ fontSize: "0.78em", color: "#f59e0b", fontWeight: 700, textTransform: "uppercase" }}>Custom</span>
+                          {salaryInfo.useCustomRate && <span style={{ marginLeft: "auto", fontSize: "0.7em", background: "#f59e0b", color: "#fff", borderRadius: "6px", padding: "1px 7px", fontWeight: 700 }}>ACTIVE</span>}
+                        </div>
+                        <div style={{ fontSize: "1.35em", fontWeight: 700, color: "var(--text)" }}>
+                          {salaryInfo.customKhrRate > 0 ? Number(salaryInfo.customKhrRate).toLocaleString() : "—"} <span style={{ fontSize: "0.55em", color: "var(--text-muted)" }}>KHR</span>
+                        </div>
+                        <div style={{ fontSize: "0.78em", color: "var(--text-muted)", marginTop: "4px" }}>Stable business rate</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* RIGHT COLUMN — Settings + Quota */}
+                  <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+
+                    {/* Settings Panel */}
+                    <div style={{ background: "var(--bg-card)", borderRadius: "12px", border: "1px solid var(--border)", overflow: "hidden" }}>
+
+                      {/* Use Custom toggle */}
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border)" }}>
+                        <div>
+                          <div style={{ fontWeight: 600, color: "var(--text)", fontSize: "0.95em" }}>Use Custom Business Rate</div>
+                          <div style={{ fontSize: "0.82em", color: "var(--text-muted)", marginTop: "2px" }}>Override live rate with your own stable rate</div>
+                        </div>
+                        <button
+                          type="button"
+                          className={`toggle-switch ${salaryInfo.useCustomRate ? "on" : ""}`}
+                          onClick={async () => {
+                            const updated = { ...salaryInfo, useCustomRate: !salaryInfo.useCustomRate };
+                            setSalaryInfo(updated);
+                            await fetch("/api/salary", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...updated, month, year }) });
+                            push(`Now using ${!salaryInfo.useCustomRate ? "custom business" : "live API"} rate`, "success");
+                          }}
+                        >
+                          <span className="toggle-knob" />
+                        </button>
+                      </div>
+
+                      {/* Custom rate input */}
+                      <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)" }}>
+                        <div style={{ fontWeight: 600, color: "var(--text)", fontSize: "0.95em", marginBottom: "10px" }}>Set Custom Rate</div>
+                        <div style={{ display: "flex", alignItems: "center", background: "var(--bg)", border: "1px solid var(--border)", borderRadius: "8px", padding: "0 12px", gap: "8px" }}>
+                          <span style={{ fontSize: "0.9em", color: "var(--text-muted)", whiteSpace: "nowrap" }}>1 {salaryInfo.currency} =</span>
+                          <input
+                            id="custom-khr-rate-input"
+                            type="number"
+                            min="0"
+                            step="1"
+                            placeholder={liveKhrRate > 0 ? Math.round(liveKhrRate).toString() : "4000"}
+                            defaultValue={salaryInfo.customKhrRate > 0 ? salaryInfo.customKhrRate : ""}
+                            key={salaryInfo.customKhrRate}
+                            style={{ flex: 1, background: "transparent", border: "none", outline: "none", color: "var(--text)", fontSize: "1em", padding: "10px 0" }}
+                            onBlur={async (e) => {
+                              const val = parseFloat(e.target.value);
+                              if (!val || val <= 0) return;
+                              const updated = { ...salaryInfo, customKhrRate: val };
+                              setSalaryInfo(updated);
+                              await fetch("/api/salary", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...updated, month, year }) });
+                              push(`Custom rate saved: ${val.toLocaleString()} ៛`, "success");
+                            }}
+                          />
+                          <span style={{ color: "var(--text-muted)" }}>៛</span>
+                        </div>
+                        {liveKhrRate > 0 && salaryInfo.customKhrRate > 0 && (
+                          <div style={{ marginTop: "8px", fontSize: "0.82em", color: "var(--text-muted)" }}>
+                            vs live rate: <span style={{ color: salaryInfo.customKhrRate > liveKhrRate ? "#f59e0b" : "#10b981", fontWeight: 600 }}>
+                              {salaryInfo.customKhrRate > liveKhrRate ? "+" : ""}{(salaryInfo.customKhrRate - liveKhrRate).toFixed(2)} ៛
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Show KHR on dashboard */}
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px" }}>
+                        <div>
+                          <div style={{ fontWeight: 600, color: "var(--text)", fontSize: "0.95em" }}>🇰🇭 Show KHR on Dashboard</div>
+                          <div style={{ fontSize: "0.82em", color: "var(--text-muted)", marginTop: "2px" }}>Display ៛ values next to {salaryInfo.currency} amounts</div>
+                        </div>
+                        <button
+                          type="button"
+                          id="btn-toggle-khr"
+                          className={`toggle-switch ${salaryInfo.showKHR ? "on" : ""}`}
+                          onClick={handleToggleKHR}
+                          aria-label="Toggle KHR display"
+                        >
+                          <span className="toggle-knob" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* API Quota */}
+                    {apiQuota && (
+                      <div style={{
+                        background: "rgba(16, 185, 129, 0.05)",
+                        border: "1px solid rgba(16, 185, 129, 0.2)",
+                        borderRadius: "12px", padding: "16px 20px",
+                        display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px"
+                      }}>
+                        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                          <div style={{ fontSize: "0.8em", color: "var(--text-muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>API Quota Remaining</div>
+                          <div style={{ fontSize: "1.4em", fontWeight: 700, color: "var(--text)" }}>
+                            {apiQuota.remaining} <span style={{ fontSize: "0.55em", fontWeight: 500, color: "var(--text-muted)" }}>/ {apiQuota.total}</span>
+                          </div>
+                          <div style={{ height: "4px", borderRadius: "4px", background: "rgba(255,255,255,0.1)", overflow: "hidden", width: "160px" }}>
+                            <div style={{ height: "100%", width: `${(apiQuota.remaining / apiQuota.total) * 100}%`, background: apiQuota.remaining > 300 ? "#10b981" : apiQuota.remaining > 100 ? "#f59e0b" : "#ef4444", borderRadius: "4px", transition: "width 0.4s ease" }} />
+                          </div>
+                        </div>
+                        <div style={{ textAlign: "right" }}>
+                          <div style={{ fontSize: "0.78em", color: "var(--text-muted)" }}>Resets on day</div>
+                          <div style={{ fontSize: "1.4em", fontWeight: 700, color: "var(--primary)" }}>{apiQuota.refreshDay}</div>
+                          <div style={{ fontSize: "0.78em", color: "var(--text-muted)" }}>each month</div>
+                        </div>
+                      </div>
+                    )}
+
+                  </div>
+                </div>
+              ) : (
+                <div className="empty-state">
+                  <div className="empty-state-icon">🇰🇭</div>
+                  <div className="empty-state-title">Base Currency is KHR</div>
+                  <div className="empty-state-sub">Your primary salary currency is already set to Khmer Riel. No conversion needed.</div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+
 
         {/* HISTORY VIEW */}
         {activeView === "history" && <ReportsPage />}
@@ -1427,7 +1685,7 @@ export default function HomePage() {
                       {loading ? "Loading…" : expenseCountLabel}
                     </div>
                     <div className="expense-list-actions">
-                    
+
                       <label
                         className={`expense-day-picker sort-btn ${expenseDayFilterKey ? "active" : ""}`}
                         title="Pick a day in this period to see spending for that date"
@@ -1458,7 +1716,7 @@ export default function HomePage() {
                             : "↓"
                           : ""}
                       </button>
-                    
+
                     </div>
                   </div>
 
@@ -1532,7 +1790,7 @@ export default function HomePage() {
                           </div>
                           <div className="expense-pagination-size">
                             <label>
-                             
+
                               <select
                                 className="form-select"
                                 value={expensePageSize}
@@ -1550,206 +1808,206 @@ export default function HomePage() {
                         </div>
                       )}
                       <div className="expense-table-wrap">
-                      <table className="expense-table">
-                        <thead>
-                          <tr>
-                            <th
-                              id="sort-date"
-                              onClick={() => toggleSort("date")}
-                              title="Sort by date"
-                            >
-                              Date{" "}
-                              {sortField === "date"
-                                ? sortDir === "asc"
-                                  ? "↑"
-                                  : "↓"
-                                : ""}
-                            </th>
-                            <th>Description</th>
-                            <th onClick={() => toggleSort("amount")}>
-                              Amount{" "}
-                              {sortField === "amount"
-                                ? sortDir === "asc"
-                                  ? "↑"
-                                  : "↓"
-                                : ""}
-                            </th>
-                            <th>Category</th>
-                            <th>Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {pageItems.map((exp) => (
-                            <tr key={exp.id}>
-                              <td className="expense-date">
-                                {editingId === exp.id ? (
-                                  <input
-                                    className="edit-input"
-                                    type="date"
-                                    value={editValues.date}
-                                    onChange={(e) =>
-                                      setEditValues((v) => ({
-                                        ...v,
-                                        date: e.target.value,
-                                      }))
-                                    }
-                                  />
-                                ) : (
-                                  fmtDate(exp.date)
-                                )}
-                              </td>
-                              <td className="expense-desc" title={exp.desc}>
-                                {editingId === exp.id ? (
-                                  <input
-                                    className="edit-input"
-                                    style={{ maxWidth: 180 }}
-                                    value={editValues.desc}
-                                    onChange={(e) =>
-                                      setEditValues((v) => ({
-                                        ...v,
-                                        desc: e.target.value,
-                                      }))
-                                    }
-                                  />
-                                ) : (
-                                  <>
-                                    {exp.categoryIcon} {exp.desc}
-                                  </>
-                                )}
-                              </td>
-                              <td
-                                className={`expense-amount`}
-                                style={{
-                                  color:
-                                    exp.type === "needs"
-                                      ? "var(--color-needs)"
-                                      : exp.type === "wants"
-                                        ? "var(--color-wants)"
-                                        : "var(--color-savings)",
-                                }}
+                        <table className="expense-table">
+                          <thead>
+                            <tr>
+                              <th
+                                id="sort-date"
+                                onClick={() => toggleSort("date")}
+                                title="Sort by date"
                               >
-                                {editingId === exp.id ? (
-                                  <div style={{ display: "flex", gap: "4px" }}>
-                                    <select
-                                      className="edit-input"
-                                      style={{ width: "60px", padding: "5px" }}
-                                      value={editValues.currency}
-                                      onChange={(e) =>
-                                        setEditValues((v) => ({
-                                          ...v,
-                                          currency: e.target.value,
-                                        }))
-                                      }
-                                    >
-                                      <option value="USD">USD</option>
-                                      <option value="KHR">KHR</option>
-                                    </select>
+                                Date{" "}
+                                {sortField === "date"
+                                  ? sortDir === "asc"
+                                    ? "↑"
+                                    : "↓"
+                                  : ""}
+                              </th>
+                              <th>Description</th>
+                              <th onClick={() => toggleSort("amount")}>
+                                Amount{" "}
+                                {sortField === "amount"
+                                  ? sortDir === "asc"
+                                    ? "↑"
+                                    : "↓"
+                                  : ""}
+                              </th>
+                              <th>Category</th>
+                              <th>Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {pageItems.map((exp) => (
+                              <tr key={exp.id}>
+                                <td className="expense-date">
+                                  {editingId === exp.id ? (
                                     <input
                                       className="edit-input"
-                                      type="number"
-                                      style={{ maxWidth: 100 }}
-                                      value={editValues.amount}
+                                      type="date"
+                                      value={editValues.date}
                                       onChange={(e) =>
                                         setEditValues((v) => ({
                                           ...v,
-                                          amount: e.target.value,
+                                          date: e.target.value,
                                         }))
                                       }
                                     />
-                                  </div>
-                                ) : (
-                                  <>
-                                    {fmtAmount(exp.amount, symbol)}
-                                    {salaryInfo.showKHR &&
-                                      salaryInfo.khrRate > 0 && (
-                                        <div className="khr-sub-table">
-                                          {fmtKHR(
-                                            exp.amount,
-                                            salaryInfo.khrRate,
-                                          )}
-                                        </div>
-                                      )}
-                                  </>
-                                )}
-                              </td>
-                              <td>
-                                {editingId === exp.id ? (
-                                  <select
-                                    className="form-select"
-                                    style={{
-                                      fontSize: 12,
-                                      padding: "4px 28px 4px 8px",
-                                    }}
-                                    value={editValues.category}
-                                    onChange={(e) =>
-                                      setEditValues((v) => ({
-                                        ...v,
-                                        category: e.target.value,
-                                      }))
-                                    }
-                                  >
-                                    {CATEGORIES.map((c) => (
-                                      <option key={c.id} value={c.id}>
-                                        {c.icon} {c.label}
-                                      </option>
-                                    ))}
-                                  </select>
-                                ) : (
-                                  <span
-                                    className={`expense-category-badge ${exp.type}`}
-                                  >
-                                    {exp.categoryIcon} {exp.categoryLabel}
-                                  </span>
-                                )}
-                              </td>
-                              <td>
-                                <div className="expense-actions">
+                                  ) : (
+                                    fmtDate(exp.date)
+                                  )}
+                                </td>
+                                <td className="expense-desc" title={exp.desc}>
                                   {editingId === exp.id ? (
-                                    <>
-                                      <button
-                                        className="btn-icon edit"
-                                        title="Save"
-                                        onClick={() => saveEdit(exp.id)}
-                                        id={`btn-save-${exp.id}`}
-                                      >
-                                        ✓
-                                      </button>
-                                      <button
-                                        className="btn-icon"
-                                        title="Cancel"
-                                        onClick={() => setEditingId(null)}
-                                        id={`btn-cancel-edit-${exp.id}`}
-                                      >
-                                        ✕
-                                      </button>
-                                    </>
+                                    <input
+                                      className="edit-input"
+                                      style={{ maxWidth: 180 }}
+                                      value={editValues.desc}
+                                      onChange={(e) =>
+                                        setEditValues((v) => ({
+                                          ...v,
+                                          desc: e.target.value,
+                                        }))
+                                      }
+                                    />
                                   ) : (
                                     <>
-                                      <button
-                                        className="btn-icon edit"
-                                        title="Edit"
-                                        onClick={() => startEdit(exp)}
-                                        id={`btn-edit-${exp.id}`}
-                                      >
-                                        ✏️
-                                      </button>
-                                      <button
-                                        className="btn-icon delete"
-                                        title="Delete"
-                                        onClick={() => askDelete(exp)}
-                                        id={`btn-delete-${exp.id}`}
-                                      >
-                                        🗑️
-                                      </button>
+                                      {exp.categoryIcon} {exp.desc}
                                     </>
                                   )}
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                                </td>
+                                <td
+                                  className={`expense-amount`}
+                                  style={{
+                                    color:
+                                      exp.type === "needs"
+                                        ? "var(--color-needs)"
+                                        : exp.type === "wants"
+                                          ? "var(--color-wants)"
+                                          : "var(--color-savings)",
+                                  }}
+                                >
+                                  {editingId === exp.id ? (
+                                    <div style={{ display: "flex", gap: "4px" }}>
+                                      <select
+                                        className="edit-input"
+                                        style={{ width: "60px", padding: "5px" }}
+                                        value={editValues.currency}
+                                        onChange={(e) =>
+                                          setEditValues((v) => ({
+                                            ...v,
+                                            currency: e.target.value,
+                                          }))
+                                        }
+                                      >
+                                        <option value="USD">USD</option>
+                                        <option value="KHR">KHR</option>
+                                      </select>
+                                      <input
+                                        className="edit-input"
+                                        type="number"
+                                        style={{ maxWidth: 100 }}
+                                        value={editValues.amount}
+                                        onChange={(e) =>
+                                          setEditValues((v) => ({
+                                            ...v,
+                                            amount: e.target.value,
+                                          }))
+                                        }
+                                      />
+                                    </div>
+                                  ) : (
+                                    <>
+                                      {fmtAmount(exp.amount, symbol)}
+                                      {salaryInfo.showKHR &&
+                                        salaryInfo.khrRate > 0 && (
+                                          <div className="khr-sub-table">
+                                            {fmtKHR(
+                                              exp.amount,
+                                              salaryInfo.khrRate,
+                                            )}
+                                          </div>
+                                        )}
+                                    </>
+                                  )}
+                                </td>
+                                <td>
+                                  {editingId === exp.id ? (
+                                    <select
+                                      className="form-select"
+                                      style={{
+                                        fontSize: 12,
+                                        padding: "4px 28px 4px 8px",
+                                      }}
+                                      value={editValues.category}
+                                      onChange={(e) =>
+                                        setEditValues((v) => ({
+                                          ...v,
+                                          category: e.target.value,
+                                        }))
+                                      }
+                                    >
+                                      {CATEGORIES.map((c) => (
+                                        <option key={c.id} value={c.id}>
+                                          {c.icon} {c.label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  ) : (
+                                    <span
+                                      className={`expense-category-badge ${exp.type}`}
+                                    >
+                                      {exp.categoryIcon} {exp.categoryLabel}
+                                    </span>
+                                  )}
+                                </td>
+                                <td>
+                                  <div className="expense-actions">
+                                    {editingId === exp.id ? (
+                                      <>
+                                        <button
+                                          className="btn-icon edit"
+                                          title="Save"
+                                          onClick={() => saveEdit(exp.id)}
+                                          id={`btn-save-${exp.id}`}
+                                        >
+                                          ✓
+                                        </button>
+                                        <button
+                                          className="btn-icon"
+                                          title="Cancel"
+                                          onClick={() => setEditingId(null)}
+                                          id={`btn-cancel-edit-${exp.id}`}
+                                        >
+                                          ✕
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <button
+                                          className="btn-icon edit"
+                                          title="Edit"
+                                          onClick={() => startEdit(exp)}
+                                          id={`btn-edit-${exp.id}`}
+                                        >
+                                          ✏️
+                                        </button>
+                                        <button
+                                          className="btn-icon delete"
+                                          title="Delete"
+                                          onClick={() => askDelete(exp)}
+                                          id={`btn-delete-${exp.id}`}
+                                        >
+                                          🗑️
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                       <div
                         className="expense-table-total"
                         role="region"
