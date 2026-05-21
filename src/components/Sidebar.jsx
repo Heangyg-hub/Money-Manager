@@ -1,19 +1,30 @@
 import React, { useState } from 'react';
+import {
+  DashboardIcon,
+  BankIcon,
+  ExpensesIcon,
+  GoalsIcon,
+  HistoryIcon,
+  FormulaIcon,
+  ExchangeIcon,
+  UsersIcon,
+  LogoutIcon
+} from './Icons';
 
 export default function Sidebar({ activeView, setActiveView, user, isAdmin, onLogout, onResetData }) {
   const [collapsed, setCollapsed] = useState(false);
 
   const menuItems = [
-    { id: 'dashboard',  label: 'Dashboard',        icon: '📊' },
-    { id: 'bank',       label: 'Currency Bank',     icon: '🏦' },
-    { id: 'expenses',   label: 'Expenses',          icon: '💸' },
-    { id: 'goals',      label: 'Saving Goals',      icon: '🎯' },
-    { id: 'history',    label: 'Financial History', icon: '📜' },
-    { id: 'formula',    label: 'Formula Plan',      icon: '🧮' },
-    { id: 'exchange',   label: 'Exchange Rate',     icon: '💱' },
+    { id: 'dashboard',  label: 'Dashboard',        icon: <DashboardIcon /> },
+    { id: 'bank',       label: 'Currency Bank',     icon: <BankIcon /> },
+    { id: 'expenses',   label: 'Expenses',          icon: <ExpensesIcon /> },
+    { id: 'goals',      label: 'Saving Goals',      icon: <GoalsIcon /> },
+    { id: 'history',    label: 'Financial History', icon: <HistoryIcon /> },
+    { id: 'formula',    label: 'Formula Plan',      icon: <FormulaIcon /> },
+    { id: 'exchange',   label: 'Exchange Rate',     icon: <ExchangeIcon /> },
   ];
 
-  const adminItem = { id: 'admin', label: 'User Management', icon: '👥' };
+  const adminItem = { id: 'admin', label: 'User Management', icon: <UsersIcon /> };
 
   const displayName = user?.displayName || user?.username || 'User';
   const roleLabel   = user?.role === 'admin' ? 'Administrator' : 'User';
@@ -93,11 +104,7 @@ export default function Sidebar({ activeView, setActiveView, user, isAdmin, onLo
             title="Logout"
             id="sidebar-logout-btn"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-              <polyline points="16 17 21 12 16 7"/>
-              <line x1="21" y1="12" x2="9" y2="12"/>
-            </svg>
+            <LogoutIcon size={16} />
             {!collapsed && <span>Logout</span>}
           </button>
         </div>
@@ -120,13 +127,13 @@ export default function Sidebar({ activeView, setActiveView, user, isAdmin, onLo
             className={`mobile-nav-btn ${activeView === 'admin' ? 'active' : ''}`}
             onClick={() => setActiveView(adminItem.id)}
           >
-            <span className="mobile-nav-icon">👥</span>
+            <span className="mobile-nav-icon"><UsersIcon size={22} /></span>
             <span className="mobile-nav-label">Users</span>
           </button>
         )}
 
         <button className="mobile-nav-btn" onClick={onLogout}>
-          <span className="mobile-nav-icon">🚪</span>
+          <span className="mobile-nav-icon"><LogoutIcon size={22} /></span>
           <span className="mobile-nav-label">Logout</span>
         </button>
       </nav>
