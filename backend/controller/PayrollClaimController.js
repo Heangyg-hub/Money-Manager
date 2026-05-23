@@ -1,7 +1,13 @@
 const UserPayrollState = require('../models/UserPayrollState');
 const SalaryInfo = require('../models/SalaryInfo');
 const { rebuildSnapshot } = require('./PeriodSnapshotController');
-const { buildPeriodKey, getActivePayPeriod, periodLabelFor, periodMetaForDate } = require('../utils/payPeriod');
+const {
+    buildPeriodKey,
+    getActivePayPeriod,
+    periodLabelFor,
+    periodMetaForDate,
+    resolveTodayDate,
+} = require('../utils/payPeriod');
 
 async function getSalaryForUser(userId) {
     const info = await SalaryInfo.findOne({ userId }).sort({ createdAt: -1 });
@@ -32,7 +38,8 @@ exports.getClaimStatus = async (req, res) => {
                     : buildPeriodKey(viewYear, viewMonth, payrollType);
         }
 
-        const meta = periodMetaForDate(payrollType, lastClaimedPeriodKey, new Date(), viewedKey);
+        const today = resolveTodayDate(req.query.today);
+        const meta = periodMetaForDate(payrollType, lastClaimedPeriodKey, today, viewedKey);
         const paycheck = paycheckAmount(salaryInfo.salary, payrollType);
 
         res.json({
@@ -54,7 +61,8 @@ exports.claimSalary = async (req, res) => {
     try {
         const salaryInfo = await getSalaryForUser(req.user.id);
         const payrollType = salaryInfo.payrollType || 'monthly';
-        const active = getActivePayPeriod(payrollType);
+        const today = resolveTodayDate(req.body.today);
+        const active = getActivePayPeriod(payrollType, today);
         const paycheck = paycheckAmount(salaryInfo.salary, payrollType);
 
         const viewYear = req.body.viewYear != null ? Number(req.body.viewYear) : active.year;

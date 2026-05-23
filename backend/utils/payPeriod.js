@@ -10,6 +10,27 @@ function startOfDay(d) {
     return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
+/** Parse YYYY-MM-DD from the client (same calendar day as the dashboard). */
+function parseCalendarDateKey(key) {
+    if (!key || typeof key !== 'string') return null;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key.trim());
+    if (!m) return null;
+    const y = Number(m[1]);
+    const mo = Number(m[2]) - 1;
+    const day = Number(m[3]);
+    if (mo < 0 || mo > 11 || day < 1 || day > 31) return null;
+    const date = new Date(y, mo, day);
+    if (date.getFullYear() !== y || date.getMonth() !== mo || date.getDate() !== day) {
+        return null;
+    }
+    return date;
+}
+
+/** Prefer browser "today"; fall back to server clock (UTC on Vercel). */
+function resolveTodayDate(todayKey) {
+    return parseCalendarDateKey(todayKey) || new Date();
+}
+
 /** Date range + pay day for a period (matches HomePage). */
 function getPeriodBounds(payrollType, year, month, bimonthlyPeriod = 'A') {
     if (payrollType === 'bimonthly') {
@@ -341,4 +362,6 @@ module.exports = {
     getNextPayPeriod,
     periodMetaForDate,
     periodLabelFor,
+    parseCalendarDateKey,
+    resolveTodayDate,
 };

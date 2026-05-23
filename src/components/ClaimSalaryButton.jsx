@@ -13,11 +13,18 @@ function BellIcon() {
   );
 }
 
+/** Local calendar date — must match HomePage summary bar (not Vercel UTC). */
+function todayLocalKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function claimStatusUrl(viewYear, viewMonth, viewBimonthlyPeriod) {
   const params = new URLSearchParams({
     viewYear: String(viewYear),
     viewMonth: String(viewMonth),
     viewBimonthlyPeriod: viewBimonthlyPeriod || 'A',
+    today: todayLocalKey(),
   });
   return `/api/payroll/claim-status?${params}`;
 }
@@ -96,6 +103,7 @@ export default function ClaimSalaryButton({
           viewYear,
           viewMonth,
           viewBimonthlyPeriod,
+          today: todayLocalKey(),
         }),
       });
       const data = await res.json();
