@@ -406,7 +406,7 @@ export default function CurrencyBankPage({
   const [editingId, setEditingId] = useState(null);
   const [editVals, setEditVals] = useState({});
   const [bankPage, setBankPage] = useState(1);
-  const [bankPageSize, setBankPageSize] = useState(10);
+  const [bankPageSize, setBankPageSize] = useState(5);
   const { notifs, push } = useNotifications();
 
   const blankForm = {
@@ -544,8 +544,70 @@ export default function CurrencyBankPage({
   }, [bankPageSize, normalizedEntries.length]);
 
   useEffect(() => {
-    if (bankPage > totalBankPages) setBankPage(totalBankPages);
+    if (bankPage > totalBankPages) setBankPage(1);
   }, [totalBankPages, bankPage]);
+
+  const bankHistoryPagination =
+    normalizedEntries.length > bankPageSize ? (
+      <div className="expense-pagination">
+        <div className="expense-pagination-info">
+          Showing {bankOffset + 1} - {bankOffset + bankPageItems.length} of{" "}
+          {normalizedEntries.length}
+        </div>
+        <div className="expense-pagination-controls">
+          <button
+            type="button"
+            className="pagination-btn"
+            disabled={currentBankPage === 1}
+            onClick={() => setBankPage(1)}
+          >
+            «
+          </button>
+          <button
+            type="button"
+            className="pagination-btn"
+            disabled={currentBankPage === 1}
+            onClick={() => setBankPage((p) => Math.max(1, p - 1))}
+          >
+            Prev
+          </button>
+          <span className="expense-pagination-page">
+            Page {currentBankPage} of {totalBankPages}
+          </span>
+          <button
+            type="button"
+            className="pagination-btn"
+            disabled={currentBankPage === totalBankPages}
+            onClick={() => setBankPage((p) => Math.min(totalBankPages, p + 1))}
+          >
+            Next
+          </button>
+          <button
+            type="button"
+            className="pagination-btn"
+            disabled={currentBankPage === totalBankPages}
+            onClick={() => setBankPage(totalBankPages)}
+          >
+            »
+          </button>
+        </div>
+        <div className="expense-pagination-size">
+          <label>
+            Rows per page:
+            <select
+              className="form-select"
+              value={bankPageSize}
+              onChange={(e) => setBankPageSize(Number(e.target.value))}
+            >
+              <option value={5}>5</option>
+              <option value={10}>10</option>
+              <option value={20}>20</option>
+              <option value={50}>50</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    ) : null;
 
   /* quick-deposit pre-fill from leftover panel */
   function handleQuickDeposit(cat, leftover) {
@@ -1333,67 +1395,7 @@ export default function CurrencyBankPage({
             </div>
           ) : (
             <>
-              {normalizedEntries.length > bankPageSize && (
-                <div className="expense-pagination">
-                  <div className="expense-pagination-info">
-                    Showing {bankOffset + 1} -{" "}
-                    {bankOffset + bankPageItems.length} of{" "}
-                    {normalizedEntries.length}
-                  </div>
-                  <div className="expense-pagination-controls">
-                    <button
-                      className="pagination-btn"
-                      disabled={currentBankPage === 1}
-                      onClick={() => setBankPage(1)}
-                    >
-                      «
-                    </button>
-                    <button
-                      className="pagination-btn"
-                      disabled={currentBankPage === 1}
-                      onClick={() => setBankPage((p) => Math.max(1, p - 1))}
-                    >
-                      Prev
-                    </button>
-                    <span className="expense-pagination-page">
-                      Page {currentBankPage} of {totalBankPages}
-                    </span>
-                    <button
-                      className="pagination-btn"
-                      disabled={currentBankPage === totalBankPages}
-                      onClick={() =>
-                        setBankPage((p) => Math.min(totalBankPages, p + 1))
-                      }
-                    >
-                      Next
-                    </button>
-                    <button
-                      className="pagination-btn"
-                      disabled={currentBankPage === totalBankPages}
-                      onClick={() => setBankPage(totalBankPages)}
-                    >
-                      »
-                    </button>
-                  </div>
-                  <div className="expense-pagination-size">
-                    <label>
-                      Rows per page:
-                      <select
-                        className="form-select"
-                        value={bankPageSize}
-                        onChange={(e) =>
-                          setBankPageSize(Number(e.target.value))
-                        }
-                      >
-                        <option value={5}>5</option>
-                        <option value={10}>10</option>
-                        <option value={20}>20</option>
-                        <option value={50}>50</option>
-                      </select>
-                    </label>
-                  </div>
-                </div>
-              )}
+              {bankHistoryPagination}
               <div className="expense-table-wrap">
               <table className="expense-table">
                 <thead>

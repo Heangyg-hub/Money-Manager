@@ -34,7 +34,7 @@ export function getBimonthlyPeriod(date = new Date()) {
     const start = new Date(y, m, 10);
     const end = new Date(y, m, 24);
     return {
-      label: "Period A (10th paycheck)",
+      label: "Period A (10th–24th)",
       start,
       end,
       days: 15,
@@ -45,14 +45,14 @@ export function getBimonthlyPeriod(date = new Date()) {
     const end = new Date(y, m + 1, 9); // 9th of next month
     const ms = end - start;
     const days = Math.round(ms / 86400000) + 1;
-    return { label: "Period B (25th paycheck)", start, end, days, period: "B" };
+    return { label: "Period B (25th–9th)", start, end, days, period: "B" };
   } else {
     // d <= 9: still in period B from previous month's 25th paycheck
     const start = new Date(y, m - 1, 25);
     const end = new Date(y, m, 9);
     const ms = end - start;
     const days = Math.round(ms / 86400000) + 1;
-    return { label: "Period B (25th paycheck)", start, end, days, period: "B" };
+    return { label: "Period B (25th–9th)", start, end, days, period: "B" };
   }
 }
 

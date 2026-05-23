@@ -149,7 +149,13 @@ export default function ClaimSalaryButton({
       </button>
 
       {open && (
-        <div className="payroll-notif-panel" role="dialog" aria-label="Notifications">
+        <>
+          <div
+            className="payroll-notif-mobile-backdrop"
+            onClick={() => setOpen(false)}
+            aria-hidden
+          />
+          <div className="payroll-notif-panel" role="dialog" aria-label="Notifications">
           <div className="payroll-notif-panel-head">
             <span className="payroll-notif-panel-title">Notifications</span>
             {showBadge && <span className="payroll-notif-panel-count">1 new</span>}
@@ -255,6 +261,7 @@ export default function ClaimSalaryButton({
             )}
           </div>
         </div>
+        </>
       )}
     </div>
   );

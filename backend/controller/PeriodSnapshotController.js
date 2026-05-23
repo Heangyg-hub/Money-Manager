@@ -2,6 +2,14 @@ const PeriodSnapshot = require('../models/PeriodSnapshot');
 const Expense = require('../models/Expense');
 const SalaryInfo = require('../models/SalaryInfo');
 
+function expensesInRange(expenses, periodStart, periodEnd) {
+    return expenses.filter((e) => {
+        if (!e.date) return false;
+        const d = String(e.date).slice(0, 10);
+        return d >= periodStart && d <= periodEnd;
+    });
+}
+
 /**
  * Rebuild (upsert) a PeriodSnapshot for a given periodKey.
  * Called automatically after any expense create/update/delete.
@@ -12,21 +20,30 @@ async function rebuildSnapshot(periodKey, userId) {
         return;
     }
     try {
-        // Parse periodKey: e.g. "2026-4-B" or "2026-4-monthly"
         const parts = periodKey.split('-');
         const year = Number(parts[0]);
         const month = Number(parts[1]);
         const periodType = parts[2]; // 'A', 'B', or 'monthly'
 
-        // Get salary
         const salaryInfo = await SalaryInfo.findOne({ userId });
-        const monthlySalary = salaryInfo?.salary || 0;
+        const monthlySalary = Number(salaryInfo?.salary) || 0;
         const currency = salaryInfo?.currency || 'USD';
         const payrollType = salaryInfo?.payrollType || 'monthly';
 
-        const paycheck = payrollType === 'bimonthly' ? monthlySalary / 2 : monthlySalary;
+        const isBimonthlyPayroll = payrollType === 'bimonthly';
+        const isMonthlyKey = periodType === 'monthly';
 
-        // Determine period label and date range
+        // Skip orphan monthly snapshots for bi-monthly users (legacy / mistaken keys)
+        if (isBimonthlyPayroll && isMonthlyKey) {
+            await PeriodSnapshot.deleteOne({ periodKey, userId });
+            return;
+        }
+
+        const paycheckForPeriod =
+            isMonthlyKey || !isBimonthlyPayroll
+                ? monthlySalary
+                : monthlySalary / 2;
+
         let periodLabel, periodStart, periodEnd;
         if (periodType === 'A') {
             periodLabel = 'Period A (10th–24th)';
@@ -45,27 +62,45 @@ async function rebuildSnapshot(periodKey, userId) {
             periodEnd = `${year}-${String(month + 1).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
         }
 
-        // Aggregate expenses for this period
-        const expenses = await Expense.find({ userId, year, month, periodLabel });
-        const needsSpent = expenses.filter(e => e.type === 'needs').reduce((s, e) => s + e.amount, 0);
-        const wantsSpent = expenses.filter(e => e.type === 'wants').reduce((s, e) => s + e.amount, 0);
-        const savingsSpent = expenses.filter(e => e.type === 'savings').reduce((s, e) => s + e.amount, 0);
+        const allExpenses = await Expense.find({ userId });
+        const expenses = expensesInRange(allExpenses, periodStart, periodEnd);
+
+        const needsSpent = expenses.filter((e) => e.type === 'needs').reduce((s, e) => s + e.amount, 0);
+        const wantsSpent = expenses.filter((e) => e.type === 'wants').reduce((s, e) => s + e.amount, 0);
+        const savingsSpent = expenses.filter((e) => e.type === 'savings').reduce((s, e) => s + e.amount, 0);
         const totalSpent = needsSpent + wantsSpent + savingsSpent;
+
+        const existing = await PeriodSnapshot.findOne({ periodKey, userId });
+        const salary =
+            existing?.salary > 0 && paycheckForPeriod <= 0
+                ? existing.salary
+                : paycheckForPeriod;
 
         await PeriodSnapshot.findOneAndUpdate(
             { periodKey, userId },
             {
-                userId, periodKey, month, year, periodLabel, payrollType,
-                periodStart, periodEnd, salary: paycheck, currency,
-                needsBudget: paycheck * 0.5,
-                wantsBudget: paycheck * 0.3,
-                savingsBudget: paycheck * 0.2,
-                needsSpent, wantsSpent, savingsSpent, totalSpent,
+                userId,
+                periodKey,
+                month,
+                year,
+                periodLabel,
+                payrollType,
+                periodStart,
+                periodEnd,
+                salary,
+                currency,
+                needsBudget: salary * 0.5,
+                wantsBudget: salary * 0.3,
+                savingsBudget: salary * 0.2,
+                needsSpent,
+                wantsSpent,
+                savingsSpent,
+                totalSpent,
                 expenseCount: expenses.length,
-                remaining: paycheck - totalSpent,
+                remaining: salary - totalSpent,
                 lastUpdated: new Date(),
             },
-            { upsert: true, returnDocument: 'after' }
+            { upsert: true, returnDocument: 'after' },
         );
     } catch (err) {
         console.error('[PeriodSnapshot] rebuild error:', err.message);
@@ -75,7 +110,22 @@ async function rebuildSnapshot(periodKey, userId) {
 /** GET /api/report/periods — list all snapshots, newest first */
 exports.getPeriods = async (req, res) => {
     try {
-        const snapshots = await PeriodSnapshot.find({ userId: req.user.id }).sort({ year: -1, month: -1, createdAt: -1 });
+        const salaryInfo = await SalaryInfo.findOne({ userId: req.user.id });
+        const payrollType = salaryInfo?.payrollType || 'monthly';
+
+        const keys = await PeriodSnapshot.find({ userId: req.user.id }).distinct('periodKey');
+        await Promise.all(keys.map((key) => rebuildSnapshot(key, req.user.id)));
+
+        const filter =
+            payrollType === 'bimonthly'
+                ? { userId: req.user.id, periodKey: { $not: /-monthly$/ } }
+                : { userId: req.user.id };
+
+        const snapshots = await PeriodSnapshot.find(filter).sort({
+            year: -1,
+            month: -1,
+            createdAt: -1,
+        });
         res.json(snapshots);
     } catch (err) {
         res.status(500).json({ message: err.message });
@@ -85,7 +135,11 @@ exports.getPeriods = async (req, res) => {
 /** GET /api/report/periods/:periodKey — single snapshot */
 exports.getPeriod = async (req, res) => {
     try {
-        const snap = await PeriodSnapshot.findOne({ periodKey: req.params.periodKey, userId: req.user.id });
+        await rebuildSnapshot(req.params.periodKey, req.user.id);
+        const snap = await PeriodSnapshot.findOne({
+            periodKey: req.params.periodKey,
+            userId: req.user.id,
+        });
         if (!snap) return res.status(404).json({ message: 'Snapshot not found' });
         res.json(snap);
     } catch (err) {
@@ -109,7 +163,14 @@ exports.rebuildPeriod = async (req, res) => {
 /** GET /api/report/trend — last 6 months summary */
 exports.getTrend = async (req, res) => {
     try {
-        const snapshots = await PeriodSnapshot.find({ userId: req.user.id })
+        const salaryInfo = await SalaryInfo.findOne({ userId: req.user.id });
+        const payrollType = salaryInfo?.payrollType || 'monthly';
+        const filter =
+            payrollType === 'bimonthly'
+                ? { userId: req.user.id, periodKey: { $not: /-monthly$/ } }
+                : { userId: req.user.id };
+
+        const snapshots = await PeriodSnapshot.find(filter)
             .sort({ year: -1, month: -1, createdAt: -1 })
             .limit(12);
         res.json(snapshots);
@@ -118,5 +179,4 @@ exports.getTrend = async (req, res) => {
     }
 };
 
-// Export helper so ExpenseController can call it
 exports.rebuildSnapshot = rebuildSnapshot;

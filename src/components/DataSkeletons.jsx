@@ -69,8 +69,10 @@ function HeaderControlFieldSkeleton({ wide = false }) {
 export function HeaderControlsSkeleton({ showPeriodAuto = true }) {
   return (
     <div className="header-controls header-controls-skeleton" aria-hidden>
-      <HeaderControlFieldSkeleton />
-      {showPeriodAuto && <HeaderControlFieldSkeleton />}
+      <div className="header-period-row">
+        <HeaderControlFieldSkeleton />
+        {showPeriodAuto && <HeaderControlFieldSkeleton />}
+      </div>
       <div className="budget-input-group" style={{ flex: 1.6, minWidth: 160 }}>
         <div
           className="skeleton skeleton-text"

@@ -1107,36 +1107,38 @@ export default function HomePage() {
                   <HeaderControlsSkeleton showPeriodAuto />
                 ) : (
                   <>
-                    <div className="budget-input-group">
-                      <label className="budget-input-label">Period Date</label>
-                      <input
-                        type="month"
-                        className="select-input"
-                        value={`${year}-${String(month + 1).padStart(2, "0")}`}
-                        onChange={(e) => {
-                          const [y, m] = e.target.value.split("-");
-                          if (y && m) {
-                            setYear(Number(y));
-                            setMonth(Number(m) - 1);
-                          }
-                        }}
-                        style={{ paddingRight: 12, backgroundImage: "none" }}
-                      />
-                    </div>
-                    {isBimonthly && (
+                    <div className="header-period-row">
                       <div className="budget-input-group">
-                        <label className="budget-input-label">Period (Auto)</label>
-                        <select
+                        <label className="budget-input-label">Period Date</label>
+                        <input
+                          type="month"
                           className="select-input"
-                          value={bimonthlyPeriod}
-                          disabled
-                          style={{ cursor: "not-allowed", opacity: 0.8 }}
-                        >
-                          <option value="A">10th – 24th</option>
-                          <option value="B">25th – 9th</option>
-                        </select>
+                          value={`${year}-${String(month + 1).padStart(2, "0")}`}
+                          onChange={(e) => {
+                            const [y, m] = e.target.value.split("-");
+                            if (y && m) {
+                              setYear(Number(y));
+                              setMonth(Number(m) - 1);
+                            }
+                          }}
+                          style={{ paddingRight: 12, backgroundImage: "none" }}
+                        />
                       </div>
-                    )}
+                      {isBimonthly && (
+                        <div className="budget-input-group">
+                          <label className="budget-input-label">Period (Auto)</label>
+                          <select
+                            className="select-input"
+                            value={bimonthlyPeriod}
+                            disabled
+                            style={{ cursor: "not-allowed", opacity: 0.8 }}
+                          >
+                            <option value="A">10th – 24th</option>
+                            <option value="B">25th – 9th</option>
+                          </select>
+                        </div>
+                      )}
+                    </div>
                     <div className="budget-input-group">
                       <label className="budget-input-label">Salary</label>
                       <div className="salary-control-row">

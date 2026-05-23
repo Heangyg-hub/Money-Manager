@@ -4,19 +4,110 @@ import { ReportsHistorySkeleton } from "../components/DataSkeletons";
 const fmt = (v) =>
   `${Number(v).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} $`;
 
+function formatDate(isoOrDate) {
+  if (!isoOrDate) return "—";
+  const d = new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return String(isoOrDate);
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function formatRange(start, end) {
+  if (!start || !end) return "";
+  return `${formatDate(start + "T12:00:00")} – ${formatDate(end + "T12:00:00")}`;
+}
+
+function getBudgetStatus(period) {
+  const { salary, totalSpent, remaining } = period;
+  if (salary <= 0 && totalSpent > 0) {
+    return { key: "no-income", label: "No salary logged", className: "neutral" };
+  }
+  if (salary <= 0 && totalSpent === 0) {
+    return { key: "empty", label: "No activity", className: "neutral" };
+  }
+  if (remaining >= 0) {
+    return { key: "on-budget", label: "On budget", className: "positive" };
+  }
+  return { key: "over", label: "Over budget", className: "negative" };
+}
+
+function categoryMetrics(period) {
+  const cats = [
+    {
+      key: "needs",
+      label: "Needs",
+      icon: "💳",
+      spent: period.needsSpent,
+      budget: period.needsBudget,
+      fillClass: "needs",
+    },
+    {
+      key: "wants",
+      label: "Wants",
+      icon: "/image/dog.png",
+      iconImg: true,
+      spent: period.wantsSpent,
+      budget: period.wantsBudget,
+      fillClass: "wants",
+    },
+    {
+      key: "savings",
+      label: "Savings",
+      icon: "/image/piggy-bank.png",
+      iconImg: true,
+      spent: period.savingsSpent,
+      budget: period.savingsBudget,
+      fillClass: "savings",
+    },
+  ];
+
+  const totalSpent = period.totalSpent || 0;
+
+  return cats.map((c) => {
+    const budgetPct =
+      c.budget > 0 ? Math.min((c.spent / c.budget) * 100, 150) : 0;
+    const sharePct =
+      totalSpent > 0 ? (c.spent / totalSpent) * 100 : 0;
+    const useBudget = c.budget > 0;
+    const displayPct = useBudget ? budgetPct : sharePct;
+    const overBudget = c.budget > 0 && c.spent > c.budget;
+
+    return {
+      ...c,
+      displayPct,
+      useBudget,
+      overBudget,
+      pctLabel: useBudget
+        ? `${Math.round(Math.min(budgetPct, 999))}% of budget`
+        : totalSpent > 0
+          ? `${Math.round(sharePct)}% of spending`
+          : "No spending",
+      barWidth: Math.min(displayPct, 100),
+    };
+  });
+}
+
 export default function ReportsPage() {
   const [periods, setPeriods] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     fetch("/api/report/periods")
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error("Could not load history");
+        return res.json();
+      })
       .then((data) => {
         setPeriods(data);
         setLoading(false);
       })
       .catch((err) => {
         console.error("Failed to fetch reports:", err);
+        setError(err.message);
         setLoading(false);
       });
   }, []);
@@ -25,7 +116,7 @@ export default function ReportsPage() {
 
   return (
     <div
-      className="dashboard-view"
+      className="dashboard-view reports-page"
       style={{ animation: "fadeIn 0.5s ease-out" }}
     >
       <div className="header">
@@ -40,12 +131,19 @@ export default function ReportsPage() {
       </div>
 
       <div className="reports-content-wrap">
-        {periods.length === 0 ? (
+        {error ? (
+          <div className="empty-state">
+            <div className="empty-state-icon">⚠️</div>
+            <div className="empty-state-title">Could not load history</div>
+            <div className="empty-state-sub">{error}</div>
+          </div>
+        ) : periods.length === 0 ? (
           <div className="empty-state">
             <div className="empty-state-icon">📅</div>
             <div className="empty-state-title">No History Yet</div>
             <div className="empty-state-sub">
-              Start adding expenses to generate period snapshots automatically.
+              Add expenses or claim your salary to build period snapshots
+              automatically.
             </div>
           </div>
         ) : (
@@ -61,46 +159,65 @@ export default function ReportsPage() {
 }
 
 function HistoryCard({ period }) {
-  const needsPct =
-    period.needsBudget > 0 ? (period.needsSpent / period.needsBudget) * 100 : 0;
-  const wantsPct =
-    period.wantsBudget > 0 ? (period.wantsSpent / period.wantsBudget) * 100 : 0;
-  const savingsPct =
-    period.savingsBudget > 0
-      ? (period.savingsSpent / period.savingsBudget) * 100
-      : 0;
-
-  const isPositive = period.remaining >= 0;
+  const status = getBudgetStatus(period);
+  const categories = categoryMetrics(period);
+  const spentShare =
+    period.salary > 0
+      ? Math.min((period.totalSpent / period.salary) * 100, 100)
+      : period.totalSpent > 0
+        ? 100
+        : 0;
 
   return (
-    <div className="history-card">
-      <div className="history-card-header">
-        <div>
-          <div className="history-period-label">{period.periodLabel}</div>
-          <div className="history-period-dates">
-            {period.periodStart} to {period.periodEnd}
+    <article className="history-card">
+      <header className="history-card-header">
+        <div className="history-card-title-block">
+          <h2 className="history-period-label">{period.periodLabel}</h2>
+          <p className="history-period-dates">
+            {formatRange(period.periodStart, period.periodEnd)}
+          </p>
+        </div>
+        <span className={`history-status-badge ${status.className}`}>
+          {status.key === "on-budget" && "✓ "}
+          {status.key === "over" && "⚠ "}
+          {status.label}
+        </span>
+      </header>
+
+      {period.salary > 0 && (
+        <div className="history-utilization">
+          <div className="history-utilization-label">
+            <span>Budget used</span>
+            <span>{Math.round(spentShare)}%</span>
+          </div>
+          <div className="history-utilization-track">
+            <div
+              className={`history-utilization-fill ${period.remaining < 0 ? "over" : ""}`}
+              style={{ width: `${spentShare}%` }}
+            />
           </div>
         </div>
-        <div
-          className={`history-status-badge ${isPositive ? "positive" : "negative"}`}
-        >
-          {isPositive ? "✅ On Budget" : "⚠️ Over Budget"}
-        </div>
-      </div>
+      )}
 
       <div className="history-main-stats">
         <div className="history-stat">
           <div className="history-stat-label">Salary</div>
-          <div className="history-stat-value">{fmt(period.salary)}</div>
+          <div className="history-stat-value history-stat-value-lg">
+            {fmt(period.salary)}
+          </div>
         </div>
         <div className="history-stat">
           <div className="history-stat-label">Spent</div>
-          <div className="history-stat-value">{fmt(period.totalSpent)}</div>
+          <div className="history-stat-value history-stat-value-lg">
+            {fmt(period.totalSpent)}
+          </div>
         </div>
         <div className="history-stat">
           <div className="history-stat-label">Remaining</div>
           <div
-            className={`history-stat-value ${isPositive ? "positive" : "negative"}`}
+            className={`history-stat-value history-stat-value-lg ${
+              period.remaining >= 0 ? "positive" : "negative"
+            }`}
           >
             {fmt(period.remaining)}
           </div>
@@ -108,66 +225,52 @@ function HistoryCard({ period }) {
       </div>
 
       <div className="history-progress-section">
-        <div className="history-progress-item">
-          <div className="history-progress-label">
-            <span>💳 Needs</span>
-            <span>{needsPct.toFixed(0)}%</span>
-          </div>
-          <div className="history-progress-bar">
-            <div
-              className="history-progress-fill needs"
-              style={{ width: `${Math.min(needsPct, 100)}%` }}
-            />
-          </div>
-        </div>
-        <div className="history-progress-item">
-          <div className="history-progress-label">
-            <span className="history-progress-cat">
-              <img
-                src="/image/dog.png"
-                alt=""
-                className="history-cat-icon"
-                draggable={false}
+        <div className="history-section-heading">Category breakdown</div>
+        {categories.map((cat) => (
+          <div
+            key={cat.key}
+            className={`history-progress-item ${cat.spent === 0 && period.totalSpent > 0 ? "dimmed" : ""}`}
+          >
+            <div className="history-progress-label">
+              <span className="history-progress-cat">
+                {cat.iconImg ? (
+                  <img
+                    src={cat.icon}
+                    alt=""
+                    className="history-cat-icon"
+                    draggable={false}
+                  />
+                ) : (
+                  <span className="history-cat-emoji">{cat.icon}</span>
+                )}
+                {cat.label}
+              </span>
+              <span className="history-progress-meta">
+                <span className="history-cat-spent">{fmt(cat.spent)}</span>
+                <span
+                  className={`history-cat-pct ${cat.overBudget ? "over" : ""}`}
+                >
+                  {cat.pctLabel}
+                </span>
+              </span>
+            </div>
+            <div className="history-progress-bar">
+              <div
+                className={`history-progress-fill ${cat.fillClass} ${cat.overBudget ? "over" : ""}`}
+                style={{ width: `${cat.barWidth}%` }}
               />
-              Wants
-            </span>
-            <span>{wantsPct.toFixed(0)}%</span>
+            </div>
           </div>
-          <div className="history-progress-bar">
-            <div
-              className="history-progress-fill wants"
-              style={{ width: `${Math.min(wantsPct, 100)}%` }}
-            />
-          </div>
-        </div>
-        <div className="history-progress-item">
-          <div className="history-progress-label">
-            <span className="history-progress-cat">
-              <img
-                src="/image/piggy-bank.png"
-                alt=""
-                className="history-cat-icon"
-                draggable={false}
-              />
-              Savings
-            </span>
-            <span>{savingsPct.toFixed(0)}%</span>
-          </div>
-          <div className="history-progress-bar">
-            <div
-              className="history-progress-fill savings"
-              style={{ width: `${Math.min(savingsPct, 100)}%` }}
-            />
-          </div>
-        </div>
+        ))}
       </div>
 
-      <div className="history-footer">
-        <span>📦 {period.expenseCount} transactions</span>
+      <footer className="history-footer">
         <span>
-          🕒 Last updated: {new Date(period.lastUpdated).toLocaleDateString()}
+          {period.expenseCount}{" "}
+          {period.expenseCount === 1 ? "transaction" : "transactions"}
         </span>
-      </div>
-    </div>
+        <span>Updated {formatDate(period.lastUpdated)}</span>
+      </footer>
+    </article>
   );
 }
