@@ -2,7 +2,8 @@
 const User = require('../models/User');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'ytm_money_secret_key_2025';
-const JWT_EXPIRES = '7d';
+// Sessions expire after one day; users must sign in again for security.
+const JWT_EXPIRES = process.env.JWT_EXPIRES || '1d';
 
 // Generate JWT token
 const generateToken = (user) => {
@@ -11,6 +12,11 @@ const generateToken = (user) => {
     JWT_SECRET,
     { expiresIn: JWT_EXPIRES }
   );
+};
+
+const getTokenExpiresAt = (token) => {
+  const decoded = jwt.decode(token);
+  return decoded?.exp ? decoded.exp * 1000 : Date.now() + 24 * 60 * 60 * 1000;
 };
 
 // POST /api/auth/login
@@ -29,6 +35,7 @@ const login = async (req, res) => {
     const token = generateToken(user);
     res.json({
       token,
+      expiresAt: getTokenExpiresAt(token),
       user: {
         id: user._id,
         username: user.username,

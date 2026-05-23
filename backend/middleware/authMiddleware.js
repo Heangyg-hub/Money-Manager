@@ -12,8 +12,14 @@ const protect = (req, res, next) => {
     const decoded = jwt.verify(token, JWT_SECRET);
     req.user = decoded; // { id, username, role }
     next();
-  } catch {
-    return res.status(401).json({ message: 'Token invalid or expired.' });
+  } catch (err) {
+    const expired = err?.name === 'TokenExpiredError';
+    return res.status(401).json({
+      message: expired
+        ? 'Session expired. Please sign in again.'
+        : 'Token invalid or expired.',
+      code: expired ? 'SESSION_EXPIRED' : 'TOKEN_INVALID',
+    });
   }
 };
 

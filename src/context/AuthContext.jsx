@@ -3,24 +3,40 @@ import { createContext, useContext, useState, useEffect, useCallback } from 'rea
 const AuthContext = createContext(null);
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
+const TOKEN_KEY = 'auth_token';
+const EXPIRES_KEY = 'auth_token_expires_at';
+
+export const AUTH_SESSION_EXPIRED_EVENT = 'auth:session-expired';
+
+function readStoredToken() {
+  const tk = localStorage.getItem(TOKEN_KEY);
+  const exp = localStorage.getItem(EXPIRES_KEY);
+  if (!tk) return null;
+  if (exp && Date.now() > parseInt(exp, 10)) {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(EXPIRES_KEY);
+    return null;
+  }
+  return tk;
+}
+
+export function isAuthSessionExpired() {
+  const exp = localStorage.getItem(EXPIRES_KEY);
+  return Boolean(exp && Date.now() > parseInt(exp, 10));
+}
+
+export function clearAuthStorage() {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(EXPIRES_KEY);
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(() => {
-    const tk = localStorage.getItem('auth_token');
-    const exp = localStorage.getItem('auth_token_expires_at');
-    if (tk && exp && Date.now() > parseInt(exp, 10)) {
-      localStorage.removeItem('auth_token');
-      localStorage.removeItem('auth_token_expires_at');
-      return null;
-    }
-    return tk;
-  });
+  const [token, setToken] = useState(readStoredToken);
   const [loading, setLoading] = useState(true);
 
   const logout = useCallback(() => {
-    localStorage.removeItem('auth_token');
-    localStorage.removeItem('auth_token_expires_at');
+    clearAuthStorage();
     setToken(null);
     setUser(null);
   }, []);
@@ -32,8 +48,7 @@ export function AuthProvider({ children }) {
       return;
     }
 
-    const expiresAt = localStorage.getItem('auth_token_expires_at');
-    if (expiresAt && Date.now() > parseInt(expiresAt, 10)) {
+    if (isAuthSessionExpired()) {
       logout();
       setLoading(false);
       return;
@@ -51,7 +66,27 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, [token, logout]);
 
-  const login = async (username, password, remember = false) => {
+  // While the app is open, sign out when the daily session window ends
+  useEffect(() => {
+    if (!token) return undefined;
+
+    const tick = () => {
+      if (isAuthSessionExpired()) logout();
+    };
+
+    tick();
+    const id = window.setInterval(tick, 60_000);
+    return () => window.clearInterval(id);
+  }, [token, logout]);
+
+  // Global 401 from fetch interceptor
+  useEffect(() => {
+    const onExpired = () => logout();
+    window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, onExpired);
+  }, [logout]);
+
+  const login = async (username, password) => {
     const res = await fetch(`${API_BASE}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -59,13 +94,10 @@ export function AuthProvider({ children }) {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || 'Login failed');
-    
-    localStorage.setItem('auth_token', data.token);
-    if (remember) {
-      localStorage.removeItem('auth_token_expires_at');
-    } else {
-      localStorage.setItem('auth_token_expires_at', (Date.now() + 24 * 60 * 60 * 1000).toString());
-    }
+
+    const expiresAt = data.expiresAt ?? Date.now() + 24 * 60 * 60 * 1000;
+    localStorage.setItem(TOKEN_KEY, data.token);
+    localStorage.setItem(EXPIRES_KEY, String(expiresAt));
 
     setToken(data.token);
     setUser(data.user);

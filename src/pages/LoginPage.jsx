@@ -26,7 +26,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const usernameTrimmed = form.username.trim();
-      await login(usernameTrimmed, form.password, rememberMe);
+      await login(usernameTrimmed, form.password);
       if (rememberMe) {
         localStorage.setItem('remembered_username', usernameTrimmed);
         localStorage.setItem('remembered_password', form.password);
@@ -142,7 +142,7 @@ export default function LoginPage() {
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
               />
-              <span className="login-remember-text">Remember Me</span>
+              <span className="login-remember-text">Remember username &amp; password</span>
             </label>
           </div>
 

@@ -2,10 +2,24 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
+import { AUTH_SESSION_EXPIRED_EVENT, clearAuthStorage, isAuthSessionExpired } from './context/AuthContext.jsx'
 
-// Intercept fetch calls to automatically attach JWT token if present
+// Intercept fetch: attach JWT, enforce daily session expiry, handle 401
 const originalFetch = window.fetch;
 window.fetch = async function (url, options = {}) {
+  const isLoginRequest =
+    typeof url === 'string' &&
+    url.includes('/api/auth/login');
+
+  if (!isLoginRequest && isAuthSessionExpired()) {
+    clearAuthStorage();
+    window.dispatchEvent(new Event(AUTH_SESSION_EXPIRED_EVENT));
+    return new Response(JSON.stringify({ message: 'Session expired. Please sign in again.' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
   const token = localStorage.getItem('auth_token');
   if (token) {
     if (!options.headers) {
@@ -22,7 +36,15 @@ window.fetch = async function (url, options = {}) {
       };
     }
   }
-  return originalFetch(url, options);
+
+  const response = await originalFetch(url, options);
+
+  if (response.status === 401 && !isLoginRequest) {
+    clearAuthStorage();
+    window.dispatchEvent(new Event(AUTH_SESSION_EXPIRED_EVENT));
+  }
+
+  return response;
 };
 
 createRoot(document.getElementById('root')).render(
