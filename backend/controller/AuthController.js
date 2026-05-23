@@ -176,6 +176,7 @@ const CurrencyBank = require('../models/CurrencyBank');
 const Goal = require('../models/Goal');
 const PeriodSnapshot = require('../models/PeriodSnapshot');
 const SalaryInfo = require('../models/SalaryInfo');
+const UserPayrollState = require('../models/UserPayrollState');
 
 const resetUserData = async (req, res) => {
   try {
@@ -187,6 +188,7 @@ const resetUserData = async (req, res) => {
     await Goal.deleteMany({ userId });
     await PeriodSnapshot.deleteMany({ userId });
     await SalaryInfo.deleteMany({ userId });
+    await UserPayrollState.deleteMany({ userId });
     
     res.json({ message: 'All user data has been reset successfully.' });
   } catch (err) {

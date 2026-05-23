@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import SalarySetup, { getBimonthlyPeriod } from "../components/SalarySetup";
+import ClaimSalaryButton from "../components/ClaimSalaryButton";
 import { DonutChart, WeeklyBarChart } from "../components/Charts";
 import CATEGORIES from "../components/categories";
 import Sidebar from "../components/Sidebar";
@@ -13,6 +14,7 @@ import {
   ChartSkeleton,
   ExpenseListSkeleton,
   FormulaPlanSkeleton,
+  HeaderControlsSkeleton,
   SummaryBarSkeleton,
 } from "../components/DataSkeletons";
 import {
@@ -57,6 +59,13 @@ function todayISO() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** Envelope leftover after spend and deposits; negative when over budget. */
+function envelopeLeftover(allocated, spent, depositedThisPeriod = 0) {
+  const budgetDelta = allocated - spent;
+  if (budgetDelta < 0) return budgetDelta;
+  return budgetDelta - Math.max(0, depositedThisPeriod || 0);
+}
+
 /** Local calendar date key (no UTC shift). */
 function dateToLocalKey(d) {
   const y = d.getFullYear();
@@ -91,8 +100,11 @@ function BudgetCard({
       : "✓ On track";
   let statusClass = isOver ? "over" : isWarn ? "warn" : "ok";
 
-  const rawEnvelopeLeftover =
-    allocated - spent - (depositedThisPeriod || 0);
+  const rawEnvelopeLeftover = envelopeLeftover(
+    allocated,
+    spent,
+    depositedThisPeriod,
+  );
   const leftoverHeroClass =
     rawEnvelopeLeftover > 0
       ? "positive"
@@ -390,12 +402,9 @@ export default function HomePage() {
   const { user, isAdmin, logout } = useAuth();
   const now = new Date();
 
-  const [month, setMonth] = useState(() => {
-    if (now.getDate() >= 25) {
-      return (now.getMonth() + 1) % 12;
-    }
-    return now.getMonth();
-  });
+  const isFirstLoad = useRef(true);
+
+  const [month, setMonth] = useState(() => now.getMonth());
   const [year, setYear] = useState(now.getFullYear());
   const [bimonthlyPeriod, setBimonthlyPeriod] = useState(() => {
     return getBimonthlyPeriod(now).period;
@@ -507,16 +516,39 @@ export default function HomePage() {
       if (res.ok) {
         const salaryData = await res.json();
         if (salaryData && Object.keys(salaryData).length > 0) {
+          const pType = salaryData.payrollType || "monthly";
           setSalaryInfo({
             salary: salaryData.salary || 0,
             currency: salaryData.currency || "USD",
             symbol: salaryData.symbol || "$",
-            payrollType: salaryData.payrollType || "monthly",
+            payrollType: pType,
             showKHR: salaryData.showKHR || false,
             customKhrRate: salaryData.customKhrRate || 0,
             useCustomRate: salaryData.useCustomRate || false,
           });
           setForm((f) => ({ ...f, currency: salaryData.currency || "USD" }));
+
+          // Align month/year on first load based on payrollType
+          if (isFirstLoad.current) {
+            isFirstLoad.current = false;
+            const today = new Date();
+            let targetMonth = today.getMonth();
+            let targetYear = today.getFullYear();
+
+            if (pType === "bimonthly") {
+              if (today.getDate() >= 25) {
+                targetMonth = (today.getMonth() + 1) % 12;
+                if (targetMonth === 0) {
+                  targetYear = today.getFullYear() + 1;
+                }
+              }
+            }
+
+            if (targetMonth !== m || targetYear !== y) {
+              setMonth(targetMonth);
+              setYear(targetYear);
+            }
+          }
         }
       }
     } catch (err) {
@@ -563,6 +595,24 @@ export default function HomePage() {
         ...newSalaryInfo,
         ...data,
       });
+
+      const pType = newSalaryInfo.payrollType || "monthly";
+      const today = new Date();
+      let targetMonth = today.getMonth();
+      let targetYear = today.getFullYear();
+
+      if (pType === "bimonthly") {
+        if (today.getDate() >= 25) {
+          targetMonth = (today.getMonth() + 1) % 12;
+          if (targetMonth === 0) {
+            targetYear = today.getFullYear() + 1;
+          }
+        }
+      }
+
+      setMonth(targetMonth);
+      setYear(targetYear);
+
       push("Salary info updated", "success");
     } catch (err) {
       push(err.message, "error");
@@ -733,19 +783,21 @@ export default function HomePage() {
     savings: Math.max(0, allocated.savings - spent.savings),
   };
 
-  const completedCategories = {
-    needs: categoryLeftover.needs <= (periodDeposits.needs || 0),
-    wants: categoryLeftover.wants <= (periodDeposits.wants || 0),
-    savings: categoryLeftover.savings <= (periodDeposits.savings || 0),
-  };
+  const showBudgetCard = (type) =>
+    envelopeLeftover(
+      allocated[type],
+      spent[type],
+      periodDeposits[type] || 0,
+    ) > 0;
 
-  /** Unspent allocation still available in envelopes (not yet moved to the bank). */
+  /** Unspent allocation still available in envelopes (not yet moved to the bank).
+   *  Clamp periodDeposits to >= 0: envelope-return withdrawals must not inflate remaining. */
   const availableLeftoverByCategory = {
-    needs: Math.max(0, categoryLeftover.needs - (periodDeposits.needs || 0)),
-    wants: Math.max(0, categoryLeftover.wants - (periodDeposits.wants || 0)),
+    needs: Math.max(0, categoryLeftover.needs - Math.max(0, periodDeposits.needs || 0)),
+    wants: Math.max(0, categoryLeftover.wants - Math.max(0, periodDeposits.wants || 0)),
     savings: Math.max(
       0,
-      categoryLeftover.savings - (periodDeposits.savings || 0),
+      categoryLeftover.savings - Math.max(0, periodDeposits.savings || 0),
     ),
   };
   const envelopeRemaining =
@@ -753,9 +805,10 @@ export default function HomePage() {
     availableLeftoverByCategory.wants +
     availableLeftoverByCategory.savings;
 
-  /** Summary matches cards: unspent in envelopes, unless the whole period is overspent. */
+  /** Summary bar remaining: never exceed grossUnspent so cross-category overspending
+   *  is correctly reflected even when individual envelopes still show leftover. */
   const dashboardRemaining =
-    grossUnspent < 0 ? grossUnspent : envelopeRemaining;
+    grossUnspent < 0 ? grossUnspent : Math.min(grossUnspent, envelopeRemaining);
 
   // Period progress: total days and how many have passed
   const totalPeriodDays =
@@ -1050,81 +1103,105 @@ export default function HomePage() {
                 </p>
               </div>
               <div className="header-controls">
-                <div className="budget-input-group">
-                  <label className="budget-input-label">Period Date</label>
-                  <input
-                    type="month"
-                    className="select-input"
-                    value={`${year}-${String(month + 1).padStart(2, "0")}`}
-                    onChange={(e) => {
-                      const [y, m] = e.target.value.split("-");
-                      if (y && m) {
-                        setYear(Number(y));
-                        setMonth(Number(m) - 1);
-                      }
-                    }}
-                    style={{ paddingRight: 12, backgroundImage: "none" }}
-                  />
-                </div>
-                {isBimonthly && (
-                  <div className="budget-input-group">
-                    <label className="budget-input-label">Period (Auto)</label>
-                    <select
-                      className="select-input"
-                      value={bimonthlyPeriod}
-                      disabled
-                      style={{ cursor: "not-allowed", opacity: 0.8 }}
-                    >
-                      <option value="A">10th – 24th</option>
-                      <option value="B">25th – 9th</option>
-                    </select>
-                  </div>
+                {loading ? (
+                  <HeaderControlsSkeleton showPeriodAuto />
+                ) : (
+                  <>
+                    <div className="budget-input-group">
+                      <label className="budget-input-label">Period Date</label>
+                      <input
+                        type="month"
+                        className="select-input"
+                        value={`${year}-${String(month + 1).padStart(2, "0")}`}
+                        onChange={(e) => {
+                          const [y, m] = e.target.value.split("-");
+                          if (y && m) {
+                            setYear(Number(y));
+                            setMonth(Number(m) - 1);
+                          }
+                        }}
+                        style={{ paddingRight: 12, backgroundImage: "none" }}
+                      />
+                    </div>
+                    {isBimonthly && (
+                      <div className="budget-input-group">
+                        <label className="budget-input-label">Period (Auto)</label>
+                        <select
+                          className="select-input"
+                          value={bimonthlyPeriod}
+                          disabled
+                          style={{ cursor: "not-allowed", opacity: 0.8 }}
+                        >
+                          <option value="A">10th – 24th</option>
+                          <option value="B">25th – 9th</option>
+                        </select>
+                      </div>
+                    )}
+                    <div className="budget-input-group">
+                      <label className="budget-input-label">Salary</label>
+                      <div className="salary-control-row">
+                        <SalarySetup
+                          salary={salaryInfo.salary}
+                          currency={salaryInfo.currency}
+                          payrollType={salaryInfo.payrollType}
+                          showKHR={salaryInfo.showKHR}
+                          khrRate={effectiveKhrRate}
+                          onSave={handleSalarySave}
+                          hideSalary={hideSalary}
+                        />
+                        <button
+                          className="hide-salary-toggle"
+                          onClick={() => setHideSalary(!hideSalary)}
+                          title={hideSalary ? "Show Salary" : "Hide Salary"}
+                        >
+                          {hideSalary ? (
+                            <svg
+                              width="18"
+                              height="18"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                            >
+                              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                              <line x1="1" y1="1" x2="23" y2="23"></line>
+                            </svg>
+                          ) : (
+                            <svg
+                              width="18"
+                              height="18"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                            >
+                              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                              <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                          )}
+                        </button>
+                        {salary > 0 && (
+                          <ClaimSalaryButton
+                            payrollType={salaryInfo.payrollType}
+                            viewYear={year}
+                            viewMonth={month}
+                            viewBimonthlyPeriod={bimonthlyPeriod}
+                            hideSalary={hideSalary}
+                            push={push}
+                            onClaimed={(data) => {
+                              const ap = data.activePeriod;
+                              if (ap) {
+                                setYear(ap.year);
+                                setMonth(ap.month);
+                                if (ap.bimonthlyPeriod) setBimonthlyPeriod(ap.bimonthlyPeriod);
+                              }
+                            }}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  </>
                 )}
-                <div className="budget-input-group">
-                  <label className="budget-input-label">Salary</label>
-                  <div className="salary-control-row">
-                    <SalarySetup
-                      salary={salaryInfo.salary}
-                      currency={salaryInfo.currency}
-                      payrollType={salaryInfo.payrollType}
-                      showKHR={salaryInfo.showKHR}
-                      khrRate={effectiveKhrRate}
-                      onSave={handleSalarySave}
-                      hideSalary={hideSalary}
-                    />
-                    <button
-                      className="hide-salary-toggle"
-                      onClick={() => setHideSalary(!hideSalary)}
-                      title={hideSalary ? "Show Salary" : "Hide Salary"}
-                    >
-                      {hideSalary ? (
-                        <svg
-                          width="18"
-                          height="18"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                        >
-                          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-                          <line x1="1" y1="1" x2="23" y2="23"></line>
-                        </svg>
-                      ) : (
-                        <svg
-                          width="18"
-                          height="18"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                        >
-                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                          <circle cx="12" cy="12" r="3"></circle>
-                        </svg>
-                      )}
-                    </button>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
@@ -1176,7 +1253,7 @@ export default function HomePage() {
                   </>
                 ) : (
                   <>
-                    {!completedCategories.needs && (
+                    {showBudgetCard("needs") && (
                       <BudgetCard
                         type="needs"
                         label="Needs"
@@ -1191,7 +1268,7 @@ export default function HomePage() {
                         hideSalary={hideSalary}
                       />
                     )}
-                    {!completedCategories.wants && (
+                    {showBudgetCard("wants") && (
                       <BudgetCard
                         type="wants"
                         label="Wants"
@@ -1206,7 +1283,7 @@ export default function HomePage() {
                         hideSalary={hideSalary}
                       />
                     )}
-                    {!completedCategories.savings && (
+                    {showBudgetCard("savings") && (
                       <BudgetCard
                         type="savings"
                         label="Savings & Debt"
@@ -1249,6 +1326,7 @@ export default function HomePage() {
                         total={totalSpent}
                         symbol={symbol}
                         hideSalary={hideSalary}
+                        allocated={allocated}
                       />
                     </div>
                     <div className="chart-card">

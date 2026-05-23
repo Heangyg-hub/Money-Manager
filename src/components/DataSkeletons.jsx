@@ -47,6 +47,69 @@ export function BudgetCardSkeleton() {
   );
 }
 
+function HeaderControlFieldSkeleton({ wide = false }) {
+  return (
+    <div
+      className="budget-input-group"
+      style={wide ? { flex: 1.4, minWidth: 140 } : { flex: 1, minWidth: 100 }}
+    >
+      <div
+        className="skeleton skeleton-text"
+        style={{ width: 72, height: 10, marginBottom: 4 }}
+      />
+      <div
+        className="skeleton"
+        style={{ height: 36, width: "100%", borderRadius: "var(--radius-sm, 8px)" }}
+      />
+    </div>
+  );
+}
+
+/** Skeleton for Period Date / Period (Auto) / Salary header row on reload. */
+export function HeaderControlsSkeleton({ showPeriodAuto = true }) {
+  return (
+    <div className="header-controls header-controls-skeleton" aria-hidden>
+      <HeaderControlFieldSkeleton />
+      {showPeriodAuto && <HeaderControlFieldSkeleton />}
+      <div className="budget-input-group" style={{ flex: 1.6, minWidth: 160 }}>
+        <div
+          className="skeleton skeleton-text"
+          style={{ width: 48, height: 10, marginBottom: 4 }}
+        />
+        <div className="salary-control-row">
+          <div
+            className="skeleton"
+            style={{
+              flex: 1,
+              height: 36,
+              minWidth: 0,
+              borderRadius: "var(--radius-sm, 8px)",
+            }}
+          />
+          <div
+            className="skeleton"
+            style={{
+              width: 36,
+              height: 36,
+              flexShrink: 0,
+              borderRadius: "var(--radius-sm, 8px)",
+            }}
+          />
+          <div
+            className="skeleton"
+            style={{
+              width: 36,
+              height: 36,
+              flexShrink: 0,
+              borderRadius: "var(--radius-sm, 8px)",
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function SummaryBarSkeleton() {
   return (
     <div className="summary-bar" style={{ opacity: 0.7 }}>

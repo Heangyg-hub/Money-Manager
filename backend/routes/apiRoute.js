@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { ExpenseController, SalaryController, CurrencyBankController, GoalController, PeriodSnapshotController } = require('../controller/apiController');
+const { ExpenseController, SalaryController, CurrencyBankController, GoalController, PeriodSnapshotController, PayrollClaimController } = require('../controller/apiController');
 const multer = require('multer');
 const path = require('path');
 const { protect } = require('../middleware/authMiddleware');
@@ -58,6 +58,10 @@ router.delete('/expenses/:id', protect, ExpenseController.deleteExpense);
 //salary
 router.get('/salary', protect, SalaryController.getSalaryInfo);
 router.post('/salary', protect, SalaryController.updateSalaryInfo);
+
+//payroll claim (new paycheck period)
+router.get('/payroll/claim-status', protect, PayrollClaimController.getClaimStatus);
+router.post('/payroll/claim', protect, PayrollClaimController.claimSalary);
 
 //currency bank
 router.get('/bank', protect, CurrencyBankController.getEntries);

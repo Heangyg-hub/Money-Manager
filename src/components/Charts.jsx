@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 /* ---- SVG Donut Chart ---- */
-export function DonutChart({ needs, wants, savings, total, symbol, hideSalary }) {
+export function DonutChart({ needs, wants, savings, total, symbol, hideSalary, allocated }) {
   const size = 180
   const r = 70
   const cx = size / 2
@@ -24,6 +24,14 @@ export function DonutChart({ needs, wants, savings, total, symbol, hideSalary })
   const fmt = v => `${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${symbol}`
   const pct = v => total ? ((v / total) * 100).toFixed(1) : '0.0'
 
+  const isOver = (key, value) => {
+    const budget = allocated?.[key] ?? 0
+    return budget > 0 && value > budget
+  }
+
+  const segmentColor = (key, value, defaultColor) =>
+    isOver(key, value) ? '#ef4444' : defaultColor
+
   return (
     <div className="donut-wrapper">
       <div className="donut-svg-container" style={{ width: size, height: size }}>
@@ -33,15 +41,15 @@ export function DonutChart({ needs, wants, savings, total, symbol, hideSalary })
           {total > 0 ? (
             <>
               {/* Needs */}
-              <circle cx={cx} cy={cy} r={r} fill="none" stroke="#3b82f6" strokeWidth="22"
+              <circle cx={cx} cy={cy} r={r} fill="none" stroke={segmentColor('needs', needs, '#3b82f6')} strokeWidth="22"
                 strokeDasharray={`${needsStroke} ${circumference - needsStroke}`}
                 strokeDashoffset={needsOffset} strokeLinecap="butt" />
               {/* Wants */}
-              <circle cx={cx} cy={cy} r={r} fill="none" stroke="#f97316" strokeWidth="22"
+              <circle cx={cx} cy={cy} r={r} fill="none" stroke={segmentColor('wants', wants, '#f97316')} strokeWidth="22"
                 strokeDasharray={`${wantsStroke} ${circumference - wantsStroke}`}
                 strokeDashoffset={wantsOffset} strokeLinecap="butt" />
               {/* Savings */}
-              <circle cx={cx} cy={cy} r={r} fill="none" stroke="#ec4899" strokeWidth="22"
+              <circle cx={cx} cy={cy} r={r} fill="none" stroke={segmentColor('savings', savings, '#ec4899')} strokeWidth="22"
                 strokeDasharray={`${savingsStroke} ${circumference - savingsStroke}`}
                 strokeDashoffset={savingsOffset} strokeLinecap="butt" />
             </>
@@ -58,19 +66,34 @@ export function DonutChart({ needs, wants, savings, total, symbol, hideSalary })
       </div>
       <div className="donut-legend">
         {[
-          { label: 'Needs', color: '#3b82f6', value: needs },
-          { label: 'Wants', color: '#f97316', value: wants },
-          { label: 'Savings & Debt', color: '#ec4899', value: savings },
-        ].map(item => (
-          <div className="donut-legend-item" key={item.label}>
-            <div className="donut-legend-dot" style={{ background: item.color }} />
-            <div className="donut-legend-info">
-              <div className="donut-legend-name">{item.label}</div>
-              <div className="donut-legend-pct">{pct(item.value)}% of spending</div>
+          { key: 'needs', label: 'Needs', color: '#3b82f6', value: needs },
+          { key: 'wants', label: 'Wants', color: '#f97316', value: wants },
+          { key: 'savings', label: 'Savings & Debt', color: '#ec4899', value: savings },
+        ].map(item => {
+          const budget = allocated?.[item.key] ?? 0
+          const isOver = budget > 0 && item.value > budget
+          const usedOfBudget = budget > 0 ? ((item.value / budget) * 100).toFixed(1) : null
+          return (
+            <div className={`donut-legend-item${isOver ? ' donut-legend-item--over' : ''}`} key={item.label}>
+              <div className="donut-legend-dot" style={{ background: isOver ? '#ef4444' : item.color }} />
+              <div className="donut-legend-info">
+                <div className="donut-legend-name">{item.label}</div>
+                <div className="donut-legend-pct">
+                  {pct(item.value)}% of spending
+                  {usedOfBudget != null && (
+                    <span className="donut-legend-budget-pct"> · {usedOfBudget}% of budget</span>
+                  )}
+                </div>
+                {isOver && (
+                  <span className="donut-legend-over-badge">⚠ Over budget</span>
+                )}
+              </div>
+              <div className={`donut-legend-amount${isOver ? ' donut-legend-amount--over' : ''}`}>
+                {hideSalary ? '••••' : fmt(item.value)}
+              </div>
             </div>
-            <div className="donut-legend-amount">{hideSalary ? '••••' : fmt(item.value)}</div>
-          </div>
-        ))}
+          )
+        })}
       </div>
     </div>
   )

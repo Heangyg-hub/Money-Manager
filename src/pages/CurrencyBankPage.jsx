@@ -115,9 +115,12 @@ function LeftoverPanel({
     (sum, key) => sum + Math.max(0, Number(availableByCategory?.[key] || 0)),
     0,
   );
-  const visibleCategories = categories.filter(
-    (cat) => Number(availableByCategory?.[cat.id] || 0) > 0,
-  );
+  // Show categories that have leftover OR are over budget — hide only if leftover=0 and on-budget
+  const visibleCategories = categories.filter((cat) => {
+    const avail = Number(availableByCategory?.[cat.id] || 0);
+    const isOver = cat.spent > cat.allocated;
+    return avail > 0 || isOver;
+  });
 
   return (
     <div className="bank-leftover-panel">
@@ -202,9 +205,16 @@ function LeftoverPanel({
                   </div>
                 </div>
                 <div>
-                  <div className="bank-leftover-card-sublabel">Leftover</div>
-                  <div className="bank-leftover-card-val bank-leftover-highlight">
-                    {fmtAmount(leftover, symbol)}
+                  <div className="bank-leftover-card-sublabel">
+                    {isOver ? "Overspent" : "Leftover"}
+                  </div>
+                  <div
+                    className="bank-leftover-card-val bank-leftover-highlight"
+                    style={isOver ? { color: "var(--color-danger)" } : {}}
+                  >
+                    {isOver
+                      ? `−${fmtAmount(cat.spent - cat.allocated, symbol)}`
+                      : fmtAmount(leftover, symbol)}
                   </div>
                   {depositedForCategory > 0 && (
                     <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
@@ -506,15 +516,15 @@ export default function CurrencyBankPage({
   const currentPeriodAvailableByCategory = {
     needs: Math.max(
       0,
-      leftoverByCategoryRaw.needs - (periodDepositedByCategory.needs || 0),
+      leftoverByCategoryRaw.needs - Math.max(0, periodDepositedByCategory.needs || 0),
     ),
     wants: Math.max(
       0,
-      leftoverByCategoryRaw.wants - (periodDepositedByCategory.wants || 0),
+      leftoverByCategoryRaw.wants - Math.max(0, periodDepositedByCategory.wants || 0),
     ),
     savings: Math.max(
       0,
-      leftoverByCategoryRaw.savings - (periodDepositedByCategory.savings || 0),
+      leftoverByCategoryRaw.savings - Math.max(0, periodDepositedByCategory.savings || 0),
     ),
   };
 
