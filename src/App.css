@@ -280,6 +280,7 @@
   color: var(--text-primary);
   margin: 0 0 6px;
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .payroll-notif-card-desc {
@@ -2058,6 +2059,30 @@
   }
 }
 
+@media (max-width: 900px) {
+  .summary-bar {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .summary-bar .period-pill {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  .summary-divider {
+    display: none;
+  }
+
+  .summary-item-value {
+    font-size: 16px;
+  }
+}
+
 @media (max-width: 639px) {
   /* Main content: full-width, padding for bottom nav */
   .main-content {
@@ -2202,29 +2227,6 @@
   .header-controls-skeleton .salary-control-row .skeleton:nth-child(3) {
     width: 40px;
     height: 40px;
-  }
-
-  /* Summary bar: grid on mobile */
-  .summary-bar {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 12px;
-    padding: 16px;
-  }
-
-  .summary-bar .period-pill {
-    grid-column: 1 / -1;
-    width: 100%;
-    justify-content: center;
-    white-space: nowrap;
-  }
-
-  .summary-divider {
-    display: none;
-  }
-
-  .summary-item-value {
-    font-size: 16px;
   }
 
   /* Budget cards: single column */

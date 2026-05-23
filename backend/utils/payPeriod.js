@@ -167,6 +167,33 @@ function formatPayDate(d) {
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+function parsePeriodKey(periodKey) {
+    if (!periodKey) return null;
+    const parts = periodKey.split('-');
+    if (parts.length >= 3 && parts[2] === 'monthly') {
+        return { year: Number(parts[0]), month: Number(parts[1]), isMonthly: true };
+    }
+    if (parts.length >= 3) {
+        return {
+            year: Number(parts[0]),
+            month: Number(parts[1]),
+            bimonthlyPeriod: parts[2],
+        };
+    }
+    if (parts.length >= 2) {
+        return { year: Number(parts[0]), month: Number(parts[1]), isMonthly: true };
+    }
+    return null;
+}
+
+function daysLeftInBounds(today, start, end, totalDays) {
+    const periodStart = startOfDay(start);
+    const periodEnd = startOfDay(end);
+    if (today > periodEnd) return 0;
+    if (today < periodStart) return totalDays;
+    return Math.round((periodEnd - today) / 86400000) + 1;
+}
+
 function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriodKey) {
     const today = startOfDay(date);
     const active = getActivePayPeriod(payrollType, date);
@@ -183,17 +210,40 @@ function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriod
                 (active.bimonthlyPeriod === 'B' && today.getDate() === 25))) ||
         (payrollType === 'monthly' && today.getDate() === 1);
 
-    let daysLeftInPeriod = 0;
-    if (today > periodEnd) {
-        daysLeftInPeriod = 0;
-    } else if (today < periodStart) {
-        daysLeftInPeriod = active.totalDays;
-    } else {
-        daysLeftInPeriod =
-            Math.round((periodEnd - today) / 86400000) + 1;
+    const activeDaysLeft = daysLeftInBounds(
+        today,
+        active.periodStart,
+        active.periodEnd,
+        active.totalDays,
+    );
+
+    let viewedBounds = null;
+    if (viewedPeriodKey) {
+        const parsed = parsePeriodKey(viewedPeriodKey);
+        if (parsed) {
+            viewedBounds =
+                payrollType === 'bimonthly' && !parsed.isMonthly
+                    ? getPeriodBounds(
+                          payrollType,
+                          parsed.year,
+                          parsed.month,
+                          parsed.bimonthlyPeriod || 'A',
+                      )
+                    : getPeriodBounds('monthly', parsed.year, parsed.month);
+        }
     }
 
-    const periodEndingSoon = daysLeftInPeriod <= 1 && daysLeftInPeriod > 0;
+    /** Match dashboard summary: days left in the period the user is viewing. */
+    const daysLeftInPeriod = viewedBounds
+        ? daysLeftInBounds(
+              today,
+              viewedBounds.start,
+              viewedBounds.end,
+              viewedBounds.totalDays,
+          )
+        : activeDaysLeft;
+
+    const periodEndingSoon = activeDaysLeft <= 1 && activeDaysLeft > 0;
     const periodEnded = today > periodEnd;
     const viewingStale =
         !!viewedPeriodKey && viewedPeriodKey !== active.periodKey;
@@ -217,18 +267,21 @@ function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriod
             noticeMessage =
                 'This pay period has ended. Claim now to close it and start the current period fresh.';
         }
-    } else if (unclaimed && periodEndingSoon && nextPay) {
+    } else if (!viewingStale && unclaimed && periodEndingSoon && nextPay) {
         noticeType = 'period_ending';
         noticeMessage = `Last day of this period — finish spending today. Claim opens tomorrow on ${formatPayDate(nextPay.payDate)} (${nextPay.periodLabel}).`;
-    } else if (unclaimed && daysLeftInPeriod > 1) {
+    } else if (!viewingStale && unclaimed && activeDaysLeft > 1) {
         noticeType = 'period_active';
-        noticeMessage = `${daysLeftInPeriod} days left in this period. Claim opens on pay day or after the period ends.`;
-    } else if (unclaimed && !payDayReached) {
+        noticeMessage = `Claim opens on pay day or after the period ends.`;
+    } else if (!viewingStale && unclaimed && !payDayReached) {
         noticeType = 'awaiting_payday';
         noticeMessage = `Paycheck available on ${formatPayDate(payDate)}.`;
-    } else if (periodEndingSoon && nextPay) {
+    } else if (!viewingStale && periodEndingSoon && nextPay) {
         noticeType = 'period_ending';
         noticeMessage = `Period ends after today. Next paycheck on ${formatPayDate(nextPay.payDate)} (${nextPay.periodLabel}).`;
+    } else if (viewingStale && unclaimed && activeDaysLeft > 0) {
+        noticeType = 'period_active';
+        noticeMessage = `Current pay period (${active.periodLabel}) has ${activeDaysLeft} day${activeDaysLeft === 1 ? '' : 's'} left. You are viewing a different period on the dashboard.`;
     }
 
     return {
@@ -259,11 +312,15 @@ function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriod
         periodEndingSoon,
         periodEnded,
         daysLeftInPeriod,
+        activeDaysLeftInPeriod: activeDaysLeft,
         dayNumber: Math.min(
-            active.totalDays,
-            Math.max(1, active.totalDays - daysLeftInPeriod + 1),
+            (viewedBounds || active).totalDays,
+            Math.max(
+                1,
+                (viewedBounds || active).totalDays - daysLeftInPeriod + 1,
+            ),
         ),
-        totalPeriodDays: active.totalDays,
+        totalPeriodDays: viewedBounds ? viewedBounds.totalDays : active.totalDays,
         viewingStalePeriod: viewingStale,
         unclaimedCurrentPeriod: unclaimed,
     };

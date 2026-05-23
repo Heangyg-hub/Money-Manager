@@ -235,9 +235,13 @@ export default function ClaimSalaryButton({
                   <h3 className="payroll-notif-card-title payroll-notif-card-title--sm">
                     {status.daysLeftInPeriod === 1
                       ? 'Last day — claim not open yet'
-                      : `${status.daysLeftInPeriod} days left`}
+                      : status.daysLeftInPeriod === 0
+                        ? 'Period ended'
+                        : `${status.daysLeftInPeriod} days left`}
                   </h3>
-                  <p className="payroll-notif-card-desc">{status.noticeMessage}</p>
+                  {status.noticeMessage ? (
+                    <p className="payroll-notif-card-desc">{status.noticeMessage}</p>
+                  ) : null}
                 </div>
               </article>
             )}
