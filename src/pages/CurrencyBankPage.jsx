@@ -78,6 +78,8 @@ function LeftoverPanel({
   periodDepositedTotal = 0,
   periodDepositedByCategory = {},
   onQuickDeposit,
+  onDepositAll,
+  depositAllBusy = false,
 }) {
   if (!salary || salary <= 0) return null;
 
@@ -115,6 +117,7 @@ function LeftoverPanel({
     (sum, key) => sum + Math.max(0, Number(availableByCategory?.[key] || 0)),
     0,
   );
+  const hasOverBudget = categories.some((cat) => cat.spent > cat.allocated);
   // Show categories that have leftover OR are over budget — hide only if leftover=0 and on-budget
   const visibleCategories = categories.filter((cat) => {
     const avail = Number(availableByCategory?.[cat.id] || 0);
@@ -132,7 +135,12 @@ function LeftoverPanel({
           )}
         </div>
         <div className="bank-leftover-sub">
-          Money not yet spent — you can deposit any leftover into your bank
+          Only categories under budget have unspent money you can deposit.
+          {hasOverBudget && totalLeftover > 0
+            ? " Over-budget amounts do not count toward the total below."
+            : hasOverBudget
+              ? " Over-budget categories have nothing to deposit."
+              : " Deposit leftover into your bank wallets."}
         </div>
       </div>
 
@@ -152,9 +160,13 @@ function LeftoverPanel({
               ? Math.min(100, (cat.spent / cat.allocated) * 100)
               : 0;
           const isOver = cat.spent > cat.allocated;
+          const overBy = isOver ? cat.spent - cat.allocated : 0;
 
           return (
-            <div key={cat.id} className="bank-leftover-card">
+            <div
+              key={cat.id}
+              className={`bank-leftover-card${isOver ? " bank-leftover-card--over" : ""}`}
+            >
               <div className="bank-leftover-card-top">
                 <div className="bank-leftover-card-head-text">
                   <span
@@ -206,25 +218,31 @@ function LeftoverPanel({
                 </div>
                 <div>
                   <div className="bank-leftover-card-sublabel">
-                    {isOver ? "Overspent" : "Leftover"}
+                    {isOver ? "Over budget" : "Unspent"}
                   </div>
                   <div
-                    className="bank-leftover-card-val bank-leftover-highlight"
-                    style={isOver ? { color: "var(--color-danger)" } : {}}
+                    className={`bank-leftover-card-val bank-leftover-highlight${isOver ? " bank-leftover-over" : ""}`}
                   >
                     {isOver
-                      ? `−${fmtAmount(cat.spent - cat.allocated, symbol)}`
+                      ? fmtAmount(overBy, symbol)
                       : fmtAmount(leftover, symbol)}
                   </div>
+                  {isOver ? (
+                    <div className="bank-leftover-unspent-zero">
+                      Unspent to deposit: {fmtAmount(0, symbol)}
+                    </div>
+                  ) : (
+                    showKHR &&
+                    khrRate > 0 && (
+                      <div style={{ fontSize: 11, color: "#d4a843" }}>
+                        {fmtKHR(leftover, khrRate)}
+                      </div>
+                    )
+                  )}
                   {depositedForCategory > 0 && (
                     <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
                       Deposited this period:{" "}
                       {fmtAmount(depositedForCategory, symbol)}
-                    </div>
-                  )}
-                  {showKHR && khrRate > 0 && (
-                    <div style={{ fontSize: 11, color: "#d4a843" }}>
-                      {fmtKHR(leftover, khrRate)}
                     </div>
                   )}
                 </div>
@@ -241,8 +259,8 @@ function LeftoverPanel({
               )}
               {isOver && (
                 <div className="bank-over-badge">
-                  ⚠ Over budget by{" "}
-                  {fmtAmount(cat.spent - cat.allocated, symbol)}
+                  ⚠ Spent {fmtAmount(overBy, symbol)} more than allocated — not
+                  available to deposit
                 </div>
               )}
             </div>
@@ -266,6 +284,14 @@ function LeftoverPanel({
         <div className="bank-leftover-total-left">
           <span className="bank-leftover-total-label">
             Total Unspent Budget
+            {hasOverBudget && (
+              <span
+                className="bank-leftover-total-khr"
+                style={{ display: "block", marginTop: 4 }}
+              >
+                Excludes over-budget categories
+              </span>
+            )}
           </span>
           {periodDepositedTotal > 0 && (
             <span
@@ -287,14 +313,11 @@ function LeftoverPanel({
           </span>
           {totalLeftover > 0 && (
             <button
+              type="button"
               className="bank-deposit-all-btn"
               id="btn-deposit-all-leftover"
-              onClick={() =>
-                onQuickDeposit(
-                  { id: "all", label: "All categories", icon: "💰" },
-                  totalLeftover,
-                )
-              }
+              disabled={depositAllBusy}
+              onClick={() => onDepositAll?.()}
             >
               🏦 Deposit All
             </button>
@@ -609,11 +632,66 @@ export default function CurrencyBankPage({
       </div>
     ) : null;
 
+  /* deposit every category's available leftover into its wallet */
+  async function handleDepositAllLeftover() {
+    const periodTag = currentPeriodLabel;
+    const toDeposit = WALLET_CATEGORIES.map((cat) => ({
+      ...cat,
+      amount: Number(currentPeriodAvailableByCategory[cat.id] || 0),
+    })).filter((c) => c.amount > 0.0001);
+
+    if (toDeposit.length === 0) {
+      push("No leftover available to deposit for this period.", "error");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const savedEntries = [];
+      const baseId = Date.now();
+      for (let i = 0; i < toDeposit.length; i++) {
+        const { id, label, amount } = toDeposit[i];
+        const payload = {
+          id: baseId + i,
+          label: `${label} leftover${periodTag ? ` — ${periodTag}` : ""}`,
+          amount,
+          transactionType: "deposit",
+          walletCategory: id,
+          originalAmount: amount,
+          originalCurrency: currency,
+          note: `Unspent ${label} budget`,
+          date: todayISO(),
+          periodLabel: periodTag,
+        };
+        const res = await fetch("/api/bank", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error(`Failed to deposit ${label} leftover`);
+        savedEntries.push(await res.json());
+      }
+      setEntries((prev) => [...savedEntries, ...prev]);
+      setTab("overview");
+      const total = savedEntries.reduce(
+        (sum, e) => sum + (Number(e.amount) || 0),
+        0,
+      );
+      push(
+        `✅ Deposited ${fmtAmount(total, symbol)} into your Currency Bank (${toDeposit.map((c) => c.label).join(" · ")})!`,
+        "success",
+      );
+    } catch (err) {
+      push(err.message, "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   /* quick-deposit pre-fill from leftover panel */
   function handleQuickDeposit(cat, leftover) {
     const periodTag = currentPeriodLabel;
-    const detectedCategory =
-      cat?.id === "all" ? "general" : cat?.id || "general";
+    const detectedCategory = cat?.id || "general";
     setForm({
       label: `${cat.label} leftover${periodTag ? " — " + periodTag : ""}`,
       amount: String(Number(leftover).toFixed(2)),
@@ -1027,6 +1105,8 @@ export default function CurrencyBankPage({
         periodDepositedTotal={periodDepositedTotal}
         periodDepositedByCategory={periodDepositedByCategory}
         onQuickDeposit={handleQuickDeposit}
+        onDepositAll={handleDepositAllLeftover}
+        depositAllBusy={saving}
       />
 
      

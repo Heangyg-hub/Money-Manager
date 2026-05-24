@@ -4224,6 +4224,20 @@
   color: #34d399 !important;
 }
 
+.bank-leftover-highlight.bank-leftover-over {
+  color: var(--color-danger) !important;
+}
+
+.bank-leftover-card--over {
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.bank-leftover-unspent-zero {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
 /* Quick deposit button */
 .bank-quick-deposit-btn {
   width: 100%;
