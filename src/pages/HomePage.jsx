@@ -21,6 +21,14 @@ import {
   netPeriodDepositedByCategory,
   detectBankWalletCategoryLegacyHome,
 } from "../utils/bankEnvelopePeriod";
+import {
+  fetchApiQuota,
+  fetchLiveKhrRate,
+  formatRateAge,
+  getCachedLiveRate,
+  getCachedQuota,
+  getOfflineKhrRate,
+} from "../utils/exchangeRateCache";
 
 /* ── helpers ── */
 const MONTHS = [
@@ -453,40 +461,72 @@ export default function HomePage() {
   }, [hideSalary]);
 
   const [liveKhrRate, setLiveKhrRate] = useState(0);
-  const [apiQuota, setApiQuota] = useState(null);
+  const [liveRateFetchedAt, setLiveRateFetchedAt] = useState(null);
+  const [apiQuota, setApiQuota] = useState(() => getCachedQuota());
+  const [rateRefreshing, setRateRefreshing] = useState(false);
 
+  // Hydrate live rate from cache (no API call)
   useEffect(() => {
-    async function fetchLiveRate() {
-      if (!salaryInfo.currency || salaryInfo.currency === "KHR") return;
-      try {
-        const apiKey = import.meta.env.VITE_EXCHANGE_RATE_API || 'f587536d6b66bdd60f392b38';
-        const res = await fetch(`https://v6.exchangerate-api.com/v6/${apiKey}/latest/${salaryInfo.currency}`);
-        const data = await res.json();
-        if (data?.conversion_rates?.KHR) {
-          setLiveKhrRate(data.conversion_rates.KHR);
-        }
+    if (!salaryInfo.currency || salaryInfo.currency === "KHR") return;
+    const cached = getCachedLiveRate(salaryInfo.currency);
+    if (cached?.rate) {
+      setLiveKhrRate(cached.rate);
+      setLiveRateFetchedAt(cached.fetchedAt);
+    } else {
+      setLiveKhrRate(getOfflineKhrRate(salaryInfo.currency));
+      setLiveRateFetchedAt(null);
+    }
+  }, [salaryInfo.currency]);
 
-        try {
-          const quotaRes = await fetch(`https://v6.exchangerate-api.com/v6/${apiKey}/quota`);
-          const quotaData = await quotaRes.json();
-          if (quotaData?.result === "success") {
-            setApiQuota({
-              remaining: quotaData.requests_remaining,
-              total: quotaData.plan_quota,
-              refreshDay: quotaData.refresh_day_of_month
-            });
-          }
-        } catch (e) {
-          console.error("Failed to fetch quota", e);
+  // Auto-fetch live rate only when using API rate and cache is stale
+  useEffect(() => {
+    if (!salaryInfo.currency || salaryInfo.currency === "KHR") return;
+    if (salaryInfo.useCustomRate) return;
+
+    const cached = getCachedLiveRate(salaryInfo.currency);
+    if (cached?.rate && cached.fetchedAt && Date.now() - cached.fetchedAt < 24 * 60 * 60 * 1000) {
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const { rate, fetchedAt } = await fetchLiveKhrRate(salaryInfo.currency);
+        if (!cancelled && rate) {
+          setLiveKhrRate(rate);
+          setLiveRateFetchedAt(fetchedAt);
         }
       } catch (err) {
         console.error("Failed to fetch live KHR rate", err);
-        const KHR_RATES = { USD: 4000, THB: 118, EUR: 4500, GBP: 5200, JPY: 28, CNY: 570, KRW: 3, SGD: 3050, MYR: 900, VND: 0.16 };
-        setLiveKhrRate(KHR_RATES[salaryInfo.currency] || 4000);
+        if (!cancelled) {
+          setLiveKhrRate(getOfflineKhrRate(salaryInfo.currency));
+        }
       }
-    }
-    fetchLiveRate();
-  }, [salaryInfo.currency]);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [salaryInfo.currency, salaryInfo.useCustomRate]);
+
+  // Quota: only on Exchange view, at most once per 24h unless refreshed manually
+  useEffect(() => {
+    if (activeView !== "exchange") return;
+
+    const cached = getCachedQuota();
+    if (cached) setApiQuota(cached);
+    if (cached?.fetchedAt && Date.now() - cached.fetchedAt < 24 * 60 * 60 * 1000) return;
+
+    let cancelled = false;
+    (async () => {
+      const quota = await fetchApiQuota();
+      if (!cancelled && quota) setApiQuota(quota);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeView]);
 
   // Smart dual-rate: if useCustomRate is on AND a custom rate is set, use it; otherwise use live API
   const effectiveKhrRate = salaryInfo.useCustomRate && salaryInfo.customKhrRate > 0
@@ -505,6 +545,28 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
 
   const { notifs, push } = useNotifications();
+
+  const handleRefreshLiveRate = useCallback(async () => {
+    if (!salaryInfo.currency || salaryInfo.currency === "KHR") return;
+    setRateRefreshing(true);
+    try {
+      const { rate, fetchedAt } = await fetchLiveKhrRate(salaryInfo.currency, { force: true });
+      if (rate) {
+        setLiveKhrRate(rate);
+        setLiveRateFetchedAt(fetchedAt);
+        push("Live rate updated", "success");
+      }
+      if (activeView === "exchange") {
+        const quota = await fetchApiQuota({ force: true });
+        if (quota) setApiQuota(quota);
+      }
+    } catch (err) {
+      console.error("Failed to refresh live rate", err);
+      push("Could not refresh live rate", "error");
+    } finally {
+      setRateRefreshing(false);
+    }
+  }, [salaryInfo.currency, activeView, push]);
 
   // Removed: useEffect that synced form date to selected month/year
   // Now the date field always defaults to today (todayISO())
@@ -1403,6 +1465,15 @@ export default function HomePage() {
                   <h1 className="header-title">💱 Exchange Rate</h1>
                   <p className="header-subtitle">Smart dual-rate system — live forex vs your stable business rate</p>
                 </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={handleRefreshLiveRate}
+                  disabled={rateRefreshing}
+                  style={{ whiteSpace: "nowrap", alignSelf: "center" }}
+                >
+                  {rateRefreshing ? "Refreshing…" : "↻ Refresh live rate"}
+                </button>
               </div>
             </div>
 
@@ -1454,7 +1525,14 @@ export default function HomePage() {
                         <div style={{ fontSize: "1.35em", fontWeight: 700, color: "var(--text)" }}>
                           {liveKhrRate > 0 ? liveKhrRate.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "..."} <span style={{ fontSize: "0.55em", color: "var(--text-muted)" }}>KHR</span>
                         </div>
-                        <div style={{ fontSize: "0.78em", color: "var(--text-muted)", marginTop: "4px" }}>Real-time forex market</div>
+                        <div style={{ fontSize: "0.78em", color: "var(--text-muted)", marginTop: "4px" }}>
+                          {salaryInfo.useCustomRate ? "Cached — refresh to compare" : "Live forex market"}
+                          {liveRateFetchedAt && (
+                            <span style={{ display: "block", marginTop: "2px" }}>
+                              Updated {formatRateAge(liveRateFetchedAt)}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       <div style={{
@@ -1553,30 +1631,41 @@ export default function HomePage() {
                       </div>
                     </div>
 
-                    {/* API Quota */}
-                    {apiQuota && (
-                      <div style={{
-                        background: "rgba(16, 185, 129, 0.05)",
-                        border: "1px solid rgba(16, 185, 129, 0.2)",
-                        borderRadius: "12px", padding: "16px 20px",
-                        display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px"
-                      }}>
-                        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                          <div style={{ fontSize: "0.8em", color: "var(--text-muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>API Quota Remaining</div>
-                          <div style={{ fontSize: "1.4em", fontWeight: 700, color: "var(--text)" }}>
-                            {apiQuota.remaining} <span style={{ fontSize: "0.55em", fontWeight: 500, color: "var(--text-muted)" }}>/ {apiQuota.total}</span>
+                    {/* API Quota — cached up to 24h; use Refresh to update */}
+                    <div style={{
+                      background: "rgba(16, 185, 129, 0.05)",
+                      border: "1px solid rgba(16, 185, 129, 0.2)",
+                      borderRadius: "12px", padding: "16px 20px",
+                      display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px"
+                    }}>
+                      {apiQuota ? (
+                        <>
+                          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                            <div style={{ fontSize: "0.8em", color: "var(--text-muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>API Quota Remaining</div>
+                            <div style={{ fontSize: "1.4em", fontWeight: 700, color: "var(--text)" }}>
+                              {apiQuota.remaining} <span style={{ fontSize: "0.55em", fontWeight: 500, color: "var(--text-muted)" }}>/ {apiQuota.total}</span>
+                            </div>
+                            <div style={{ height: "4px", borderRadius: "4px", background: "rgba(255,255,255,0.1)", overflow: "hidden", width: "160px" }}>
+                              <div style={{ height: "100%", width: `${(apiQuota.remaining / apiQuota.total) * 100}%`, background: apiQuota.remaining > 300 ? "#10b981" : apiQuota.remaining > 100 ? "#f59e0b" : "#ef4444", borderRadius: "4px", transition: "width 0.4s ease" }} />
+                            </div>
+                            {apiQuota.fetchedAt && (
+                              <div style={{ fontSize: "0.72em", color: "var(--text-muted)" }}>
+                                Checked {formatRateAge(apiQuota.fetchedAt)}
+                              </div>
+                            )}
                           </div>
-                          <div style={{ height: "4px", borderRadius: "4px", background: "rgba(255,255,255,0.1)", overflow: "hidden", width: "160px" }}>
-                            <div style={{ height: "100%", width: `${(apiQuota.remaining / apiQuota.total) * 100}%`, background: apiQuota.remaining > 300 ? "#10b981" : apiQuota.remaining > 100 ? "#f59e0b" : "#ef4444", borderRadius: "4px", transition: "width 0.4s ease" }} />
+                          <div style={{ textAlign: "right" }}>
+                            <div style={{ fontSize: "0.78em", color: "var(--text-muted)" }}>Resets on day</div>
+                            <div style={{ fontSize: "1.4em", fontWeight: 700, color: "var(--primary)" }}>{apiQuota.refreshDay}</div>
+                            <div style={{ fontSize: "0.78em", color: "var(--text-muted)" }}>each month</div>
                           </div>
+                        </>
+                      ) : (
+                        <div style={{ fontSize: "0.85em", color: "var(--text-muted)" }}>
+                          Quota not loaded yet. Tap Refresh live rate to check (uses 1 API call).
                         </div>
-                        <div style={{ textAlign: "right" }}>
-                          <div style={{ fontSize: "0.78em", color: "var(--text-muted)" }}>Resets on day</div>
-                          <div style={{ fontSize: "1.4em", fontWeight: 700, color: "var(--primary)" }}>{apiQuota.refreshDay}</div>
-                          <div style={{ fontSize: "0.78em", color: "var(--text-muted)" }}>each month</div>
-                        </div>
-                      </div>
-                    )}
+                      )}
+                    </div>
 
                   </div>
                 </div>
