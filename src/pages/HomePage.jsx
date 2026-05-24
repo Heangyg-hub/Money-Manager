@@ -1898,59 +1898,61 @@ export default function HomePage() {
                     </div>
                   ) : (
                     <>
-                      {sortedExpenses.length > expensePageSize && (
+                      {sortedExpenses.length > 0 && (
                         <div className="expense-pagination">
                           <div className="expense-pagination-info">
                             Showing {pageOffset + 1} -{" "}
                             {pageOffset + pageItems.length} of{" "}
                             {sortedExpenses.length}
                           </div>
-                          <div className="expense-pagination-controls">
-                            <button
-                              className="pagination-btn"
-                              disabled={currentExpensePage === 1}
-                              onClick={() => setExpensePage(1)}
-                            >
-                              «
-                            </button>
-                            <button
-                              className="pagination-btn"
-                              disabled={currentExpensePage === 1}
-                              onClick={() =>
-                                setExpensePage((p) => Math.max(1, p - 1))
-                              }
-                            >
-                              Prev
-                            </button>
-                            <span className="expense-pagination-page">
-                              Page {currentExpensePage} of {totalExpensePages}
-                            </span>
-                            <button
-                              className="pagination-btn"
-                              disabled={
-                                currentExpensePage === totalExpensePages
-                              }
-                              onClick={() =>
-                                setExpensePage((p) =>
-                                  Math.min(totalExpensePages, p + 1),
-                                )
-                              }
-                            >
-                              Next
-                            </button>
-                            <button
-                              className="pagination-btn"
-                              disabled={
-                                currentExpensePage === totalExpensePages
-                              }
-                              onClick={() => setExpensePage(totalExpensePages)}
-                            >
-                              »
-                            </button>
-                          </div>
+                          {totalExpensePages > 1 && (
+                            <div className="expense-pagination-controls">
+                              <button
+                                className="pagination-btn"
+                                disabled={currentExpensePage === 1}
+                                onClick={() => setExpensePage(1)}
+                              >
+                                «
+                              </button>
+                              <button
+                                className="pagination-btn"
+                                disabled={currentExpensePage === 1}
+                                onClick={() =>
+                                  setExpensePage((p) => Math.max(1, p - 1))
+                                }
+                              >
+                                Prev
+                              </button>
+                              <span className="expense-pagination-page">
+                                Page {currentExpensePage} of {totalExpensePages}
+                              </span>
+                              <button
+                                className="pagination-btn"
+                                disabled={
+                                  currentExpensePage === totalExpensePages
+                                }
+                                onClick={() =>
+                                  setExpensePage((p) =>
+                                    Math.min(totalExpensePages, p + 1),
+                                  )
+                                }
+                              >
+                                Next
+                              </button>
+                              <button
+                                className="pagination-btn"
+                                disabled={
+                                  currentExpensePage === totalExpensePages
+                                }
+                                onClick={() => setExpensePage(totalExpensePages)}
+                              >
+                                »
+                              </button>
+                            </div>
+                          )}
                           <div className="expense-pagination-size">
                             <label>
-
+                              Rows per page:
                               <select
                                 className="form-select"
                                 value={expensePageSize}

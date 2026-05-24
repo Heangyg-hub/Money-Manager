@@ -571,49 +571,51 @@ export default function CurrencyBankPage({
   }, [totalBankPages, bankPage]);
 
   const bankHistoryPagination =
-    normalizedEntries.length > bankPageSize ? (
+    normalizedEntries.length > 0 ? (
       <div className="expense-pagination">
         <div className="expense-pagination-info">
           Showing {bankOffset + 1} - {bankOffset + bankPageItems.length} of{" "}
           {normalizedEntries.length}
         </div>
-        <div className="expense-pagination-controls">
-          <button
-            type="button"
-            className="pagination-btn"
-            disabled={currentBankPage === 1}
-            onClick={() => setBankPage(1)}
-          >
-            «
-          </button>
-          <button
-            type="button"
-            className="pagination-btn"
-            disabled={currentBankPage === 1}
-            onClick={() => setBankPage((p) => Math.max(1, p - 1))}
-          >
-            Prev
-          </button>
-          <span className="expense-pagination-page">
-            Page {currentBankPage} of {totalBankPages}
-          </span>
-          <button
-            type="button"
-            className="pagination-btn"
-            disabled={currentBankPage === totalBankPages}
-            onClick={() => setBankPage((p) => Math.min(totalBankPages, p + 1))}
-          >
-            Next
-          </button>
-          <button
-            type="button"
-            className="pagination-btn"
-            disabled={currentBankPage === totalBankPages}
-            onClick={() => setBankPage(totalBankPages)}
-          >
-            »
-          </button>
-        </div>
+        {totalBankPages > 1 && (
+          <div className="expense-pagination-controls">
+            <button
+              type="button"
+              className="pagination-btn"
+              disabled={currentBankPage === 1}
+              onClick={() => setBankPage(1)}
+            >
+              «
+            </button>
+            <button
+              type="button"
+              className="pagination-btn"
+              disabled={currentBankPage === 1}
+              onClick={() => setBankPage((p) => Math.max(1, p - 1))}
+            >
+              Prev
+            </button>
+            <span className="expense-pagination-page">
+              Page {currentBankPage} of {totalBankPages}
+            </span>
+            <button
+              type="button"
+              className="pagination-btn"
+              disabled={currentBankPage === totalBankPages}
+              onClick={() => setBankPage((p) => Math.min(totalBankPages, p + 1))}
+            >
+              Next
+            </button>
+            <button
+              type="button"
+              className="pagination-btn"
+              disabled={currentBankPage === totalBankPages}
+              onClick={() => setBankPage(totalBankPages)}
+            >
+              »
+            </button>
+          </div>
+        )}
         <div className="expense-pagination-size">
           <label>
             Rows per page:
