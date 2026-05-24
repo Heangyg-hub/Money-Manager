@@ -32,6 +32,7 @@ import {
 import { APP_LOGO } from "../constants/branding";
 import {
   filterExpensesForPeriod,
+  getActivePayPeriod,
   resolveBudgetPeriodView,
 } from "../utils/payPeriod";
 import SpendingPredictions from "../components/SpendingPredictions";
@@ -416,7 +417,7 @@ export default function HomePage() {
   const [payrollGate, setPayrollGate] = useState(null);
 
   const [month, setMonth] = useState(() => now.getMonth());
-  const [year, setYear] = useState(now.getFullYear());
+  const [year, setYear] = useState(() => now.getFullYear());
   const [bimonthlyPeriod, setBimonthlyPeriod] = useState(() => {
     return getBimonthlyPeriod(now).period;
   });
@@ -703,6 +704,58 @@ export default function HomePage() {
   const budgetMonth = budgetPeriod.month;
   const budgetBimonthly = budgetPeriod.bimonthlyPeriod;
   const periodLockedUntilClaim = budgetPeriod.lockedToLastClaimed;
+
+  /** Header period controls always reflect the live pay period (Period B → month of the 9th). */
+  const activeCalendarPeriod = useMemo(() => {
+    if (isBimonthly) {
+      const ap = payrollGate?.activePeriod;
+      if (ap) {
+        return {
+          year: ap.year,
+          month: ap.month,
+          bimonthlyPeriod: ap.bimonthlyPeriod || "A",
+        };
+      }
+      const active = getActivePayPeriod("bimonthly", new Date());
+      return {
+        year: active.year,
+        month: active.month,
+        bimonthlyPeriod: active.bimonthlyPeriod || "A",
+      };
+    }
+    return {
+      year: budgetYear,
+      month: budgetMonth,
+      bimonthlyPeriod: budgetBimonthly,
+    };
+  }, [
+    isBimonthly,
+    payrollGate?.activePeriod,
+    budgetYear,
+    budgetMonth,
+    budgetBimonthly,
+  ]);
+
+  useEffect(() => {
+    if (!isBimonthly || periodLockedUntilClaim) return;
+    const active = getActivePayPeriod("bimonthly", new Date());
+    if (
+      year !== active.year ||
+      month !== active.month ||
+      bimonthlyPeriod !== active.bimonthlyPeriod
+    ) {
+      setYear(active.year);
+      setMonth(active.month);
+      setBimonthlyPeriod(active.bimonthlyPeriod);
+    }
+  }, [
+    isBimonthly,
+    periodLockedUntilClaim,
+    payrollGate?.activePeriod?.periodKey,
+    year,
+    month,
+    bimonthlyPeriod,
+  ]);
 
   useEffect(() => {
     if (!budgetPeriod.lockedToLastClaimed) return;
@@ -1204,15 +1257,18 @@ export default function HomePage() {
                         <input
                           type="month"
                           className="select-input"
-                          value={`${budgetYear}-${String(budgetMonth + 1).padStart(2, "0")}`}
-                          disabled={periodLockedUntilClaim}
+                          value={`${activeCalendarPeriod.year}-${String(activeCalendarPeriod.month + 1).padStart(2, "0")}`}
+                          disabled={isBimonthly || periodLockedUntilClaim}
+                          readOnly={isBimonthly}
                           title={
-                            periodLockedUntilClaim
-                              ? "Claim your paycheck to open the new pay period"
-                              : undefined
+                            isBimonthly
+                              ? "Period date is set automatically from your pay schedule"
+                              : periodLockedUntilClaim
+                                ? "Claim your paycheck to open the new pay period"
+                                : undefined
                           }
                           onChange={(e) => {
-                            if (periodLockedUntilClaim) return;
+                            if (isBimonthly || periodLockedUntilClaim) return;
                             const [y, m] = e.target.value.split("-");
                             if (y && m) {
                               setYear(Number(y));
@@ -1222,8 +1278,11 @@ export default function HomePage() {
                           style={{
                             paddingRight: 12,
                             backgroundImage: "none",
-                            cursor: periodLockedUntilClaim ? "not-allowed" : undefined,
-                            opacity: periodLockedUntilClaim ? 0.75 : 1,
+                            cursor:
+                              isBimonthly || periodLockedUntilClaim
+                                ? "not-allowed"
+                                : undefined,
+                            opacity: isBimonthly || periodLockedUntilClaim ? 0.8 : 1,
                           }}
                         />
                       </div>
@@ -1232,7 +1291,7 @@ export default function HomePage() {
                           <label className="budget-input-label">Period (Auto)</label>
                           <select
                             className="select-input"
-                            value={budgetBimonthly}
+                            value={activeCalendarPeriod.bimonthlyPeriod}
                             disabled
                             style={{ cursor: "not-allowed", opacity: 0.8 }}
                           >
