@@ -29,6 +29,7 @@ import {
   getCachedQuota,
   getOfflineKhrRate,
 } from "../utils/exchangeRateCache";
+import { APP_LOGO } from "../constants/branding";
 
 /* ── helpers ── */
 const MONTHS = [
@@ -94,7 +95,6 @@ function BudgetCard({
   symbol,
   showKHR,
   khrRate,
-  hideSalary,
 }) {
   const pct = allocated > 0 ? (spent / allocated) * 100 : 0;
   const fillPct = Math.min(pct, 100);
@@ -148,9 +148,9 @@ function BudgetCard({
         <div
           className={`budget-card-amount budget-card-leftover-hero ${leftoverHeroClass}`}
         >
-          {hideSalary ? "••••" : fmtAmount(rawEnvelopeLeftover, symbol)}
+          {fmtAmount(rawEnvelopeLeftover, symbol)}
         </div>
-        {showKHR && khrRate > 0 && !hideSalary && (
+        {showKHR && khrRate > 0 && (
           <div className="khr-sub">{fmtKHR(rawEnvelopeLeftover, khrRate)}</div>
         )}
       </div>
@@ -224,7 +224,6 @@ function PaycheckPlanPanel({
   periodInfo,
   showKHR,
   khrRate,
-  hideSalary,
 }) {
   const needs = salary * 0.5;
   const wants = salary * 0.3;
@@ -296,9 +295,9 @@ function PaycheckPlanPanel({
               </span>
             </div>
             <div className="paycheck-bucket-amount">
-              {hideSalary ? "••••" : fmtAmount(b.amount, symbol)}
+              {fmtAmount(b.amount, symbol)}
             </div>
-            {showKHR && khrRate > 0 && !hideSalary && (
+            {showKHR && khrRate > 0 && (
               <div className="paycheck-bucket-khr">
                 {Math.round(b.amount * khrRate).toLocaleString()} ៛
               </div>
@@ -306,7 +305,7 @@ function PaycheckPlanPanel({
             <div className="paycheck-bucket-daily">
               <span className="daily-tag">Daily limit</span>
               <span className={`daily-value ${b.type}-color`}>
-                {hideSalary ? "••••" : fmtAmount(b.daily, symbol)}
+                {fmtAmount(b.daily, symbol)}
               </span>
             </div>
           </div>
@@ -315,7 +314,7 @@ function PaycheckPlanPanel({
       <div className="paycheck-plan-footer">
         💡 {isBimonthly ? "Period" : "Monthly"} daily budget:
         <strong>
-          {hideSalary ? "••••" : fmtAmount(dailyTotal, symbol)} / day
+          {fmtAmount(dailyTotal, symbol)} / day
         </strong>
         <span className="paycheck-plan-footer-note">
           (~{days} days {isBimonthly ? "per period" : "this month"})
@@ -336,11 +335,10 @@ function SummaryBar({
   isBimonthly,
   showKHR,
   khrRate,
-  hideSalary,
 }) {
   const isNeg = remaining < 0;
   const sub = (v) =>
-    showKHR && khrRate > 0 && !hideSalary ? (
+    showKHR && khrRate > 0 ? (
       <div className="khr-sub-sm">{fmtKHR(v, khrRate)}</div>
     ) : null;
   const dayNumber = totalPeriodDays > 0 ? totalPeriodDays - daysLeft + 1 : null;
@@ -365,7 +363,7 @@ function SummaryBar({
           )}
         </div>
         <div className="summary-item-value">
-          {hideSalary ? "••••" : fmtAmount(totalBudget, symbol)}
+          {fmtAmount(totalBudget, symbol)}
         </div>
         {sub(totalBudget)}
       </div>
@@ -375,7 +373,7 @@ function SummaryBar({
         <div
           className={`summary-item-value ${isNeg ? "negative" : "positive"}`}
         >
-          {hideSalary ? "••••" : fmtAmount(remaining, symbol)}
+          {fmtAmount(remaining, symbol)}
         </div>
         {sub(remaining)}
       </div>
@@ -383,7 +381,7 @@ function SummaryBar({
       <div className="summary-item">
         <div className="summary-item-label">Daily Budget</div>
         <div className="summary-item-value">
-          {hideSalary ? "••••" : fmtAmount(dailyBudget, symbol)}
+          {fmtAmount(dailyBudget, symbol)}
         </div>
         {sub(dailyBudget)}
       </div>
@@ -1151,10 +1149,10 @@ export default function HomePage() {
                 <div
                   style={{ display: "flex", alignItems: "center", gap: "12px" }}
                 >
-                  <img src="/logo.svg" alt="App Logo" className="header-logo" />
+                  <img src={APP_LOGO} alt="" className="header-logo" />
                   <h1 className="header-title">
                     {activeView === "dashboard"
-                      ? "Money Manager"
+                      ? "My Finance Manager"
                       : "Expense Management"}
                   </h1>
                 </div>
@@ -1250,7 +1248,6 @@ export default function HomePage() {
                             viewYear={year}
                             viewMonth={month}
                             viewBimonthlyPeriod={bimonthlyPeriod}
-                            hideSalary={hideSalary}
                             push={push}
                             onClaimed={(data) => {
                               const ap = data.activePeriod;
@@ -1290,7 +1287,6 @@ export default function HomePage() {
                   isBimonthly={isBimonthly}
                   showKHR={salaryInfo.showKHR}
                   khrRate={effectiveKhrRate}
-                  hideSalary={hideSalary}
                 />
               )
             )}
@@ -1329,7 +1325,6 @@ export default function HomePage() {
                         symbol={symbol}
                         showKHR={salaryInfo.showKHR}
                         khrRate={effectiveKhrRate}
-                        hideSalary={hideSalary}
                       />
                     )}
                     {showBudgetCard("wants") && (
@@ -1344,7 +1339,6 @@ export default function HomePage() {
                         symbol={symbol}
                         showKHR={salaryInfo.showKHR}
                         khrRate={effectiveKhrRate}
-                        hideSalary={hideSalary}
                       />
                     )}
                     {showBudgetCard("savings") && (
@@ -1359,7 +1353,6 @@ export default function HomePage() {
                         symbol={symbol}
                         showKHR={salaryInfo.showKHR}
                         khrRate={effectiveKhrRate}
-                        hideSalary={hideSalary}
                       />
                     )}
                   </>
@@ -1389,7 +1382,6 @@ export default function HomePage() {
                         savings={spent.savings}
                         total={totalSpent}
                         symbol={symbol}
-                        hideSalary={hideSalary}
                         allocated={allocated}
                       />
                     </div>
@@ -1403,7 +1395,6 @@ export default function HomePage() {
                         periodStart={
                           isBimonthly && periodInfo ? periodInfo.start : null
                         }
-                        hideSalary={hideSalary}
                         symbol={symbol}
                       />
                     </div>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { APP_LOGO } from '../constants/branding';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -45,25 +46,26 @@ export default function LoginPage() {
 
   return (
     <div className="login-page">
-      {/* Animated orbs */}
       <div className="login-orb login-orb-1" />
       <div className="login-orb login-orb-2" />
       <div className="login-orb login-orb-3" />
+      <div className="login-grid-pattern" aria-hidden="true" />
 
       <div className="login-card">
-        {/* Logo / Brand */}
-        <div className="login-brand">
-          <div className="login-logo-ring">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" fill="rgba(59,130,246,0.2)" stroke="#3b82f6" strokeWidth="1.5"/>
-              <path d="M12 6v2m0 8v2M8.5 9.5l1.5 1.5m3-3 1.5-1.5M6 12h2m8 0h2M8.5 14.5l1.5-1.5m3 3 1.5 1.5" stroke="#60a5fa" strokeWidth="1.5" strokeLinecap="round"/>
-              <circle cx="12" cy="12" r="2.5" fill="#3b82f6"/>
-            </svg>
+        <div className="login-card-accent" aria-hidden="true" />
+
+        <header className="login-hero">
+          <div className="login-logo-wrap">
+            <div className="login-logo-glow" aria-hidden="true" />
+            <img src={APP_LOGO} alt="" className="login-logo-img" />
           </div>
-          <div>
-            <h1 className="login-title">Money Manager</h1>
-            <p className="login-subtitle">Sign in to your account</p>
-          </div>
+          <p className="login-eyebrow">Personal finance</p>
+          <h1 className="login-title">My Finance Manager</h1>
+          <p className="login-subtitle">Sign in to track spending, salary &amp; goals</p>
+        </header>
+
+        <div className="login-divider" aria-hidden="true">
+          <span>Account access</span>
         </div>
 
         <form className="login-form" onSubmit={submit} id="login-form">
@@ -106,7 +108,7 @@ export default function LoginPage() {
                 id="login-password"
                 name="password"
                 type={showPwd ? 'text' : 'password'}
-                className="login-input"
+                className="login-input login-input--password"
                 placeholder="Enter your password"
                 value={form.password}
                 onChange={handle}
@@ -142,7 +144,7 @@ export default function LoginPage() {
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
               />
-              <span className="login-remember-text">Remember username &amp; password</span>
+              <span className="login-remember-text">Remember me on this device</span>
             </label>
           </div>
 
@@ -169,7 +171,10 @@ export default function LoginPage() {
         </form>
 
         <p className="login-footer">
-          Contact your administrator to get an account.
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>
+          </svg>
+          Contact your administrator to get an account
         </p>
       </div>
     </div>

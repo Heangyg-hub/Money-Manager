@@ -34,7 +34,6 @@ export default function ClaimSalaryButton({
   viewYear,
   viewMonth,
   viewBimonthlyPeriod,
-  hideSalary,
   onClaimed,
   push,
 }) {
@@ -182,7 +181,7 @@ export default function ClaimSalaryButton({
               <article className="payroll-notif-card">
                 <div className="payroll-notif-card-coin" aria-hidden>
                   <span className="payroll-notif-card-coin-symbol">
-                    {hideSalary ? '••' : symbol.replace(/[^$€£¥₩฿៛]/g, '') || '$'}
+                    {symbol.replace(/[^$€£¥₩฿៛]/g, '') || '$'}
                   </span>
                 </div>
                 <div className="payroll-notif-card-content">
@@ -190,7 +189,7 @@ export default function ClaimSalaryButton({
                     {status.isPayDay ? 'Pay day' : 'New paycheck'}
                   </p>
                   <h3 className="payroll-notif-card-title">
-                    {hideSalary ? 'Salary ready to claim' : fmtAmount(status.paycheck, symbol)}
+                    {fmtAmount(status.paycheck, symbol)}
                   </h3>
                   {status.daysLeftInPeriod > 0 && (
                     <p className="payroll-notif-card-meta">
@@ -217,9 +216,7 @@ export default function ClaimSalaryButton({
                     >
                       {claiming
                         ? 'Claiming…'
-                        : hideSalary
-                          ? 'Claim salary'
-                          : `Claim ${fmtAmount(status.paycheck, symbol)}`}
+                        : `Claim ${fmtAmount(status.paycheck, symbol)}`}
                     </button>
                     <button
                       type="button"

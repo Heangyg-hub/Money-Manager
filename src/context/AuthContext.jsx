@@ -30,6 +30,17 @@ export function clearAuthStorage() {
   localStorage.removeItem(EXPIRES_KEY);
 }
 
+function normalizeUser(raw) {
+  if (!raw) return null;
+  return {
+    id: raw.id ?? raw._id,
+    username: raw.username,
+    displayName: (raw.displayName && String(raw.displayName).trim()) || raw.username || '',
+    avatarUrl: raw.avatarUrl || '',
+    role: raw.role,
+  };
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(readStoredToken);
@@ -61,7 +72,7 @@ export function AuthProvider({ children }) {
         if (!r.ok) throw new Error('invalid');
         return r.json();
       })
-      .then((u) => setUser(u))
+      .then((u) => setUser(normalizeUser(u)))
       .catch(() => logout())
       .finally(() => setLoading(false));
   }, [token, logout]);
@@ -100,12 +111,41 @@ export function AuthProvider({ children }) {
     localStorage.setItem(EXPIRES_KEY, String(expiresAt));
 
     setToken(data.token);
-    setUser(data.user);
-    return data.user;
+    setUser(normalizeUser(data.user));
+    return normalizeUser(data.user);
   };
 
+  const refreshUser = useCallback(async () => {
+    if (!token) return null;
+    const res = await fetch(`${API_BASE}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Could not load profile.');
+    const normalized = normalizeUser(data);
+    setUser(normalized);
+    return normalized;
+  }, [token]);
+
+  const updateProfile = useCallback(async (payload) => {
+    if (!token) throw new Error('Not signed in.');
+    const res = await fetch(`${API_BASE}/api/auth/profile`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Profile update failed');
+    const normalized = normalizeUser(data);
+    setUser(normalized);
+    return normalized;
+  }, [token]);
+
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, loading, isAdmin: user?.role === 'admin' }}>
+    <AuthContext.Provider value={{ user, token, login, logout, updateProfile, refreshUser, loading, isAdmin: user?.role === 'admin' }}>
       {children}
     </AuthContext.Provider>
   );

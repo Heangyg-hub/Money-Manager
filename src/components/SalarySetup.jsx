@@ -5,6 +5,7 @@ import {
   getOfflineKhrRate,
   OFFLINE_KHR_RATES,
 } from "../utils/exchangeRateCache";
+import { APP_LOGO } from "../constants/branding";
 
 const CURRENCIES = [
   { code: "USD", symbol: "$", name: "US Dollar" },
@@ -180,7 +181,7 @@ export default function SalarySetup({
         onClick={() => setShow(true)}
         id="btn-salary-setup"
       >
-        <span className="salary-btn-icon">💼</span>
+        <img src={APP_LOGO} alt="" className="salary-btn-logo" />
         <span className="salary-btn-value">
           {salary
             ? hideSalary

@@ -19,6 +19,14 @@ const getTokenExpiresAt = (token) => {
   return decoded?.exp ? decoded.exp * 1000 : Date.now() + 24 * 60 * 60 * 1000;
 };
 
+const formatUserPayload = (user) => ({
+  id: user._id,
+  username: user.username,
+  displayName: user.displayName || user.username,
+  avatarUrl: user.avatarUrl || '',
+  role: user.role,
+});
+
 // POST /api/auth/login
 const login = async (req, res) => {
   try {
@@ -36,12 +44,7 @@ const login = async (req, res) => {
     res.json({
       token,
       expiresAt: getTokenExpiresAt(token),
-      user: {
-        id: user._id,
-        username: user.username,
-        displayName: user.displayName || user.username,
-        role: user.role,
-      },
+      user: formatUserPayload(user),
     });
   } catch (err) {
     console.error('Login error:', err);
@@ -54,12 +57,7 @@ const getMe = async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select('-password');
     if (!user || !user.isActive) return res.status(401).json({ message: 'User not found.' });
-    res.json({
-      id: user._id,
-      username: user.username,
-      displayName: user.displayName || user.username,
-      role: user.role,
-    });
+    res.json(formatUserPayload(user));
   } catch (err) {
     res.status(500).json({ message: 'Server error.' });
   }
@@ -105,6 +103,45 @@ const createUser = async (req, res) => {
     });
   } catch (err) {
     console.error('Create user error:', err);
+    res.status(500).json({ message: 'Server error.' });
+  }
+};
+
+// PUT /api/auth/profile  (logged-in user — update own profile)
+const updateProfile = async (req, res) => {
+  try {
+    const { displayName, avatarUrl, currentPassword, newPassword } = req.body;
+    const user = await User.findById(req.user.id);
+    if (!user || !user.isActive) return res.status(401).json({ message: 'User not found.' });
+
+    if (displayName !== undefined) {
+      const trimmed = String(displayName).trim();
+      if (trimmed.length < 1 || trimmed.length > 80) {
+        return res.status(400).json({ message: 'Display name must be 1–80 characters.' });
+      }
+      user.displayName = trimmed;
+    }
+
+    if (avatarUrl !== undefined) {
+      user.avatarUrl = avatarUrl ? String(avatarUrl).trim() : '';
+    }
+
+    if (newPassword) {
+      if (!currentPassword) {
+        return res.status(400).json({ message: 'Current password is required to set a new password.' });
+      }
+      if (String(newPassword).length < 6) {
+        return res.status(400).json({ message: 'New password must be at least 6 characters.' });
+      }
+      const isMatch = await user.matchPassword(currentPassword);
+      if (!isMatch) return res.status(401).json({ message: 'Current password is incorrect.' });
+      user.password = newPassword;
+    }
+
+    await user.save();
+    res.json(formatUserPayload(user));
+  } catch (err) {
+    console.error('Update profile error:', err);
     res.status(500).json({ message: 'Server error.' });
   }
 };
@@ -204,4 +241,4 @@ const resetUserData = async (req, res) => {
   }
 };
 
-module.exports = { login, getMe, getUsers, createUser, updateUser, deleteUser, seedAdmin, resetUserData };
+module.exports = { login, getMe, getUsers, createUser, updateUser, deleteUser, seedAdmin, resetUserData, updateProfile };

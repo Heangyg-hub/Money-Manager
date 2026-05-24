@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 /* ---- SVG Donut Chart ---- */
-export function DonutChart({ needs, wants, savings, total, symbol, hideSalary, allocated }) {
+export function DonutChart({ needs, wants, savings, total, symbol, allocated }) {
   const size = 180
   const r = 70
   const cx = size / 2
@@ -60,7 +60,7 @@ export function DonutChart({ needs, wants, savings, total, symbol, hideSalary, a
           <circle cx={cx} cy={cy} r={r - 14} fill="none" stroke="var(--bg-primary)" strokeWidth="10" />
         </svg>
         <div className="donut-center-text">
-          <div className="donut-center-value">{hideSalary ? '••••' : fmt(total)}</div>
+          <div className="donut-center-value">{fmt(total)}</div>
           <div className="donut-center-label">Total Spent</div>
         </div>
       </div>
@@ -89,7 +89,7 @@ export function DonutChart({ needs, wants, savings, total, symbol, hideSalary, a
                 )}
               </div>
               <div className={`donut-legend-amount${isOver ? ' donut-legend-amount--over' : ''}`}>
-                {hideSalary ? '••••' : fmt(item.value)}
+                {fmt(item.value)}
               </div>
             </div>
           )
@@ -100,7 +100,7 @@ export function DonutChart({ needs, wants, savings, total, symbol, hideSalary, a
 }
 
 /* ---- SVG Bar Chart (weekly) ---- */
-export function WeeklyBarChart({ expenses, periodStart, hideSalary, symbol = '$' }) {
+export function WeeklyBarChart({ expenses, periodStart, symbol = '$' }) {
   const W = 560, H = 200, padL = 48, padB = 36, padT = 16, padR = 16
   const chartW = W - padL - padR
   const chartH = H - padT - padB
@@ -140,7 +140,6 @@ export function WeeklyBarChart({ expenses, periodStart, hideSalary, symbol = '$'
   const [hoveredBar, setHoveredBar] = useState(null)
 
   function fmtAmount(value) {
-    if (hideSalary) return '••••'
     return `${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${symbol}`
   }
 
@@ -167,7 +166,7 @@ export function WeeklyBarChart({ expenses, periodStart, hideSalary, symbol = '$'
               stroke="rgba(148,163,184,0.08)" strokeWidth="1" />
             <text x={padL - 6} y={yPos(tick) + 4} textAnchor="end"
               fill="#64748b" fontSize="10">
-              {hideSalary ? '•••' : (tick >= 1000 ? `${(tick / 1000).toFixed(0)}k` : tick.toFixed(0))}
+              {tick >= 1000 ? `${(tick / 1000).toFixed(0)}k` : tick.toFixed(0)}
             </text>
           </g>
         ))}

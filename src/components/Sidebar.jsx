@@ -1,4 +1,8 @@
 import React, { useState } from 'react';
+import { APP_LOGO } from '../constants/branding';
+import { useAuth } from '../context/AuthContext';
+import ProfileModal from './ProfileModal';
+import ProfileAvatar from './ProfileAvatar';
 import {
   DashboardIcon,
   BankIcon,
@@ -11,8 +15,11 @@ import {
   LogoutIcon
 } from './Icons';
 
-export default function Sidebar({ activeView, setActiveView, user, isAdmin, onLogout, onResetData }) {
+export default function Sidebar({ activeView, setActiveView, user: userProp, isAdmin, onLogout, onResetData }) {
   const [collapsed, setCollapsed] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const { user: authUser, updateProfile, refreshUser } = useAuth();
+  const user = authUser ?? userProp;
 
   const menuItems = [
     { id: 'dashboard',  label: 'Dashboard',        icon: <DashboardIcon /> },
@@ -27,7 +34,16 @@ export default function Sidebar({ activeView, setActiveView, user, isAdmin, onLo
   const adminItem = { id: 'admin', label: 'User Management', icon: <UsersIcon /> };
 
   const displayName = user?.displayName || user?.username || 'User';
-  const roleLabel   = user?.role === 'admin' ? 'Administrator' : 'User';
+  const roleLabel = user?.role === 'admin' ? 'Administrator' : 'Member';
+
+  const openProfile = async () => {
+    try {
+      await refreshUser();
+    } catch {
+      /* open with cached user */
+    }
+    setProfileOpen(true);
+  };
 
   const renderNavBtn = (item) => (
     <button
@@ -48,8 +64,7 @@ export default function Sidebar({ activeView, setActiveView, user, isAdmin, onLo
       <aside className={`app-sidebar ${collapsed ? 'sidebar-collapsed' : ''}`}>
         {/* Brand */}
         <div className="sidebar-brand">
-          <img src="/logo.svg" alt="MoneyApp Logo" className="sidebar-logo" />
-          {!collapsed && <span className="sidebar-brand-text">MoneyApp</span>}
+          <img src={APP_LOGO} alt="Money Manager" className="sidebar-logo" />
         </div>
 
         {/* Collapse toggle */}
@@ -74,20 +89,35 @@ export default function Sidebar({ activeView, setActiveView, user, isAdmin, onLo
           )}
         </nav>
 
-        {/* User profile + reset + logout at bottom */}
+        {/* User profile + logout at bottom */}
         <div className="sidebar-footer">
-          <div className="sidebar-user">
-            <div className="sidebar-user-avatar" data-role={user?.role}>
-              {displayName[0]?.toUpperCase()}
-            </div>
+          <button
+            type="button"
+            className="sidebar-profile-card"
+            onClick={openProfile}
+            title={collapsed ? `${displayName} · ${roleLabel}` : 'Edit profile'}
+          >
+            <ProfileAvatar
+              avatarUrl={user?.avatarUrl}
+              name={displayName}
+              role={user?.role}
+            />
             {!collapsed && (
-              <div className="sidebar-user-info">
-                <div className="sidebar-user-name">{displayName}</div>
-                <div className="sidebar-user-role">{roleLabel}</div>
+              <div className="sidebar-profile-info">
+                <div className="sidebar-profile-name">{displayName}</div>
+                <div className="sidebar-profile-role">{roleLabel}</div>
               </div>
             )}
-          </div>
-          
+          </button>
+
+          <ProfileModal
+            open={profileOpen}
+            onClose={() => setProfileOpen(false)}
+            user={user}
+            onSave={updateProfile}
+            onRefresh={refreshUser}
+          />
+
           {/* <button
             className="sidebar-reset-btn"
             onClick={onResetData}

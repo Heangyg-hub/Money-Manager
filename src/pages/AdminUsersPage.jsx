@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
+import ProfileAvatar from '../components/ProfileAvatar';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
 
@@ -214,7 +215,7 @@ export default function AdminUsersPage() {
           <table className="admin-table">
             <thead>
               <tr>
-                <th>User</th>
+                <th className="admin-th-photo" aria-label="Profile photo" />
                 <th>Role</th>
                 <th>Status</th>
                 <th>Created</th>
@@ -225,14 +226,16 @@ export default function AdminUsersPage() {
               {filtered.map((u) => (
                 <tr key={u._id} className={!u.isActive ? 'admin-row--inactive' : ''}>
                   <td>
-                    <div className="admin-user-cell">
-                      <div className="admin-avatar" data-role={u.role}>
-                        {(u.displayName || u.username)[0].toUpperCase()}
-                      </div>
-                      <div>
-                        <div className="admin-user-name">{u.displayName || u.username}</div>
-                        <div className="admin-user-handle">@{u.username}</div>
-                      </div>
+                    <div
+                      className="admin-user-cell"
+                      title={`${u.displayName || u.username} (@${u.username})`}
+                    >
+                      <ProfileAvatar
+                        avatarUrl={u.avatarUrl}
+                        name={u.displayName || u.username}
+                        role={u.role}
+                        className="admin-table-avatar"
+                      />
                     </div>
                   </td>
                   <td>
