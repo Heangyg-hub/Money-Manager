@@ -100,6 +100,13 @@ body {
   min-height: 100vh;
 }
 
+/* Logged-in shell fills viewport; login page still scrolls normally */
+#root:has(.app-container) {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
 /* Scrollbar styling */
 ::-webkit-scrollbar {
   width: 6px;
