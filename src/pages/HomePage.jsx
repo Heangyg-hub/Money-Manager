@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import SalarySetup, { getBimonthlyPeriod } from "../components/SalarySetup";
 import ClaimSalaryButton from "../components/ClaimSalaryButton";
 import { DonutChart, WeeklyBarChart } from "../components/Charts";
@@ -30,6 +30,11 @@ import {
   getOfflineKhrRate,
 } from "../utils/exchangeRateCache";
 import { APP_LOGO } from "../constants/branding";
+import {
+  filterExpensesForPeriod,
+  resolveBudgetPeriodView,
+} from "../utils/payPeriod";
+import SpendingPredictions from "../components/SpendingPredictions";
 
 /* ── helpers ── */
 const MONTHS = [
@@ -408,7 +413,7 @@ export default function HomePage() {
   const { user, isAdmin, logout } = useAuth();
   const now = new Date();
 
-  const isFirstLoad = useRef(true);
+  const [payrollGate, setPayrollGate] = useState(null);
 
   const [month, setMonth] = useState(() => now.getMonth());
   const [year, setYear] = useState(now.getFullYear());
@@ -587,34 +592,29 @@ export default function HomePage() {
             useCustomRate: salaryData.useCustomRate || false,
           });
           setForm((f) => ({ ...f, currency: salaryData.currency || "USD" }));
-
-          // Align month/year on first load based on payrollType
-          if (isFirstLoad.current) {
-            isFirstLoad.current = false;
-            const today = new Date();
-            let targetMonth = today.getMonth();
-            let targetYear = today.getFullYear();
-
-            if (pType === "bimonthly") {
-              if (today.getDate() >= 25) {
-                targetMonth = (today.getMonth() + 1) % 12;
-                if (targetMonth === 0) {
-                  targetYear = today.getFullYear() + 1;
-                }
-              }
-            }
-
-            if (targetMonth !== m || targetYear !== y) {
-              setMonth(targetMonth);
-              setYear(targetYear);
-            }
-          }
+          return pType;
         }
       }
     } catch (err) {
       console.error("Failed to fetch salary:", err);
     }
+    return "monthly";
   }, []);
+
+  const refreshPayrollGate = useCallback(async () => {
+    try {
+      const params = new URLSearchParams({
+        viewYear: String(year),
+        viewMonth: String(month),
+        viewBimonthlyPeriod: bimonthlyPeriod || "A",
+        today: todayISO(),
+      });
+      const res = await fetch(`/api/payroll/claim-status?${params}`);
+      if (res.ok) setPayrollGate(await res.json());
+    } catch (err) {
+      console.error("Payroll gate:", err);
+    }
+  }, [year, month, bimonthlyPeriod]);
 
   /* load from API */
   useEffect(() => {
@@ -632,6 +632,7 @@ export default function HomePage() {
           if (Array.isArray(bankData)) setBankEntries(bankData);
         }
         await fetchSalary(month, year);
+        await refreshPayrollGate();
       } catch (err) {
         console.error("Failed to fetch data:", err);
       } finally {
@@ -639,7 +640,7 @@ export default function HomePage() {
       }
     }
     fetchData();
-  }, [month, year, fetchSalary]);
+  }, [month, year, fetchSalary, refreshPayrollGate]);
 
   const handleSalarySave = async (newSalaryInfo) => {
     try {
@@ -655,23 +656,6 @@ export default function HomePage() {
         ...newSalaryInfo,
         ...data,
       });
-
-      const pType = newSalaryInfo.payrollType || "monthly";
-      const today = new Date();
-      let targetMonth = today.getMonth();
-      let targetYear = today.getFullYear();
-
-      if (pType === "bimonthly") {
-        if (today.getDate() >= 25) {
-          targetMonth = (today.getMonth() + 1) % 12;
-          if (targetMonth === 0) {
-            targetYear = today.getFullYear() + 1;
-          }
-        }
-      }
-
-      setMonth(targetMonth);
-      setYear(targetYear);
 
       push("Salary info updated", "success");
     } catch (err) {
@@ -697,10 +681,49 @@ export default function HomePage() {
     }
   };
 
-  /* derived */
+  /* derived — budget uses last claimed period until new paycheck is claimed */
   const symbol = salaryInfo.symbol || "$";
   const monthlySalary = Number(salaryInfo.salary) || 0;
   const isBimonthly = salaryInfo.payrollType === "bimonthly";
+
+  const budgetPeriod = useMemo(
+    () =>
+      resolveBudgetPeriodView(year, month, bimonthlyPeriod, payrollGate, {
+        payrollType: salaryInfo.payrollType || "monthly",
+        expenses,
+      }),
+    [year, month, bimonthlyPeriod, payrollGate, expenses, salaryInfo.payrollType],
+  );
+
+  /** Wait for claim status so we do not flash the wrong (empty) calendar period. */
+  const dashboardDataReady =
+    !loading &&
+    (payrollGate !== null || !isBimonthly || monthlySalary <= 0);
+  const budgetYear = budgetPeriod.year;
+  const budgetMonth = budgetPeriod.month;
+  const budgetBimonthly = budgetPeriod.bimonthlyPeriod;
+  const periodLockedUntilClaim = budgetPeriod.lockedToLastClaimed;
+
+  useEffect(() => {
+    if (!budgetPeriod.lockedToLastClaimed) return;
+    if (
+      year !== budgetYear ||
+      month !== budgetMonth ||
+      bimonthlyPeriod !== budgetBimonthly
+    ) {
+      setYear(budgetYear);
+      setMonth(budgetMonth);
+      setBimonthlyPeriod(budgetBimonthly);
+    }
+  }, [
+    budgetPeriod.lockedToLastClaimed,
+    budgetYear,
+    budgetMonth,
+    budgetBimonthly,
+    year,
+    month,
+    bimonthlyPeriod,
+  ]);
 
   const paycheck = isBimonthly ? monthlySalary / 2 : monthlySalary;
 
@@ -710,26 +733,30 @@ export default function HomePage() {
   let daysLeft = 0;
 
   if (isBimonthly) {
-    if (bimonthlyPeriod === "A") {
-      const start = new Date(year, month, 10);
-      const end = new Date(year, month, 24);
+    if (budgetBimonthly === "A") {
+      const start = new Date(budgetYear, budgetMonth, 10);
+      const end = new Date(budgetYear, budgetMonth, 24);
       periodInfo = { label: "Period A (10th–24th)", start, end, days: 15 };
     } else {
       // Period B: always from previous month's 25th → current month's 9th
       const start =
-        month === 0
-          ? new Date(year - 1, 11, 25)
-          : new Date(year, month - 1, 25);
-      const end = new Date(year, month, 9);
+        budgetMonth === 0
+          ? new Date(budgetYear - 1, 11, 25)
+          : new Date(budgetYear, budgetMonth - 1, 25);
+      const end = new Date(budgetYear, budgetMonth, 9);
       const ms = end - start;
       const days = Math.round(ms / 86400000) + 1;
       periodInfo = { label: "Period B (25th–9th)", start, end, days };
     }
 
-    periodExpenses = expenses.filter((e) => {
-      const d = new Date(e.date + "T00:00:00");
-      return d >= periodInfo.start && d <= periodInfo.end;
-    });
+    periodExpenses = filterExpensesForPeriod(
+      expenses,
+      "bimonthly",
+      budgetYear,
+      budgetMonth,
+      budgetBimonthly,
+      periodInfo.label,
+    );
 
     const todayMidnight = new Date(
       now.getFullYear(),
@@ -747,29 +774,33 @@ export default function HomePage() {
       );
     }
   } else {
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const daysInMonth = new Date(budgetYear, budgetMonth + 1, 0).getDate();
     const today = now.getDate();
     daysLeft =
-      month === now.getMonth() && year === now.getFullYear()
+      budgetMonth === now.getMonth() && budgetYear === now.getFullYear()
         ? Math.max(0, daysInMonth - today + 1)
         : daysInMonth;
   }
 
-  const monthExpenses = expenses.filter((e) => {
-    const d = new Date(e.date + "T00:00:00");
-    return d.getMonth() === month && d.getFullYear() === year;
-  });
+  const monthExpenses = filterExpensesForPeriod(
+    expenses,
+    "monthly",
+    budgetYear,
+    budgetMonth,
+    "A",
+    `${MONTHS[budgetMonth]} ${budgetYear}`,
+  );
 
   const activeExpenses = isBimonthly ? periodExpenses : monthExpenses;
 
   const periodStartDate =
     isBimonthly && periodInfo
       ? periodInfo.start
-      : new Date(year, month, 1);
+      : new Date(budgetYear, budgetMonth, 1);
   const periodEndDate =
     isBimonthly && periodInfo
       ? periodInfo.end
-      : new Date(year, month + 1, 0);
+      : new Date(budgetYear, budgetMonth + 1, 0);
   const periodDayMinKey = dateToLocalKey(periodStartDate);
   const periodDayMaxKey = dateToLocalKey(periodEndDate);
 
@@ -789,7 +820,7 @@ export default function HomePage() {
     } else {
       setExpenseDayFilterKey(null);
     }
-  }, [month, year, salaryInfo.payrollType, bimonthlyPeriod, periodDayMinKey, periodDayMaxKey]);
+  }, [budgetMonth, budgetYear, salaryInfo.payrollType, budgetBimonthly, periodDayMinKey, periodDayMaxKey]);
 
   const filteredExpenses = expenseDayFilterKey
     ? activeExpenses.filter((e) => e.date === expenseDayFilterKey)
@@ -830,7 +861,7 @@ export default function HomePage() {
 
   // Calculate leftover by category and deposits for current period
   const periodLabel =
-    isBimonthly && periodInfo ? periodInfo.label : `${MONTHS[month]} ${year}`;
+    isBimonthly && periodInfo ? periodInfo.label : `${MONTHS[budgetMonth]} ${budgetYear}`;
   const periodDeposits = netPeriodDepositedByCategory(
     bankEntries,
     periodLabel,
@@ -874,7 +905,7 @@ export default function HomePage() {
   const totalPeriodDays =
     isBimonthly && periodInfo
       ? periodInfo.days
-      : new Date(year, month + 1, 0).getDate();
+      : new Date(budgetYear, budgetMonth + 1, 0).getDate();
   const dailyBudget =
     daysLeft > 0 ? dashboardRemaining / daysLeft : 0;
 
@@ -1173,15 +1204,27 @@ export default function HomePage() {
                         <input
                           type="month"
                           className="select-input"
-                          value={`${year}-${String(month + 1).padStart(2, "0")}`}
+                          value={`${budgetYear}-${String(budgetMonth + 1).padStart(2, "0")}`}
+                          disabled={periodLockedUntilClaim}
+                          title={
+                            periodLockedUntilClaim
+                              ? "Claim your paycheck to open the new pay period"
+                              : undefined
+                          }
                           onChange={(e) => {
+                            if (periodLockedUntilClaim) return;
                             const [y, m] = e.target.value.split("-");
                             if (y && m) {
                               setYear(Number(y));
                               setMonth(Number(m) - 1);
                             }
                           }}
-                          style={{ paddingRight: 12, backgroundImage: "none" }}
+                          style={{
+                            paddingRight: 12,
+                            backgroundImage: "none",
+                            cursor: periodLockedUntilClaim ? "not-allowed" : undefined,
+                            opacity: periodLockedUntilClaim ? 0.75 : 1,
+                          }}
                         />
                       </div>
                       {isBimonthly && (
@@ -1189,7 +1232,7 @@ export default function HomePage() {
                           <label className="budget-input-label">Period (Auto)</label>
                           <select
                             className="select-input"
-                            value={bimonthlyPeriod}
+                            value={budgetBimonthly}
                             disabled
                             style={{ cursor: "not-allowed", opacity: 0.8 }}
                           >
@@ -1245,17 +1288,18 @@ export default function HomePage() {
                         {salary > 0 && (
                           <ClaimSalaryButton
                             payrollType={salaryInfo.payrollType}
-                            viewYear={year}
-                            viewMonth={month}
-                            viewBimonthlyPeriod={bimonthlyPeriod}
+                            viewYear={budgetYear}
+                            viewMonth={budgetMonth}
+                            viewBimonthlyPeriod={budgetBimonthly}
                             push={push}
-                            onClaimed={(data) => {
+                            onClaimed={async (data) => {
                               const ap = data.activePeriod;
                               if (ap) {
                                 setYear(ap.year);
                                 setMonth(ap.month);
                                 if (ap.bimonthlyPeriod) setBimonthlyPeriod(ap.bimonthlyPeriod);
                               }
+                              await refreshPayrollGate();
                             }}
                           />
                         )}
@@ -1271,8 +1315,43 @@ export default function HomePage() {
         {/* DASHBOARD VIEW */}
         {activeView === "dashboard" && (
           <div className="dashboard-view">
+            {dashboardDataReady &&
+              periodLockedUntilClaim &&
+              payrollGate?.canClaim &&
+              payrollGate?.activePeriod?.periodLabel && (
+                <div
+                  className="payroll-gate-banner"
+                  role="status"
+                  style={{
+                    marginBottom: 12,
+                    padding: "10px 14px",
+                    borderRadius: 8,
+                    background: "rgba(251, 191, 36, 0.12)",
+                    border: "1px solid rgba(251, 191, 36, 0.35)",
+                    color: "var(--text-primary, #e8eaed)",
+                    fontSize: "0.9rem",
+                  }}
+                >
+                  {payrollGate.skippedPeriodsCount > 1 ? (
+                    <>
+                      You missed <strong>{payrollGate.skippedPeriodsCount}</strong>{" "}
+                      paychecks — tap the bell and <strong>Claim</strong> once to
+                      start <strong>{payrollGate.activePeriod.periodLabel}</strong>{" "}
+                      fresh. Until then, everything stays on your last claimed
+                      period (no new budget).
+                    </>
+                  ) : (
+                    <>
+                      New pay period is ready — use the bell icon and tap{" "}
+                      <strong>Claim</strong> to start{" "}
+                      <strong>{payrollGate.activePeriod.periodLabel}</strong>.
+                      Until then, the dashboard stays on your last claimed period.
+                    </>
+                  )}
+                </div>
+              )}
             {/* SUMMARY BAR */}
-            {loading ? (
+            {loading || !dashboardDataReady ? (
               <SummaryBarSkeleton />
             ) : (
               salary > 0 && (
@@ -1305,7 +1384,7 @@ export default function HomePage() {
 
               </div>
               <div className="budget-cards-grid">
-                {loading ? (
+                {loading || !dashboardDataReady ? (
                   <>
                     <BudgetCardSkeleton />
                     <BudgetCardSkeleton />
@@ -1362,9 +1441,31 @@ export default function HomePage() {
 
             {/* CHARTS */}
             <div>
-              <p className="section-title">Analytics</p>
+              <p className="section-title">
+                Analytics
+                {!loading && periodInfo && (
+                  <span className="section-period-tag">{periodInfo.label}</span>
+                )}
+              </p>
+              {dashboardDataReady && periodLockedUntilClaim && (
+                <p
+                  style={{
+                    margin: "0 0 12px",
+                    fontSize: "0.85rem",
+                    color: "var(--text-muted, #94a3b8)",
+                  }}
+                >
+                  Showing your previous period
+                  {periodInfo ? ` (${periodInfo.label})` : ""} — including
+                  spending you already recorded. Claim your paycheck to start the
+                  new period.
+                  {activeExpenses.length === 0 && (
+                    <> No expenses found for this period in your records.</>
+                  )}
+                </p>
+              )}
               <div className="charts-grid">
-                {loading ? (
+                {loading || !dashboardDataReady ? (
                   <>
                     <ChartSkeleton />
                     <ChartSkeleton />
@@ -1401,6 +1502,21 @@ export default function HomePage() {
                   </>
                 )}
               </div>
+              {dashboardDataReady && expenses.length > 0 && salary > 0 && (
+                <div style={{ marginTop: 24 }}>
+                  <SpendingPredictions
+                    expenses={expenses}
+                    symbol={symbol}
+                    forecastDays={totalPeriodDays}
+                    isBimonthly={isBimonthly}
+                    payrollType={salaryInfo.payrollType}
+                    periodLabel={periodInfo?.label}
+                    periodBudget={salary}
+                    showKHR={salaryInfo.showKHR}
+                    khrRate={effectiveKhrRate}
+                  />
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1413,8 +1529,8 @@ export default function HomePage() {
                 <div className="header-brand">
                   <h1 className="header-title">🧮 Formula Plan</h1>
                   <p className="header-subtitle">
-                    Your 50/30/20 budget breakdown based on your configured
-                    salary
+                    50/30/20 budget plus habit forecasts for your pay period (
+                    {isBimonthly ? "~15 days per paycheck" : "full month"})
                   </p>
                 </div>
               </div>
@@ -1424,15 +1540,28 @@ export default function HomePage() {
               {loading ? (
                 <FormulaPlanSkeleton />
               ) : salary > 0 ? (
-                <PaycheckPlanPanel
-                  salary={salary}
-                  symbol={symbol}
-                  totalPeriodDays={totalPeriodDays}
-                  isBimonthly={isBimonthly}
-                  periodInfo={periodInfo}
-                  showKHR={salaryInfo.showKHR}
-                  khrRate={effectiveKhrRate}
-                />
+                <>
+                  <PaycheckPlanPanel
+                    salary={salary}
+                    symbol={symbol}
+                    totalPeriodDays={totalPeriodDays}
+                    isBimonthly={isBimonthly}
+                    periodInfo={periodInfo}
+                    showKHR={salaryInfo.showKHR}
+                    khrRate={effectiveKhrRate}
+                  />
+                  <SpendingPredictions
+                    expenses={expenses}
+                    symbol={symbol}
+                    forecastDays={totalPeriodDays}
+                    isBimonthly={isBimonthly}
+                    payrollType={salaryInfo.payrollType}
+                    periodLabel={periodInfo?.label}
+                    periodBudget={salary}
+                    showKHR={salaryInfo.showKHR}
+                    khrRate={effectiveKhrRate}
+                  />
+                </>
               ) : (
                 <div className="empty-state" style={{ marginTop: "40px" }}>
                   <div className="empty-state-icon">💼</div>
@@ -2217,7 +2346,7 @@ export default function HomePage() {
             activePeriodLabel={
               isBimonthly && periodInfo
                 ? periodInfo.label
-                : `${MONTHS[month]} ${year}`
+                : `${MONTHS[budgetMonth]} ${budgetYear}`
             }
             totalPeriodDays={totalPeriodDays}
             daysLeft={daysLeft}

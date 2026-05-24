@@ -4,6 +4,7 @@ const { rebuildSnapshot } = require('./PeriodSnapshotController');
 const {
     buildPeriodKey,
     getActivePayPeriod,
+    listUnclaimedPeriodKeys,
     periodLabelFor,
     periodMetaForDate,
     resolveTodayDate,
@@ -65,6 +66,15 @@ exports.claimSalary = async (req, res) => {
         const active = getActivePayPeriod(payrollType, today);
         const paycheck = paycheckAmount(salaryInfo.salary, payrollType);
 
+        const state = await UserPayrollState.findOne({ userId: req.user.id });
+        const lastClaimedPeriodKey = state?.lastClaimedPeriodKey || '';
+        const claimMeta = periodMetaForDate(payrollType, lastClaimedPeriodKey, today, active.periodKey);
+        if (!claimMeta.canClaim) {
+            return res.status(400).json({
+                message: claimMeta.noticeMessage || 'Salary claim is not available yet.',
+            });
+        }
+
         const viewYear = req.body.viewYear != null ? Number(req.body.viewYear) : active.year;
         const viewMonth = req.body.viewMonth != null ? Number(req.body.viewMonth) : active.month;
         const viewPeriod = req.body.viewBimonthlyPeriod || active.bimonthlyPeriod || 'A';
@@ -74,11 +84,18 @@ exports.claimSalary = async (req, res) => {
                 ? buildPeriodKey(viewYear, viewMonth, payrollType, viewPeriod)
                 : buildPeriodKey(viewYear, viewMonth, payrollType);
 
-        if (viewedPeriodKey !== active.periodKey) {
-            await rebuildSnapshot(viewedPeriodKey, req.user.id);
-        }
+        const periodsToClose = listUnclaimedPeriodKeys(
+            payrollType,
+            lastClaimedPeriodKey,
+            active.periodKey,
+        );
 
-        await rebuildSnapshot(active.periodKey, req.user.id);
+        const snapshotKeys = new Set(periodsToClose);
+        if (viewedPeriodKey) snapshotKeys.add(viewedPeriodKey);
+
+        for (const key of snapshotKeys) {
+            await rebuildSnapshot(key, req.user.id);
+        }
 
         await UserPayrollState.findOneAndUpdate(
             { userId: req.user.id },

@@ -768,6 +768,186 @@
   margin-bottom: 20px;
 }
 
+/* Spending habit predictions */
+.spending-predict-panel {
+  margin-top: 24px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+}
+
+.spending-predict-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.spending-predict-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 6px;
+}
+
+.spending-predict-sub {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin: 0;
+  max-width: 520px;
+}
+
+.spending-predict-total-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.spending-predict-total-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.spending-predict-total-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #a78bfa;
+}
+
+.spending-predict-total-khr {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.spending-predict-total-pct {
+  font-size: 0.78rem;
+  color: #94a3b8;
+}
+
+.spending-predict-buckets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.spending-predict-bucket {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.spending-predict-bucket strong {
+  font-size: 1rem;
+  color: var(--text-primary);
+}
+
+.spending-predict-bucket.needs {
+  border-color: rgba(59, 130, 246, 0.35);
+}
+.spending-predict-bucket.wants {
+  border-color: rgba(249, 115, 22, 0.35);
+}
+.spending-predict-bucket.savings {
+  border-color: rgba(236, 72, 153, 0.35);
+}
+
+.spending-predict-table-wrap {
+  overflow-x: auto;
+}
+
+.spending-predict-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.spending-predict-table th {
+  text-align: left;
+  padding: 10px 12px;
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.spending-predict-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+
+.spending-predict-habit-icon {
+  margin-right: 8px;
+}
+
+.spending-predict-habit-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-right: 8px;
+}
+
+.spending-predict-type {
+  display: inline-block;
+  font-size: 0.72rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.15);
+  color: var(--text-muted);
+}
+
+.spending-predict-type--needs {
+  background: rgba(59, 130, 246, 0.15);
+  color: #93c5fd;
+}
+.spending-predict-type--wants {
+  background: rgba(249, 115, 22, 0.15);
+  color: #fdba74;
+}
+.spending-predict-type--savings {
+  background: rgba(236, 72, 153, 0.15);
+  color: #f9a8d4;
+}
+
+.spending-predict-muted {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.spending-predict-forecast-cell strong {
+  color: #c4b5fd;
+}
+
+.spending-predict-footnote {
+  margin: 16px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.spending-predict-empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  border: 1px dashed var(--border-subtle);
+  border-radius: 8px;
+}
+
 /* Donut Chart */
 .donut-wrapper {
   display: flex;

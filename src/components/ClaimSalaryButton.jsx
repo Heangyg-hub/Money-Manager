@@ -191,12 +191,19 @@ export default function ClaimSalaryButton({
                   <h3 className="payroll-notif-card-title">
                     {fmtAmount(status.paycheck, symbol)}
                   </h3>
-                  {status.daysLeftInPeriod > 0 && (
+                  {(status.claimPeriodDaysLeft ?? status.daysLeftInPeriod) > 0 && (
                     <p className="payroll-notif-card-meta">
-                      Day {status.dayNumber} of {status.totalPeriodDays}
-                      {status.daysLeftInPeriod === 1
+                      Day {status.claimPeriodDayNumber ?? status.dayNumber} of{' '}
+                      {status.claimPeriodTotalDays ?? status.totalPeriodDays}
+                      {(status.claimPeriodDaysLeft ?? status.daysLeftInPeriod) === 1
                         ? ' · Last day of period'
-                        : ` · ${status.daysLeftInPeriod} days left`}
+                        : ` · ${status.claimPeriodDaysLeft ?? status.daysLeftInPeriod} days left`}
+                    </p>
+                  )}
+                  {status.skippedPeriodsCount > 1 && (
+                    <p className="payroll-notif-card-meta payroll-notif-card-meta--warn">
+                      {status.skippedPeriodsCount} missed paychecks — one claim
+                      catches you up to today
                     </p>
                   )}
                   <p className="payroll-notif-card-desc">

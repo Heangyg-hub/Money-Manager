@@ -100,6 +100,11 @@ function getBimonthlyPeriod(date = new Date()) {
     };
 }
 
+/** Dashboard period key month: Period A = calendar month; Period B = month of the 9th (end). */
+function anchorMonthForBimonthly(bp) {
+    return { year: bp.end.getFullYear(), month: bp.end.getMonth() };
+}
+
 /** Active pay period for today (calendar-accurate for bi-monthly). */
 function getActivePayPeriod(payrollType, date = new Date()) {
     const y = date.getFullYear();
@@ -107,11 +112,12 @@ function getActivePayPeriod(payrollType, date = new Date()) {
 
     if (payrollType === 'bimonthly') {
         const bp = getBimonthlyPeriod(date);
+        const anchor = anchorMonthForBimonthly(bp);
         return {
-            year: y,
-            month: m,
+            year: anchor.year,
+            month: anchor.month,
             bimonthlyPeriod: bp.period,
-            periodKey: buildPeriodKey(y, m, 'bimonthly', bp.period),
+            periodKey: buildPeriodKey(anchor.year, anchor.month, 'bimonthly', bp.period),
             periodLabel: bp.period === 'A' ? 'Period A (10th–24th)' : 'Period B (25th–9th)',
             periodStart: bp.start,
             periodEnd: bp.end,
@@ -161,7 +167,9 @@ function getNextPayPeriod(payrollType, date = new Date()) {
         };
 
         add(new Date(y, m, 10), 'A', y, m);
-        add(new Date(y, m, 25), 'B', y, m);
+        const bEndM = m === 11 ? 0 : m + 1;
+        const bEndY = m === 11 ? y + 1 : y;
+        add(new Date(y, m, 25), 'B', bEndY, bEndM);
         const nm = m === 11 ? 0 : m + 1;
         const ny = m === 11 ? y + 1 : y;
         add(new Date(ny, nm, 10), 'A', ny, nm);
@@ -205,6 +213,45 @@ function parsePeriodKey(periodKey) {
         return { year: Number(parts[0]), month: Number(parts[1]), isMonthly: true };
     }
     return null;
+}
+
+/** Next pay period key after `periodKey` (bi-monthly alternates A→B→A). */
+function nextPeriodKey(payrollType, periodKey) {
+    const p = parsePeriodKey(periodKey);
+    if (!p) return null;
+    if (payrollType === 'monthly' || p.isMonthly) {
+        const nm = p.month === 11 ? 0 : p.month + 1;
+        const ny = p.month === 11 ? p.year + 1 : p.year;
+        return buildPeriodKey(ny, nm, 'monthly');
+    }
+    if (p.bimonthlyPeriod === 'A') {
+        const nm = p.month === 11 ? 0 : p.month + 1;
+        const ny = p.month === 11 ? p.year + 1 : p.year;
+        return buildPeriodKey(ny, nm, 'bimonthly', 'B');
+    }
+    return buildPeriodKey(p.year, p.month, 'bimonthly', 'A');
+}
+
+/**
+ * Pay periods from (last claimed + 1) through calendar-active, inclusive.
+ * Used when user returns after skipping one or more paychecks.
+ */
+function listUnclaimedPeriodKeys(payrollType, lastClaimedPeriodKey, activePeriodKey) {
+    if (!activePeriodKey) return [];
+    if (!lastClaimedPeriodKey) return [activePeriodKey];
+
+    if (lastClaimedPeriodKey === activePeriodKey) return [];
+
+    const keys = [];
+    let cursor = nextPeriodKey(payrollType, lastClaimedPeriodKey);
+    let guard = 0;
+    while (cursor && guard < 60) {
+        keys.push(cursor);
+        if (cursor === activePeriodKey) break;
+        cursor = nextPeriodKey(payrollType, cursor);
+        guard += 1;
+    }
+    return keys;
 }
 
 function daysLeftInBounds(today, start, end, totalDays) {
@@ -268,9 +315,20 @@ function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriod
     const periodEnded = today > periodEnd;
     const viewingStale =
         !!viewedPeriodKey && viewedPeriodKey !== active.periodKey;
+    const viewingLastClaimed =
+        !!viewedPeriodKey &&
+        !!lastClaimedPeriodKey &&
+        viewedPeriodKey === lastClaimedPeriodKey;
 
     /** Claim only on pay day (period start) or after the period has fully ended — not mid-period. */
     const canClaim = unclaimed && (isPayDay || periodEnded);
+
+    const unclaimedPeriodKeys = listUnclaimedPeriodKeys(
+        payrollType,
+        lastClaimedPeriodKey,
+        active.periodKey,
+    );
+    const skippedPeriodsCount = unclaimedPeriodKeys.length;
 
     const nextPay = getNextPayPeriod(payrollType, date);
 
@@ -279,11 +337,14 @@ function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriod
 
     if (canClaim) {
         noticeType = 'claim_ready';
-        if (viewingStale) {
+        if (skippedPeriodsCount > 1) {
+            noticeMessage = `You missed ${skippedPeriodsCount} paychecks while away. Claim now to start ${active.periodLabel} fresh — skipped periods close without a new budget. Your dashboard stays on your last claimed period until then.`;
+        } else if (viewingStale && !viewingLastClaimed) {
             noticeMessage =
                 'You are viewing a past period. Claim to jump to the current pay period with a fresh budget.';
         } else if (isPayDay) {
-            noticeMessage = 'Pay day today — claim your paycheck to start this period at 0 spent.';
+            noticeMessage =
+                'Pay day today — claim your paycheck to start this period at 0 spent. Until you claim, the dashboard keeps your last claimed period.';
         } else if (periodEnded) {
             noticeMessage =
                 'This pay period has ended. Claim now to close it and start the current period fresh.';
@@ -305,6 +366,11 @@ function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriod
         noticeMessage = `Current pay period (${active.periodLabel}) has ${activeDaysLeft} day${activeDaysLeft === 1 ? '' : 's'} left. You are viewing a different period on the dashboard.`;
     }
 
+    const claimDayNumber = Math.min(
+        active.totalDays,
+        Math.max(1, active.totalDays - activeDaysLeft + 1),
+    );
+
     return {
         activePeriod: {
             year: active.year,
@@ -316,6 +382,10 @@ function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriod
             periodStart: periodStart.toISOString(),
             periodEnd: periodEnd.toISOString(),
         },
+        /** Period the user will start after claim (always calendar-active, not viewed). */
+        claimPeriodDayNumber: claimDayNumber,
+        claimPeriodTotalDays: active.totalDays,
+        claimPeriodDaysLeft: activeDaysLeft,
         nextPayPeriod: nextPay
             ? {
                   periodKey: nextPay.periodKey,
@@ -344,6 +414,8 @@ function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriod
         totalPeriodDays: viewedBounds ? viewedBounds.totalDays : active.totalDays,
         viewingStalePeriod: viewingStale,
         unclaimedCurrentPeriod: unclaimed,
+        skippedPeriodsCount,
+        unclaimedPeriodKeys,
     };
 }
 
@@ -355,13 +427,30 @@ function periodLabelFor(payrollType, year, month, bimonthlyPeriod) {
     return `${monthName} ${year}`;
 }
 
+function viewFromPeriodKey(periodKey) {
+    const parsed = parsePeriodKey(periodKey);
+    if (!parsed) return null;
+    if (parsed.isMonthly) {
+        return { year: parsed.year, month: parsed.month, bimonthlyPeriod: null };
+    }
+    return {
+        year: parsed.year,
+        month: parsed.month,
+        bimonthlyPeriod: parsed.bimonthlyPeriod || 'A',
+    };
+}
+
 module.exports = {
     buildPeriodKey,
     getActivePayPeriod,
     getPeriodBounds,
     getNextPayPeriod,
+    nextPeriodKey,
+    listUnclaimedPeriodKeys,
     periodMetaForDate,
     periodLabelFor,
+    parsePeriodKey,
+    viewFromPeriodKey,
     parseCalendarDateKey,
     resolveTodayDate,
 };
