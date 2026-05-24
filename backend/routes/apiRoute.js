@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { ExpenseController, SalaryController, CurrencyBankController, GoalController, PeriodSnapshotController, PayrollClaimController } = require('../controller/apiController');
+const { ExpenseController, SalaryController, CurrencyBankController, GoalController, PeriodSnapshotController, PayrollClaimController, StorageController } = require('../controller/apiController');
 const multer = require('multer');
 const path = require('path');
 const { protect } = require('../middleware/authMiddleware');
@@ -80,5 +80,8 @@ router.get('/report/periods', protect, PeriodSnapshotController.getPeriods);
 router.get('/report/periods/:periodKey', protect, PeriodSnapshotController.getPeriod);
 router.post('/report/rebuild', protect, PeriodSnapshotController.rebuildPeriod);
 router.get('/report/trend', protect, PeriodSnapshotController.getTrend);
+
+// storage usage (per user, 512 MB quota)
+router.get('/storage', protect, StorageController.getStorageUsage);
 
 module.exports = router;

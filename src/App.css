@@ -4861,6 +4861,100 @@
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* =============================================
+   SIDEBAR — STORAGE USAGE
+   ============================================= */
+
+.sidebar-storage {
+  margin: 0 12px 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.5);
+  border: 1px solid var(--border-subtle);
+}
+
+.sidebar-storage--collapsed {
+  margin: 0 auto 8px;
+  padding: 8px;
+  width: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sidebar-storage-icon {
+  font-size: 16px;
+  line-height: 1;
+  opacity: 0.85;
+}
+
+.sidebar-storage-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sidebar-storage-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.35;
+  min-width: 0;
+}
+
+.sidebar-storage-label strong {
+  color: #e2e8f0;
+  font-weight: 700;
+}
+
+.sidebar-storage-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  color: #64748b;
+  background: rgba(148, 163, 184, 0.15);
+  padding: 2px 8px;
+  border-radius: 999px;
+  line-height: 1.4;
+}
+
+.sidebar-storage-badge--warn {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.15);
+}
+
+.sidebar-storage-badge--full {
+  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.15);
+}
+
+.sidebar-storage-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  overflow: hidden;
+}
+
+.sidebar-storage-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6366f1, #8b5cf6);
+  transition: width 0.35s ease;
+}
+
+.sidebar-storage:has(.sidebar-storage-badge--warn) .sidebar-storage-bar-fill {
+  background: linear-gradient(90deg, #f59e0b, #f97316);
+}
+
+.sidebar-storage:has(.sidebar-storage-badge--full) .sidebar-storage-bar-fill {
+  background: linear-gradient(90deg, #ef4444, #dc2626);
+}
+
+.app-sidebar.sidebar-collapsed .sidebar-storage:not(.sidebar-storage--collapsed) {
+  display: none;
+}
+
+/* =============================================
    SIDEBAR — FOOTER / USER / LOGOUT / DIVIDER
    ============================================= */
 

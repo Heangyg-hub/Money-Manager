@@ -4,6 +4,7 @@ const CurrencyBankController = require('./CurrencyBankController');
 const GoalController = require('./GoalController');
 const PeriodSnapshotController = require('./PeriodSnapshotController');
 const PayrollClaimController = require('./PayrollClaimController');
+const StorageController = require('./StorageController');
 
 module.exports = {
     ExpenseController,
@@ -12,4 +13,5 @@ module.exports = {
     GoalController,
     PeriodSnapshotController,
     PayrollClaimController,
+    StorageController,
 };

@@ -3,6 +3,7 @@ import { APP_LOGO } from '../constants/branding';
 import { useAuth } from '../context/AuthContext';
 import ProfileModal from './ProfileModal';
 import ProfileAvatar from './ProfileAvatar';
+import SidebarStorage from './SidebarStorage';
 import {
   DashboardIcon,
   BankIcon,
@@ -88,6 +89,8 @@ export default function Sidebar({ activeView, setActiveView, user: userProp, isA
             </>
           )}
         </nav>
+
+        <SidebarStorage collapsed={collapsed} />
 
         {/* User profile + logout at bottom */}
         <div className="sidebar-footer">
