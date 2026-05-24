@@ -62,20 +62,12 @@ export default function Sidebar({ activeView, setActiveView, user: userProp, isA
   return (
     <>
       {/* ── Desktop / Tablet Sidebar ── */}
-      <aside className={`app-sidebar ${collapsed ? 'sidebar-collapsed' : ''}`}>
+      <div className={`sidebar-shell ${collapsed ? 'sidebar-shell--collapsed' : ''}`}>
+        <aside className={`app-sidebar ${collapsed ? 'sidebar-collapsed' : ''}`}>
         {/* Brand */}
         <div className="sidebar-brand">
           <img src={APP_LOGO} alt="Money Manager" className="sidebar-logo" />
         </div>
-
-        {/* Collapse toggle */}
-        <button
-          className="sidebar-collapse-btn"
-          onClick={() => setCollapsed(c => !c)}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          {collapsed ? '›' : '‹'}
-        </button>
 
         {/* Nav items */}
         <nav className="sidebar-menu">
@@ -142,6 +134,19 @@ export default function Sidebar({ activeView, setActiveView, user: userProp, isA
           </button>
         </div>
       </aside>
+
+        {/* Outside aside so overflow never clips the full circle */}
+        <button
+          type="button"
+          className="sidebar-collapse-btn"
+          onClick={() => setCollapsed((c) => !c)}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          {collapsed ? '›' : '‹'}
+        </button>
+      </div>
 
       {/* ── Mobile Bottom Navigation ── */}
       <nav className="mobile-bottom-nav">
