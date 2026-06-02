@@ -221,6 +221,127 @@ function ConfirmDialog({ message, onConfirm, onCancel }) {
   );
 }
 
+function formatEnteredAmount(amount, currency) {
+  const n = Number(amount);
+  const formatted = n.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return currency === "KHR" ? `${formatted} ៛` : `$${formatted}`;
+}
+
+/* ── Bank-style expense confirmation ── */
+function ExpenseConfirmDialog({
+  preview,
+  exchangeRate,
+  rateSourceLabel,
+  symbol,
+  salaryCurrency,
+  onConfirm,
+  onCancel,
+  confirming,
+}) {
+  const {
+    desc,
+    categoryIcon,
+    categoryLabel,
+    date,
+    originalAmount,
+    originalCurrency,
+    budgetAmount,
+    needsConversion,
+  } = preview;
+
+  return (
+    <div
+      className="confirm-overlay"
+      onClick={(e) => e.target === e.currentTarget && !confirming && onCancel()}
+    >
+      <div
+        className="confirm-dialog expense-confirm-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="expense-confirm-title"
+      >
+        <div className="expense-confirm-bank-badge" aria-hidden="true">
+          🏦
+        </div>
+        <div className="confirm-dialog-title" id="expense-confirm-title">
+          Confirm Transaction
+        </div>
+        <p className="expense-confirm-sub">
+          Review the amount and exchange rate before posting this expense.
+        </p>
+
+        <div className="expense-confirm-amount-block">
+          <span className="expense-confirm-amount-label">Amount</span>
+          <div className="expense-confirm-amount-value">
+            {formatEnteredAmount(originalAmount, originalCurrency)}
+          </div>
+          {needsConversion && (
+            <div className="expense-confirm-converted">
+              ≈ {fmtAmount(budgetAmount, symbol)} in budget (
+              {salaryCurrency})
+            </div>
+          )}
+        </div>
+
+        <div className="expense-confirm-details">
+          <div className="expense-confirm-row">
+            <span className="expense-confirm-row-label">Exchange rate</span>
+            <span className="expense-confirm-row-value">
+              1 {salaryCurrency === "KHR" ? "USD" : salaryCurrency} ={" "}
+              {exchangeRate.toLocaleString("en-US", {
+                maximumFractionDigits: 2,
+              })}{" "}
+              ៛
+            </span>
+          </div>
+          <div className="expense-confirm-row">
+            <span className="expense-confirm-row-label">Rate source</span>
+            <span className="expense-confirm-row-value">{rateSourceLabel}</span>
+          </div>
+          <div className="expense-confirm-row">
+            <span className="expense-confirm-row-label">Description</span>
+            <span className="expense-confirm-row-value">{desc}</span>
+          </div>
+          <div className="expense-confirm-row">
+            <span className="expense-confirm-row-label">Category</span>
+            <span className="expense-confirm-row-value">
+              {categoryIcon} {categoryLabel}
+            </span>
+          </div>
+          <div className="expense-confirm-row">
+            <span className="expense-confirm-row-label">Date</span>
+            <span className="expense-confirm-row-value">{fmtDate(date)}</span>
+          </div>
+        </div>
+
+        <div className="confirm-dialog-actions expense-confirm-actions">
+          <button
+            type="button"
+            className="btn-cancel"
+            onClick={onCancel}
+            disabled={confirming}
+            id="btn-cancel-expense-confirm"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn-confirm-expense"
+            onClick={onConfirm}
+            disabled={confirming}
+            id="btn-confirm-expense"
+          >
+            {confirming ? "⏳ Processing…" : "Confirm expense"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ── PaycheckPlanPanel ── */
 function PaycheckPlanPanel({
   salary,
@@ -546,6 +667,7 @@ export default function HomePage() {
     date: todayISO(),
   });
   const [adding, setAdding] = useState(false);
+  const [pendingExpenseConfirm, setPendingExpenseConfirm] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const { notifs, push } = useNotifications();
@@ -1004,27 +1126,18 @@ export default function HomePage() {
     }
   }
 
-  /* add expense */
-  async function handleAdd(e) {
-    e.preventDefault();
-    if (!form.desc.trim() || !form.amount || Number(form.amount) <= 0) {
-      push("Please fill all fields correctly.", "error");
-      return;
-    }
-    setAdding(true);
-    const cat = CATEGORIES.find((c) => c.id === form.category);
-
-    let finalAmount = Number(form.amount);
+  function buildExpensePayload(formData) {
+    const cat = CATEGORIES.find((c) => c.id === formData.category);
+    let finalAmount = Number(formData.amount);
     const effectiveRate = effectiveKhrRate;
 
-    if (form.currency === "KHR" && salaryInfo.currency === "USD") {
+    if (formData.currency === "KHR" && salaryInfo.currency === "USD") {
       finalAmount = finalAmount / effectiveRate;
-    } else if (form.currency === "USD" && salaryInfo.currency === "KHR") {
+    } else if (formData.currency === "USD" && salaryInfo.currency === "KHR") {
       finalAmount = finalAmount * effectiveRate;
     }
 
-    // Calculate period info for the backend reports
-    const expDate = new Date(form.date + "T00:00:00");
+    const expDate = new Date(formData.date + "T00:00:00");
     let expMonth = expDate.getMonth();
     let expYear = expDate.getFullYear();
     let expPeriodLabel = "";
@@ -1032,7 +1145,6 @@ export default function HomePage() {
     if (salaryInfo.payrollType === "bimonthly") {
       const p = getBimonthlyPeriod(expDate);
       expPeriodLabel = p.label;
-      // For Period B, it belongs to the month of the "end" date (the 9th)
       expMonth = p.end.getMonth();
       expYear = p.end.getFullYear();
     } else {
@@ -1041,20 +1153,52 @@ export default function HomePage() {
 
     const newExp = {
       id: Date.now(),
-      desc: form.desc.trim(),
+      desc: formData.desc.trim(),
       amount: finalAmount,
-      originalAmount: Number(form.amount),
-      originalCurrency: form.currency,
-      category: form.category,
-      categoryLabel: cat?.label || form.category,
+      originalAmount: Number(formData.amount),
+      originalCurrency: formData.currency,
+      category: formData.category,
+      categoryLabel: cat?.label || formData.category,
       categoryIcon: cat?.icon || "💸",
       type: cat?.type || "needs",
-      date: form.date,
-      // Stamping for reports
+      date: formData.date,
       month: expMonth,
       year: expYear,
       periodLabel: expPeriodLabel,
     };
+
+    const needsConversion = formData.currency !== salaryInfo.currency;
+
+    return {
+      newExp,
+      preview: {
+        desc: newExp.desc,
+        categoryIcon: newExp.categoryIcon,
+        categoryLabel: newExp.categoryLabel,
+        date: newExp.date,
+        originalAmount: newExp.originalAmount,
+        originalCurrency: newExp.originalCurrency,
+        budgetAmount: finalAmount,
+        needsConversion,
+      },
+    };
+  }
+
+  /* add expense — open bank-style confirmation first */
+  function handleAdd(e) {
+    e.preventDefault();
+    if (!form.desc.trim() || !form.amount || Number(form.amount) <= 0) {
+      push("Please fill all fields correctly.", "error");
+      return;
+    }
+    const { newExp, preview } = buildExpensePayload(form);
+    setPendingExpenseConfirm({ newExp, preview });
+  }
+
+  async function confirmAddExpense() {
+    if (!pendingExpenseConfirm) return;
+    setAdding(true);
+    const { newExp } = pendingExpenseConfirm;
 
     try {
       const res = await fetch("/api/expenses", {
@@ -1072,7 +1216,8 @@ export default function HomePage() {
         category: "groceries",
         date: todayISO(),
       });
-      setExpenseTab("list"); // switch back to list view after adding
+      setPendingExpenseConfirm(null);
+      setExpenseTab("list");
       push(
         `Added "${savedExp.desc}" — ${fmtAmount(savedExp.amount, symbol)}`,
         "success",
@@ -1222,6 +1367,23 @@ export default function HomePage() {
             message={`"${confirmDelete.desc}" — ${fmtAmount(confirmDelete.amount, symbol)}`}
             onConfirm={doDelete}
             onCancel={() => setConfirmDelete(null)}
+          />
+        )}
+
+        {pendingExpenseConfirm && (
+          <ExpenseConfirmDialog
+            preview={pendingExpenseConfirm.preview}
+            exchangeRate={effectiveKhrRate}
+            rateSourceLabel={
+              salaryInfo.useCustomRate && salaryInfo.customKhrRate > 0
+                ? "Custom business rate"
+                : "Live API rate"
+            }
+            symbol={symbol}
+            salaryCurrency={salaryInfo.currency || "USD"}
+            onConfirm={confirmAddExpense}
+            onCancel={() => !adding && setPendingExpenseConfirm(null)}
+            confirming={adding}
           />
         )}
 
@@ -2018,7 +2180,7 @@ export default function HomePage() {
                       id="btn-add-expense"
                       className={`btn-add-expense ${adding ? "loading" : ""}`}
                     >
-                      {adding ? "⏳ Adding…" : "+ Add Expense"}
+                      {adding ? "⏳ Adding…" : "+ Add Expense "}
                     </button>
                   </form>
                 </div>
