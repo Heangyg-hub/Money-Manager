@@ -1807,36 +1807,118 @@
 }
 
 /* ---- Expense confirm (bank-style) ---- */
+.expense-confirm-overlay {
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+}
+
 .expense-confirm-dialog {
-  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  max-width: 480px;
+  width: 100%;
+  max-height: min(92dvh, 720px);
+  padding: 0;
+  overflow: hidden;
+  margin: 0;
+}
+
+.expense-confirm-sheet-handle {
+  display: none;
+}
+
+.expense-confirm-header {
+  position: relative;
+  flex-shrink: 0;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.expense-confirm-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast);
+}
+
+.expense-confirm-close:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--border-subtle);
+}
+
+.expense-confirm-close:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.expense-confirm-header-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-right: 40px;
+}
+
+.expense-confirm-header .confirm-dialog-title {
+  margin-bottom: 4px;
 }
 
 .expense-confirm-bank-badge {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: rgba(59, 130, 246, 0.12);
   border: 1px solid rgba(59, 130, 246, 0.25);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 24px;
-  margin-bottom: 14px;
+  font-size: 22px;
+  flex-shrink: 0;
 }
 
 .expense-confirm-sub {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text-muted);
-  margin: 0 0 20px;
-  line-height: 1.5;
+  margin: 0;
+  line-height: 1.45;
+}
+
+.expense-confirm-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 16px 20px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.expense-confirm-footer {
+  flex-shrink: 0;
+  padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border-medium);
+  background: var(--bg-secondary);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.25);
 }
 
 .expense-confirm-amount-block {
   background: var(--bg-primary);
   border: 1px solid var(--border-medium);
   border-radius: var(--radius-md);
-  padding: 18px 16px;
-  margin-bottom: 16px;
+  padding: 16px 14px;
+  margin-bottom: 14px;
   text-align: center;
 }
 
@@ -1851,10 +1933,11 @@
 }
 
 .expense-confirm-amount-value {
-  font-size: 28px;
+  font-size: clamp(24px, 7vw, 32px);
   font-weight: 700;
   color: var(--text-primary);
   line-height: 1.2;
+  word-break: break-word;
 }
 
 .expense-confirm-converted {
@@ -1867,41 +1950,81 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-bottom: 22px;
-  padding: 14px 12px;
+  margin-bottom: 14px;
+  padding: 12px;
   border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid var(--border-subtle);
 }
 
 .expense-confirm-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(88px, 38%) 1fr;
+  align-items: start;
+  gap: 8px 12px;
   font-size: 13px;
 }
 
 .expense-confirm-row-label {
   color: var(--text-muted);
-  flex-shrink: 0;
 }
 
 .expense-confirm-row-value {
   color: var(--text-primary);
   font-weight: 600;
   text-align: right;
+  word-break: break-word;
+}
+
+.expense-confirm-row-value--wrap {
+  overflow-wrap: anywhere;
+}
+
+.expense-confirm-row-value--category {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.expense-confirm-bucket-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-medium);
+  color: var(--text-secondary);
+}
+
+.expense-confirm-bucket-tag--needs {
+  border-color: rgba(59, 130, 246, 0.45);
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.1);
+}
+
+.expense-confirm-bucket-tag--wants {
+  border-color: rgba(249, 115, 22, 0.45);
+  color: #fdba74;
+  background: rgba(249, 115, 22, 0.1);
+}
+
+.expense-confirm-bucket-tag--savings {
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.1);
 }
 
 .expense-confirm-actions {
-  flex-direction: column-reverse;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .expense-confirm-actions .btn-cancel,
 .expense-confirm-actions .btn-confirm-expense {
   width: 100%;
   justify-content: center;
-  padding: 12px 18px;
+  padding: 13px 18px;
   font-size: 14px;
 }
 
@@ -1924,8 +2047,279 @@
 }
 
 .btn-confirm-expense:disabled {
-  opacity: 0.65;
+  opacity: 0.55;
   cursor: not-allowed;
+  background: var(--border-medium);
+  box-shadow: none;
+}
+
+.expense-funding-blocked-note {
+  margin: 12px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fca5a5;
+  line-height: 1.45;
+}
+
+.expense-confirm-negative {
+  color: #f87171;
+}
+
+.expense-funding-warning {
+  margin-bottom: 4px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.expense-funding-warning--needs {
+  border-color: rgba(59, 130, 246, 0.45);
+  background: rgba(59, 130, 246, 0.08);
+}
+
+.expense-funding-warning--wants {
+  border-color: rgba(249, 115, 22, 0.45);
+  background: rgba(249, 115, 22, 0.08);
+}
+
+.expense-funding-warning--savings {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.expense-funding-warning-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fbbf24;
+  margin-bottom: 8px;
+}
+
+.expense-funding-warning--needs .expense-funding-warning-title {
+  color: #93c5fd;
+}
+
+.expense-funding-warning--wants .expense-funding-warning-title {
+  color: #fdba74;
+}
+
+.expense-funding-warning--savings .expense-funding-warning-title {
+  color: #6ee7b7;
+}
+
+.expense-funding-warning-text,
+.expense-funding-warning-sub,
+.expense-funding-warning-hint {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin: 0 0 8px;
+}
+
+.expense-funding-warning-sub {
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.expense-funding-warning-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.expense-funding-warning-text strong {
+  color: #fcd34d;
+  font-weight: 700;
+}
+
+.expense-funding-warning--needs .expense-funding-warning-text strong {
+  color: #bfdbfe;
+}
+
+.expense-funding-warning--wants .expense-funding-warning-text strong {
+  color: #fed7aa;
+}
+
+.expense-funding-warning--savings .expense-funding-warning-text strong {
+  color: #a7f3d0;
+}
+
+.expense-funding-suggestions {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.expense-funding-suggestion {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border-subtle);
+}
+
+.expense-funding-suggestion--primary {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.expense-funding-suggestion--needs {
+  border-left: 3px solid var(--color-needs, #3b82f6);
+}
+
+.expense-funding-suggestion--wants {
+  border-left: 3px solid var(--color-wants, #f97316);
+}
+
+.expense-funding-suggestion--savings {
+  border-left: 3px solid var(--color-savings, #10b981);
+}
+
+.expense-funding-suggestion-name {
+  min-width: 0;
+}
+
+.expense-funding-suggestion-icon {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.expense-funding-suggestion-body {
+  min-width: 0;
+}
+
+.expense-funding-suggestion-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.expense-funding-suggestion-amount {
+  font-size: 12px;
+  font-weight: 700;
+  color: #34d399;
+  white-space: nowrap;
+}
+
+.expense-funding-suggestion-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 0;
+  line-height: 1.45;
+}
+
+.btn-expense-go-bank {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(59, 130, 246, 0.5);
+  background: rgba(59, 130, 246, 0.12);
+  color: #93c5fd;
+  font-family: var(--font-family);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-expense-go-bank:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.22);
+  color: #bfdbfe;
+}
+
+.btn-expense-go-bank:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Tablet+: centered card */
+@media (min-width: 640px) {
+  .expense-confirm-overlay {
+    align-items: center;
+    padding: 20px 16px;
+  }
+
+  .expense-confirm-dialog {
+    border-radius: var(--radius-lg);
+    max-height: min(88vh, 720px);
+  }
+
+  .expense-confirm-sheet-handle {
+    display: none;
+  }
+}
+
+/* Mobile: bottom sheet */
+@media (max-width: 639px) {
+  .expense-confirm-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .expense-confirm-dialog {
+    max-width: 100%;
+    max-height: 94dvh;
+    border-radius: 16px 16px 0 0;
+    border-bottom: none;
+  }
+
+  .expense-confirm-sheet-handle {
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 10px auto 0;
+    border-radius: 999px;
+    background: var(--border-medium);
+    flex-shrink: 0;
+  }
+
+  .expense-confirm-header {
+    padding-top: 8px;
+  }
+
+  .expense-confirm-body {
+    padding: 14px 16px;
+  }
+
+  .expense-confirm-footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .expense-confirm-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .expense-confirm-row-value {
+    text-align: left;
+  }
+
+  .expense-confirm-row-value--category {
+    align-items: flex-start;
+  }
+
+  .expense-funding-suggestion {
+    padding: 10px 8px;
+  }
+
+  .expense-funding-suggestion-hint {
+    font-size: 11px;
+  }
 }
 
 @keyframes fadeIn {

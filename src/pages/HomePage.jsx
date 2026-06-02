@@ -36,6 +36,12 @@ import {
   resolveBudgetPeriodView,
 } from "../utils/payPeriod";
 import SpendingPredictions from "../components/SpendingPredictions";
+import {
+  analyzeExpenseAffordability,
+  computeWalletBalances,
+  envelopeLeftover,
+  BUDGET_BUCKET_META,
+} from "../utils/expenseAffordability";
 
 /* ── helpers ── */
 const MONTHS = [
@@ -72,13 +78,6 @@ function fmtDate(str) {
 function todayISO() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-/** Envelope leftover after spend and deposits; negative when over budget. */
-function envelopeLeftover(allocated, spent, depositedThisPeriod = 0) {
-  const budgetDelta = allocated - spent;
-  if (budgetDelta < 0) return budgetDelta;
-  return budgetDelta - Math.max(0, depositedThisPeriod || 0);
 }
 
 /** Local calendar date key (no UTC shift). */
@@ -233,12 +232,14 @@ function formatEnteredAmount(amount, currency) {
 /* ── Bank-style expense confirmation ── */
 function ExpenseConfirmDialog({
   preview,
+  fundingCheck,
   exchangeRate,
   rateSourceLabel,
   symbol,
   salaryCurrency,
   onConfirm,
   onCancel,
+  onGoToBank,
   confirming,
 }) {
   const {
@@ -250,11 +251,17 @@ function ExpenseConfirmDialog({
     originalCurrency,
     budgetAmount,
     needsConversion,
+    budgetBucket,
+    budgetBucketLabel,
   } = preview;
+
+  const showFundingWarning =
+    fundingCheck && !fundingCheck.affordable && fundingCheck.shortfall > 0;
+  const canConfirmExpense = fundingCheck?.canConfirm !== false;
 
   return (
     <div
-      className="confirm-overlay"
+      className="confirm-overlay expense-confirm-overlay"
       onClick={(e) => e.target === e.currentTarget && !confirming && onCancel()}
     >
       <div
@@ -263,79 +270,209 @@ function ExpenseConfirmDialog({
         aria-modal="true"
         aria-labelledby="expense-confirm-title"
       >
-        <div className="expense-confirm-bank-badge" aria-hidden="true">
-          🏦
-        </div>
-        <div className="confirm-dialog-title" id="expense-confirm-title">
-          Confirm Transaction
-        </div>
-        <p className="expense-confirm-sub">
-          Review the amount and exchange rate before posting this expense.
-        </p>
+        <div className="expense-confirm-sheet-handle" aria-hidden="true" />
 
-        <div className="expense-confirm-amount-block">
-          <span className="expense-confirm-amount-label">Amount</span>
-          <div className="expense-confirm-amount-value">
-            {formatEnteredAmount(originalAmount, originalCurrency)}
+        <div className="expense-confirm-header">
+          <button
+            type="button"
+            className="expense-confirm-close"
+            onClick={onCancel}
+            disabled={confirming}
+            aria-label="Close"
+          >
+            ✕
+          </button>
+          <div className="expense-confirm-header-main">
+            <div className="expense-confirm-bank-badge" aria-hidden="true">
+              🏦
+            </div>
+            <div>
+              <div className="confirm-dialog-title" id="expense-confirm-title">
+                Confirm Transaction
+              </div>
+              <p className="expense-confirm-sub">
+                Review amount and rate before posting.
+              </p>
+            </div>
           </div>
-          {needsConversion && (
-            <div className="expense-confirm-converted">
-              ≈ {fmtAmount(budgetAmount, symbol)} in budget (
-              {salaryCurrency})
+        </div>
+
+        <div className="expense-confirm-body">
+          <div className="expense-confirm-amount-block">
+            <span className="expense-confirm-amount-label">Amount</span>
+            <div className="expense-confirm-amount-value">
+              {formatEnteredAmount(originalAmount, originalCurrency)}
+            </div>
+            {needsConversion && (
+              <div className="expense-confirm-converted">
+                ≈ {fmtAmount(budgetAmount, symbol)} in budget ({salaryCurrency})
+              </div>
+            )}
+          </div>
+
+          <div className="expense-confirm-details">
+            <div className="expense-confirm-row">
+              <span className="expense-confirm-row-label">Exchange rate</span>
+              <span className="expense-confirm-row-value">
+                1 {salaryCurrency === "KHR" ? "USD" : salaryCurrency} ={" "}
+                {exchangeRate.toLocaleString("en-US", {
+                  maximumFractionDigits: 2,
+                })}{" "}
+                ៛
+              </span>
+            </div>
+            <div className="expense-confirm-row">
+              <span className="expense-confirm-row-label">Rate source</span>
+              <span className="expense-confirm-row-value">{rateSourceLabel}</span>
+            </div>
+            <div className="expense-confirm-row">
+              <span className="expense-confirm-row-label">Description</span>
+              <span className="expense-confirm-row-value expense-confirm-row-value--wrap">
+                {desc}
+              </span>
+            </div>
+            <div className="expense-confirm-row">
+              <span className="expense-confirm-row-label">Category</span>
+              <span className="expense-confirm-row-value expense-confirm-row-value--category">
+                <span>
+                  {categoryIcon} {categoryLabel}
+                </span>
+                {budgetBucketLabel && (
+                  <span
+                    className={`expense-confirm-bucket-tag expense-confirm-bucket-tag--${budgetBucket || "needs"}`}
+                  >
+                    {budgetBucketLabel} wallet
+                  </span>
+                )}
+              </span>
+            </div>
+            <div className="expense-confirm-row">
+              <span className="expense-confirm-row-label">Date</span>
+              <span className="expense-confirm-row-value">{fmtDate(date)}</span>
+            </div>
+            {fundingCheck && (
+              <div className="expense-confirm-row">
+                <span className="expense-confirm-row-label">
+                  {fundingCheck.expenseTypeLabel} leftover
+                </span>
+                <span
+                  className={`expense-confirm-row-value ${fundingCheck.envelopeLeft < 0 ? "expense-confirm-negative" : ""}`}
+                >
+                  {fmtAmount(fundingCheck.envelopeLeft, symbol)}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {showFundingWarning && (
+            <div
+              className={`expense-funding-warning expense-funding-warning--${fundingCheck.expenseAccent || fundingCheck.expenseType}`}
+              role="alert"
+            >
+              <div className="expense-funding-warning-title">
+                Not enough in {fundingCheck.expenseTypeLabel}
+              </div>
+              <p className="expense-funding-warning-text">
+                This <strong>{fundingCheck.expenseTypeLabel}</strong> expense is{" "}
+                <strong>{fmtAmount(budgetAmount, symbol)}</strong>. Your{" "}
+                {fundingCheck.expenseTypeLabel} envelope has{" "}
+                <strong>
+                  {fmtAmount(Math.max(0, fundingCheck.envelopeLeft), symbol)}
+                </strong>{" "}
+                left — you need{" "}
+                <strong>{fmtAmount(fundingCheck.shortfall, symbol)}</strong> more.
+              </p>
+              {fundingCheck.suggestions.length > 0 ? (
+                <>
+                  <p className="expense-funding-warning-sub">
+                    {fundingCheck.fundingHeadline}
+                  </p>
+                  <p className="expense-funding-warning-hint">
+                    {fundingCheck.fundingSubline}
+                  </p>
+                  <ul className="expense-funding-suggestions">
+                    {fundingCheck.suggestions.map((s, idx) => (
+                      <li
+                        key={`${s.kind}-${s.category}`}
+                        className={`expense-funding-suggestion expense-funding-suggestion--${s.category}${idx === 0 ? " expense-funding-suggestion--primary" : ""}`}
+                      >
+                        <img
+                          src={s.iconSrc}
+                          alt=""
+                          className="expense-funding-suggestion-icon"
+                          draggable={false}
+                        />
+                        <div className="expense-funding-suggestion-body">
+                          <div className="expense-funding-suggestion-title">
+                            <span className="expense-funding-suggestion-name">
+                              Currency Bank · {s.label}
+                            </span>
+                            <span className="expense-funding-suggestion-amount">
+                              {fmtAmount(s.available, symbol)}
+                            </span>
+                          </div>
+                          <p className="expense-funding-suggestion-hint">
+                            {s.hint}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p className="expense-funding-warning-hint">
+                  {fundingCheck.fundingSubline} Lower this amount or wait for the
+                  next paycheck period.
+                </p>
+              )}
+              {onGoToBank && (
+                <button
+                  type="button"
+                  className="btn-expense-go-bank"
+                  onClick={onGoToBank}
+                  disabled={confirming}
+                >
+                  Open {fundingCheck.expenseTypeLabel} in Currency Bank
+                </button>
+              )}
+              <p className="expense-funding-blocked-note">
+                This expense cannot be confirmed until your {fundingCheck.expenseTypeLabel}{" "}
+                envelope has enough left.
+              </p>
             </div>
           )}
         </div>
 
-        <div className="expense-confirm-details">
-          <div className="expense-confirm-row">
-            <span className="expense-confirm-row-label">Exchange rate</span>
-            <span className="expense-confirm-row-value">
-              1 {salaryCurrency === "KHR" ? "USD" : salaryCurrency} ={" "}
-              {exchangeRate.toLocaleString("en-US", {
-                maximumFractionDigits: 2,
-              })}{" "}
-              ៛
-            </span>
+        <div className="expense-confirm-footer">
+          <div className="confirm-dialog-actions expense-confirm-actions">
+            <button
+              type="button"
+              className="btn-confirm-expense"
+              onClick={onConfirm}
+              disabled={confirming || !canConfirmExpense}
+              id="btn-confirm-expense"
+              title={
+                canConfirmExpense
+                  ? undefined
+                  : fundingCheck?.blockReason || "Not enough budget for this expense"
+              }
+            >
+              {confirming
+                ? "⏳ Processing…"
+                : canConfirmExpense
+                  ? "Confirm expense"
+                  : "Not enough budget"}
+            </button>
+            <button
+              type="button"
+              className="btn-cancel"
+              onClick={onCancel}
+              disabled={confirming}
+              id="btn-cancel-expense-confirm"
+            >
+              Cancel
+            </button>
           </div>
-          <div className="expense-confirm-row">
-            <span className="expense-confirm-row-label">Rate source</span>
-            <span className="expense-confirm-row-value">{rateSourceLabel}</span>
-          </div>
-          <div className="expense-confirm-row">
-            <span className="expense-confirm-row-label">Description</span>
-            <span className="expense-confirm-row-value">{desc}</span>
-          </div>
-          <div className="expense-confirm-row">
-            <span className="expense-confirm-row-label">Category</span>
-            <span className="expense-confirm-row-value">
-              {categoryIcon} {categoryLabel}
-            </span>
-          </div>
-          <div className="expense-confirm-row">
-            <span className="expense-confirm-row-label">Date</span>
-            <span className="expense-confirm-row-value">{fmtDate(date)}</span>
-          </div>
-        </div>
-
-        <div className="confirm-dialog-actions expense-confirm-actions">
-          <button
-            type="button"
-            className="btn-cancel"
-            onClick={onCancel}
-            disabled={confirming}
-            id="btn-cancel-expense-confirm"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="btn-confirm-expense"
-            onClick={onConfirm}
-            disabled={confirming}
-            id="btn-confirm-expense"
-          >
-            {confirming ? "⏳ Processing…" : "Confirm expense"}
-          </button>
         </div>
       </div>
     </div>
@@ -1071,6 +1208,11 @@ export default function HomePage() {
     availableLeftoverByCategory.wants +
     availableLeftoverByCategory.savings;
 
+  const walletBalances = useMemo(
+    () => computeWalletBalances(bankEntries),
+    [bankEntries],
+  );
+
   /** Summary bar remaining: never exceed grossUnspent so cross-category overspending
    *  is correctly reflected even when individual envelopes still show leftover. */
   const dashboardRemaining =
@@ -1180,6 +1322,8 @@ export default function HomePage() {
         originalCurrency: newExp.originalCurrency,
         budgetAmount: finalAmount,
         needsConversion,
+        budgetBucket: newExp.type,
+        budgetBucketLabel: BUDGET_BUCKET_META[newExp.type]?.label || newExp.type,
       },
     };
   }
@@ -1192,13 +1336,34 @@ export default function HomePage() {
       return;
     }
     const { newExp, preview } = buildExpensePayload(form);
-    setPendingExpenseConfirm({ newExp, preview });
+    const fundingCheck = analyzeExpenseAffordability({
+      expenseType: newExp.type,
+      budgetAmount: preview.budgetAmount,
+      allocated,
+      spent,
+      periodDeposits,
+      walletBalances,
+    });
+    setPendingExpenseConfirm({ newExp, preview, fundingCheck });
+  }
+
+  function goToCurrencyBankFromConfirm() {
+    setPendingExpenseConfirm(null);
+    setActiveView("bank");
   }
 
   async function confirmAddExpense() {
     if (!pendingExpenseConfirm) return;
+    const { newExp, fundingCheck } = pendingExpenseConfirm;
+    if (fundingCheck && fundingCheck.canConfirm === false) {
+      push(
+        fundingCheck.blockReason ||
+          "Not enough budget left in this category for this expense.",
+        "error",
+      );
+      return;
+    }
     setAdding(true);
-    const { newExp } = pendingExpenseConfirm;
 
     try {
       const res = await fetch("/api/expenses", {
@@ -1373,6 +1538,7 @@ export default function HomePage() {
         {pendingExpenseConfirm && (
           <ExpenseConfirmDialog
             preview={pendingExpenseConfirm.preview}
+            fundingCheck={pendingExpenseConfirm.fundingCheck}
             exchangeRate={effectiveKhrRate}
             rateSourceLabel={
               salaryInfo.useCustomRate && salaryInfo.customKhrRate > 0
@@ -1383,6 +1549,7 @@ export default function HomePage() {
             salaryCurrency={salaryInfo.currency || "USD"}
             onConfirm={confirmAddExpense}
             onCancel={() => !adding && setPendingExpenseConfirm(null)}
+            onGoToBank={goToCurrencyBankFromConfirm}
             confirming={adding}
           />
         )}
