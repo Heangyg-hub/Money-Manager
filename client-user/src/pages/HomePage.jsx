@@ -3,12 +3,12 @@ import SalarySetup, { getBimonthlyPeriod } from "../components/SalarySetup";
 import ClaimSalaryButton from "../components/ClaimSalaryButton";
 import { DonutChart, WeeklyBarChart } from "../components/Charts";
 import CATEGORIES from "../components/categories";
-import Sidebar from "../components/Sidebar";
+import Sidebar from "@shared/components/Sidebar";
+import SidebarStorage from "../components/SidebarStorage";
 import CurrencyBankPage from "./CurrencyBankPage";
 import GoalsView from "../components/GoalsView";
 import ReportsPage from "./ReportsPage";
-import AdminUsersPage from "./AdminUsersPage";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "@shared/context/AuthContext";
 import {
   BudgetCardSkeleton,
   ChartSkeleton,
@@ -29,7 +29,7 @@ import {
   getCachedQuota,
   getOfflineKhrRate,
 } from "../utils/exchangeRateCache";
-import { APP_LOGO } from "../constants/branding";
+import { APP_LOGO } from "@shared/constants/branding";
 import {
   filterExpensesForPeriod,
   getActivePayPeriod,
@@ -701,9 +701,10 @@ export default function HomePage() {
   const [expenseDayFilterKey, setExpenseDayFilterKey] = useState(null);
   const [expensePage, setExpensePage] = useState(1);
   const [expensePageSize, setExpensePageSize] = useState(10);
-  const [activeView, setActiveView] = useState(
-    () => localStorage.getItem("activeView") || "dashboard",
-  );
+  const [activeView, setActiveView] = useState(() => {
+    const saved = localStorage.getItem("activeView");
+    return saved && saved !== "admin" ? saved : "dashboard";
+  });
   const [hideSalary, setHideSalary] = useState(
     () => localStorage.getItem("hideSalary") === "true",
   );
@@ -711,12 +712,6 @@ export default function HomePage() {
   useEffect(() => {
     localStorage.setItem("activeView", activeView);
   }, [activeView]);
-
-  useEffect(() => {
-    if (activeView === "admin" && !isAdmin) {
-      setActiveView("dashboard");
-    }
-  }, [activeView, isAdmin]);
 
   useEffect(() => {
     localStorage.setItem("hideSalary", hideSalary);
@@ -1513,7 +1508,13 @@ export default function HomePage() {
 
   return (
     <div className="app-container">
-      <Sidebar activeView={activeView} setActiveView={setActiveView} user={user} isAdmin={isAdmin} onLogout={logout} onResetData={handleResetData} />
+      <Sidebar
+        activeView={activeView}
+        setActiveView={setActiveView}
+        user={user}
+        onLogout={logout}
+        renderExtra={(collapsed) => <SidebarStorage collapsed={collapsed} />}
+      />
 
       <div className="main-content">
         {/* NOTIFICATIONS */}
@@ -2749,11 +2750,6 @@ export default function HomePage() {
             khrRate={salaryInfo.khrRate}
             pushNotification={push}
           />
-        )}
-
-        {/* ADMIN VIEW */}
-        {activeView === "admin" && isAdmin && (
-          <AdminUsersPage />
         )}
       </div>
     </div>

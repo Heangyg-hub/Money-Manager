@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useAuth } from '../context/AuthContext';
-import ProfileAvatar from '../components/ProfileAvatar';
+import { useAuth } from '@shared/context/AuthContext';
+import ProfileAvatar from '@shared/components/ProfileAvatar';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
 

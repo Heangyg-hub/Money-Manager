@@ -1,6 +1,6 @@
 import './App.css';
-import { AuthProvider, useAuth } from './context/AuthContext';
-import LoginPage from './pages/LoginPage';
+import { AuthProvider, useAuth } from '@shared/context/AuthContext';
+import LoginPage from '@shared/pages/LoginPage';
 import HomePage from './pages/HomePage';
 
 function AppInner() {

@@ -200,6 +200,9 @@ const deleteUser = async (req, res) => {
 // POST /api/auth/seed-admin  (one-time setup — creates first admin if none exists)
 const seedAdmin = async (req, res) => {
   try {
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(403).json({ message: 'Seed route is disabled in production.' });
+    }
     const count = await User.countDocuments({ role: 'admin' });
     if (count > 0) return res.status(409).json({ message: 'Admin already exists.' });
 

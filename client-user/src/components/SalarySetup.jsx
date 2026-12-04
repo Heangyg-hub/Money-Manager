@@ -5,7 +5,7 @@ import {
   getOfflineKhrRate,
   OFFLINE_KHR_RATES,
 } from "../utils/exchangeRateCache";
-import { APP_LOGO } from "../constants/branding";
+import { APP_LOGO } from "@shared/constants/branding";
 
 const CURRENCIES = [
   { code: "USD", symbol: "$", name: "US Dollar" },

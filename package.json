@@ -3,12 +3,21 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "workspaces": [
+    "client-user",
+    "client-admin"
+  ],
   "scripts": {
-    "dev": "vite",
-    "dev:all": "concurrently -n \"backend,frontend\" -c \"yellow,cyan\" \"npm run server\" \"npm run dev\"",
-    "build": "vite build",
-    "lint": "eslint .",
-    "preview": "vite preview",
+    "dev": "npm --workspace client-user run dev",
+    "dev:user": "npm --workspace client-user run dev",
+    "dev:admin": "npm --workspace client-admin run dev",
+    "dev:all": "concurrently -n \"backend,user,admin\" -c \"yellow,cyan,magenta\" \"npm run server\" \"npm run dev:user\" \"npm run dev:admin\"",
+    "build": "npm --workspace client-user run build && npm --workspace client-admin run build",
+    "build:user": "npm --workspace client-user run build",
+    "build:admin": "npm --workspace client-admin run build",
+    "lint": "eslint client-user client-admin shared",
+    "preview:user": "npm --workspace client-user run preview",
+    "preview:admin": "npm --workspace client-admin run preview",
     "server": "cd backend && npm run dev"
   },
   "dependencies": {

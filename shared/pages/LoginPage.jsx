@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { APP_LOGO } from '../constants/branding';
 
-export default function LoginPage() {
+export default function LoginPage({
+  eyebrow = 'Personal finance',
+  title = 'My Finance Manager',
+  subtitle = 'Sign in to track spending, salary & goals',
+  footerText = 'Contact your administrator to get an account',
+} = {}) {
   const { login } = useAuth();
   const [rememberMe, setRememberMe] = useState(() => {
     return localStorage.getItem('remember_me') === 'true';
@@ -59,9 +64,9 @@ export default function LoginPage() {
             <div className="login-logo-glow" aria-hidden="true" />
             <img src={APP_LOGO} alt="" className="login-logo-img" />
           </div>
-          <p className="login-eyebrow">Personal finance</p>
-          <h1 className="login-title">My Finance Manager</h1>
-          <p className="login-subtitle">Sign in to track spending, salary &amp; goals</p>
+          <p className="login-eyebrow">{eyebrow}</p>
+          <h1 className="login-title">{title}</h1>
+          <p className="login-subtitle">{subtitle}</p>
         </header>
 
         <div className="login-divider" aria-hidden="true">
@@ -174,7 +179,7 @@ export default function LoginPage() {
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>
           </svg>
-          Contact your administrator to get an account
+          {footerText}
         </p>
       </div>
     </div>

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '@shared/context/AuthContext';
 import {
   STORAGE_LIMIT_MB,
   formatStorageBytes,
   formatStoragePercent,
-} from '../utils/formatStorage';
+} from '@shared/utils/formatStorage';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
 const REFRESH_MS = 5 * 60 * 1000;

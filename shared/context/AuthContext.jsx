@@ -41,7 +41,7 @@ function normalizeUser(raw) {
   };
 }
 
-export function AuthProvider({ children }) {
+export function AuthProvider({ children, requireAdmin = false }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(readStoredToken);
   const [loading, setLoading] = useState(true);
@@ -72,10 +72,16 @@ export function AuthProvider({ children }) {
         if (!r.ok) throw new Error('invalid');
         return r.json();
       })
-      .then((u) => setUser(normalizeUser(u)))
+      .then((u) => {
+        const normalized = normalizeUser(u);
+        if (requireAdmin && normalized?.role !== 'admin') {
+          throw new Error('admin_required');
+        }
+        setUser(normalized);
+      })
       .catch(() => logout())
       .finally(() => setLoading(false));
-  }, [token, logout]);
+  }, [token, logout, requireAdmin]);
 
   // While the app is open, sign out when the daily session window ends
   useEffect(() => {
@@ -106,13 +112,18 @@ export function AuthProvider({ children }) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || 'Login failed');
 
+    const normalized = normalizeUser(data.user);
+    if (requireAdmin && normalized?.role !== 'admin') {
+      throw new Error('Administrator access required. Please sign in with an admin account.');
+    }
+
     const expiresAt = data.expiresAt ?? Date.now() + 24 * 60 * 60 * 1000;
     localStorage.setItem(TOKEN_KEY, data.token);
     localStorage.setItem(EXPIRES_KEY, String(expiresAt));
 
     setToken(data.token);
-    setUser(normalizeUser(data.user));
-    return normalizeUser(data.user);
+    setUser(normalized);
+    return normalized;
   };
 
   const refreshUser = useCallback(async () => {
