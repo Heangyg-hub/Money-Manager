@@ -1,0 +1,964 @@
+/* =============================================
+   CURRENCY BANK PAGE
+   ============================================= */
+
+.bank-page {
+  max-width: 1000px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-bottom: 32px;
+}
+
+/* ── Page Header ── */
+.bank-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.bank-page-header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.bank-page-icon {
+  font-size: 42px;
+  line-height: 1;
+  filter: drop-shadow(0 0 12px rgba(16, 185, 129, 0.5));
+  animation: bankPulse 3s ease-in-out infinite;
+}
+
+@keyframes bankPulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 12px rgba(16, 185, 129, 0.5));
+  }
+  50% {
+    filter: drop-shadow(0 0 22px rgba(16, 185, 129, 0.9));
+  }
+}
+
+.bank-page-title {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 0 0 4px;
+  letter-spacing: -0.5px;
+}
+
+.bank-page-subtitle {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+/* ── Total Saved glowing card ── */
+.bank-total-card {
+  background: linear-gradient(
+    135deg,
+    rgba(16, 185, 129, 0.12),
+    rgba(5, 150, 105, 0.08)
+  );
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  border-radius: var(--radius-lg);
+  padding: 20px 28px;
+  text-align: right;
+  box-shadow:
+    0 0 32px rgba(16, 185, 129, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  position: relative;
+  overflow: hidden;
+  min-width: 180px;
+}
+
+.bank-total-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 80% 20%,
+    rgba(16, 185, 129, 0.15) 0%,
+    transparent 60%
+  );
+  pointer-events: none;
+}
+
+.bank-total-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #10b981;
+  margin-bottom: 6px;
+}
+
+.bank-total-amount {
+  font-size: 28px;
+  font-weight: 800;
+  color: #34d399;
+  letter-spacing: -1px;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.bank-total-khr {
+  font-size: 13px;
+  color: #6ee7b7;
+  margin-bottom: 4px;
+}
+
+.bank-total-count {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ── How It Works explainer ── */
+.bank-explainer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 18px 24px;
+  flex-wrap: wrap;
+}
+
+.bank-explainer-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: 1;
+  min-width: 150px;
+}
+
+.bank-explainer-item strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: block;
+  margin-bottom: 2px;
+}
+
+.bank-explainer-item p {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.bank-explainer-num {
+  width: 28px;
+  height: 28px;
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: white;
+  font-size: 13px;
+  font-weight: 800;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+}
+
+.bank-explainer-arrow {
+  font-size: 20px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  align-self: center;
+}
+
+/* ── Mini sparkline chart ── */
+.bank-sparkline-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 18px 24px;
+}
+
+.bank-sparkline-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 14px;
+}
+
+.bank-sparkline-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  height: 88px;
+}
+
+.bank-sparkline-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+
+.bank-sparkline-bar {
+  width: 100%;
+  max-width: 48px;
+  background: linear-gradient(180deg, #34d399, #10b981);
+  border-radius: 4px 4px 0 0;
+  transition: height 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.3);
+  cursor: default;
+}
+
+.bank-sparkline-bar:hover {
+  background: linear-gradient(180deg, #6ee7b7, #34d399);
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.5);
+}
+
+.bank-sparkline-label {
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 64px;
+  text-align: center;
+}
+
+/* ── Tab switcher ── */
+.bank-tab-row {
+  display: flex;
+  background: var(--bg-input);
+  border-radius: var(--radius-sm);
+  padding: 4px;
+  gap: 4px;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.bank-tab-row::-webkit-scrollbar {
+  height: 6px;
+}
+
+.bank-tab-row::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.4);
+  border-radius: 999px;
+}
+
+.bank-tab-row::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.bank-tab-btn {
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  padding: 9px 20px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  font-family: var(--font-family);
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.bank-tab-btn.active {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.bank-tab-btn:hover:not(.active) {
+  color: var(--text-secondary);
+}
+
+/* ── Deposit form card ── */
+.bank-form-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 28px 32px;
+  max-width: 600px;
+  box-shadow: var(--shadow-sm);
+}
+
+.bank-form-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 22px;
+}
+
+/* ── Amount deposit hint ── */
+.bank-calc-hint {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  padding: 8px 12px;
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.2);
+  border-radius: var(--radius-sm);
+}
+
+/* ── History card ── */
+.bank-history-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.bank-history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.bank-history-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* ── Responsive: tablet ── */
+@media (max-width: 1023px) and (min-width: 640px) {
+  .bank-page-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .bank-total-card {
+    text-align: left;
+  }
+
+  .bank-explainer {
+    gap: 12px;
+  }
+
+  .bank-tab-row {
+    width: 100%;
+  }
+
+  .bank-tab-btn {
+    flex: 1;
+    text-align: center;
+  }
+}
+
+/* ── Responsive: mobile ── */
+@media (max-width: 639px) {
+  .bank-page {
+    gap: 16px;
+  }
+
+  .bank-page-header {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .bank-page-icon {
+    font-size: 32px;
+  }
+
+  .bank-page-title {
+    font-size: 20px;
+  }
+
+  .bank-total-card {
+    text-align: left;
+    padding: 14px 18px;
+  }
+
+  .bank-total-amount {
+    font-size: 22px;
+  }
+
+  .bank-explainer {
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .bank-explainer-arrow {
+    transform: rotate(90deg);
+    align-self: flex-start;
+    margin-left: 14px;
+  }
+
+  .bank-sparkline-bars {
+    gap: 6px;
+  }
+
+  .bank-sparkline-label {
+    font-size: 9px;
+  }
+
+  .bank-tab-row {
+    width: 100%;
+  }
+
+  .bank-tab-btn {
+    flex: 1;
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+
+  .bank-form-card {
+    padding: 18px 16px;
+  }
+}
+
+/* =============================================
+   LEFTOVER PANEL — per-category breakdown
+   ============================================= */
+
+.bank-leftover-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.bank-leftover-header {
+  padding: 18px 24px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.04), transparent);
+}
+
+.bank-leftover-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.bank-leftover-period-tag {
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(16, 185, 129, 0.12);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+}
+
+.bank-leftover-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* 3-column grid */
+.bank-leftover-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.bank-leftover-card {
+  padding: 20px 20px 16px;
+  border-right: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bank-leftover-card:last-child {
+  border-right: none;
+}
+
+.bank-leftover-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bank-leftover-card-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bank-leftover-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.55px;
+  line-height: 1.2;
+}
+
+.bank-leftover-card-target {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+}
+
+.bank-leftover-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+/* mini progress bar */
+.bank-leftover-progress-track {
+  height: 4px;
+  background: var(--border-subtle);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.bank-leftover-progress-fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  transition: width 0.4s ease;
+}
+
+/* allocated / spent / leftover row */
+.bank-leftover-row {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.bank-leftover-card-sublabel {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.bank-leftover-card-val {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.bank-leftover-highlight {
+  color: #34d399 !important;
+}
+
+.bank-leftover-highlight.bank-leftover-over {
+  color: var(--color-danger) !important;
+}
+
+.bank-leftover-card--over {
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.bank-leftover-unspent-zero {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* Quick deposit button */
+.bank-quick-deposit-btn {
+  width: 100%;
+  padding: 8px 12px;
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px dashed rgba(16, 185, 129, 0.35);
+  border-radius: var(--radius-sm);
+  color: #10b981;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-family);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bank-quick-deposit-btn:hover {
+  background: rgba(16, 185, 129, 0.15);
+  border-color: #10b981;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.2);
+}
+
+/* Over-budget badge */
+.bank-over-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  text-align: center;
+}
+
+/* Total leftover footer */
+.bank-leftover-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.06), transparent);
+}
+
+.bank-leftover-total-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bank-leftover-total-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.bank-leftover-total-khr {
+  font-size: 12px;
+  color: #d4a843;
+  font-weight: 600;
+}
+
+.bank-leftover-total-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.bank-leftover-total-amount {
+  font-size: 22px;
+  font-weight: 800;
+  color: #34d399;
+  letter-spacing: -0.5px;
+}
+
+.bank-deposit-all-btn {
+  padding: 9px 20px;
+  background: linear-gradient(135deg, #10b981, #059669);
+  border: none;
+  border-radius: var(--radius-sm);
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: var(--font-family);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+}
+
+.bank-deposit-all-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.45);
+}
+
+/* ── Responsive: tablet ── */
+@media (max-width: 1023px) and (min-width: 640px) {
+  .bank-leftover-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .bank-leftover-card:nth-child(2) {
+    border-right: none;
+  }
+
+  .bank-leftover-card:nth-child(3) {
+    border-right: none;
+    border-top: 1px solid var(--border-subtle);
+  }
+}
+
+/* ── Responsive: mobile ── */
+@media (max-width: 639px) {
+  .bank-leftover-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .bank-leftover-card {
+    border-right: none;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .bank-leftover-card:last-child {
+    border-bottom: none;
+  }
+
+  .bank-leftover-row {
+    gap: 8px;
+  }
+
+  .bank-leftover-card-val {
+    font-size: 12px;
+  }
+
+  .bank-leftover-total {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px 16px;
+  }
+
+  .bank-leftover-total-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .bank-deposit-all-btn {
+    padding: 9px 14px;
+    font-size: 12px;
+  }
+}
+
+/* =============================================
+   DASHBOARD LEFTOVER BADGE
+   ============================================= */
+
+.section-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.dashboard-leftover-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  border-radius: var(--radius-full);
+  font-size: 13px;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.1);
+}
+
+.dashboard-leftover-badge .leftover-label {
+  font-weight: 600;
+  color: var(--text-primary);
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+}
+
+.dashboard-leftover-badge .leftover-amount {
+  font-weight: 800;
+  color: #10b981;
+}
+
+.dashboard-leftover-badge .leftover-khr {
+  font-weight: 600;
+  color: #d4a843;
+  font-size: 12px;
+  margin-left: 2px;
+}
+
+/* =============================================
+   CURRENCY BANK — MOBILE BANKING LAYOUT
+   ============================================= */
+
+.bank-mobile-seg-tabs,
+.bank-mobile-hero,
+.bank-mobile-avail-tag {
+  display: none;
+}
+
+.bank-mobile-section {
+  display: contents;
+}
+
+@media (max-width: 639px) {
+  .bank-page .bank-total-card,
+  .bank-page .bank-page-subtitle {
+    display: none;
+  }
+
+  .bank-page .bank-page-header {
+    margin-bottom: 0;
+  }
+
+  .bank-mobile-section[data-mobile-active="false"],
+  .bank-mobile-hero[data-mobile-active="false"] {
+    display: none;
+  }
+
+  .bank-mobile-section[data-mobile-active="true"] {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* Segmented tab bar (Balance | Leftover | Activity) */
+  .bank-mobile-seg-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 4px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+  }
+
+  .bank-mobile-seg-btn {
+    padding: 9px 8px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--font-family);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .bank-mobile-seg-btn.active {
+    background: var(--color-needs);
+    color: #fff;
+    box-shadow: 0 2px 10px rgba(99, 102, 241, 0.35);
+  }
+
+  /* Hero card: Donut left + Dual-currency pills right */
+  .bank-mobile-hero {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.14), rgba(16, 185, 129, 0.08));
+    border: 1px solid var(--border-subtle);
+    border-radius: 18px;
+  }
+
+  .bank-mobile-donut-wrap {
+    position: relative;
+    width: 92px;
+    height: 92px;
+    flex-shrink: 0;
+  }
+
+  .bank-mobile-donut-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .bank-mobile-donut-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .bank-mobile-donut-icon {
+    font-size: 18px;
+    line-height: 1;
+  }
+
+  .bank-mobile-donut-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-top: 2px;
+  }
+
+  .bank-mobile-currency-pills {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .bank-mobile-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  }
+
+  .bank-mobile-pill-val {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .bank-mobile-pill-code {
+    flex-shrink: 0;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    background: rgba(99, 102, 241, 0.18);
+    color: #a5b4fc;
+  }
+
+  .bank-mobile-pill-code--khr {
+    background: rgba(212, 168, 67, 0.18);
+    color: #fbbf24;
+  }
+
+  /* Banking-style wallet cards on mobile */
+  .bank-page .paycheck-plan-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-bottom: 0 !important;
+  }
+
+  .bank-page .paycheck-bucket {
+    border-radius: 16px;
+    padding: 14px 16px;
+  }
+
+  .bank-mobile-avail-tag {
+    display: block;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+  }
+}
+

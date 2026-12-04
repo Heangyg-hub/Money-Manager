@@ -1,9 +1,7 @@
-/** Client-side cache for ExchangeRate-API to reduce quota usage. */
+/** Client-side cache for Cambodia MEF official exchange-rate API. */
 
-const RATE_CACHE_KEY = "exr_live_rate_v1";
-const QUOTA_CACHE_KEY = "exr_quota_v1";
+const RATE_CACHE_KEY = "mef_live_rate_v1";
 const RATE_TTL_MS = 24 * 60 * 60 * 1000;
-const QUOTA_TTL_MS = 24 * 60 * 60 * 1000;
 
 export const OFFLINE_KHR_RATES = {
   USD: 4000,
@@ -19,10 +17,6 @@ export const OFFLINE_KHR_RATES = {
   KHR: 1,
 };
 
-function getApiKey() {
-  return import.meta.env.VITE_EXCHANGE_RATE_API || "f587536d6b66bdd60f392b38";
-}
-
 function readJson(key) {
   try {
     const raw = localStorage.getItem(key);
@@ -36,7 +30,7 @@ function writeJson(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    /* ignore quota / private mode */
+    /* ignore cache write errors / private mode */
   }
 }
 
@@ -49,12 +43,7 @@ export function isRateCacheStale(entry, ttlMs = RATE_TTL_MS) {
   return Date.now() - entry.fetchedAt > ttlMs;
 }
 
-export function isQuotaCacheStale(entry, ttlMs = QUOTA_TTL_MS) {
-  if (!entry?.fetchedAt) return true;
-  return Date.now() - entry.fetchedAt > ttlMs;
-}
-
-/** @returns {{ rate: number, currency: string, fetchedAt: number } | null} */
+/** @returns {{ rate: number, currency: string, fetchedAt: number, validDate?: string | null } | null} */
 export function getCachedLiveRate(currency) {
   if (!currency || currency === "KHR") return null;
   const all = readJson(RATE_CACHE_KEY) || {};
@@ -63,21 +52,12 @@ export function getCachedLiveRate(currency) {
   return entry;
 }
 
-function saveCachedLiveRate(currency, rate) {
+function saveCachedLiveRate(currency, rate, meta = {}) {
   const all = readJson(RATE_CACHE_KEY) || {};
-  all[currency] = { rate, currency, fetchedAt: Date.now() };
+  const entry = { rate, currency, fetchedAt: Date.now(), ...meta };
+  all[currency] = entry;
   writeJson(RATE_CACHE_KEY, all);
-}
-
-/** @returns {{ remaining: number, total: number, refreshDay: number, fetchedAt: number } | null} */
-export function getCachedQuota() {
-  const entry = readJson(QUOTA_CACHE_KEY);
-  if (!entry?.remaining && entry?.remaining !== 0) return null;
   return entry;
-}
-
-function saveCachedQuota(quota) {
-  writeJson(QUOTA_CACHE_KEY, { ...quota, fetchedAt: Date.now() });
 }
 
 export function formatRateAge(fetchedAt) {
@@ -92,8 +72,8 @@ export function formatRateAge(fetchedAt) {
 }
 
 /**
- * Fetch live KHR rate for a base currency. Uses 24h cache unless force=true.
- * @returns {{ rate: number, fetchedAt: number, fromCache: boolean }}
+ * Fetch live KHR rate for a base currency from Cambodia MEF API. Uses 24h cache unless force=true.
+ * @returns {Promise<{ rate: number, fetchedAt: number, validDate?: string | null, fromCache: boolean }>}
  */
 export async function fetchLiveKhrRate(currency, { force = false } = {}) {
   if (!currency || currency === "KHR") {
@@ -102,55 +82,49 @@ export async function fetchLiveKhrRate(currency, { force = false } = {}) {
 
   const cached = getCachedLiveRate(currency);
   if (!force && cached && !isRateCacheStale(cached)) {
-    return { rate: cached.rate, fetchedAt: cached.fetchedAt, fromCache: true };
-  }
-
-  const apiKey = getApiKey();
-  const res = await fetch(
-    `https://v6.exchangerate-api.com/v6/${apiKey}/latest/${currency}`,
-  );
-  const data = await res.json();
-  const rate = data?.conversion_rates?.KHR;
-  if (rate) {
-    saveCachedLiveRate(currency, rate);
-    return { rate, fetchedAt: Date.now(), fromCache: false };
-  }
-
-  if (cached?.rate) {
-    return { rate: cached.rate, fetchedAt: cached.fetchedAt, fromCache: true };
-  }
-
-  const fallback = getOfflineKhrRate(currency);
-  return { rate: fallback, fetchedAt: Date.now(), fromCache: true };
-}
-
-/**
- * Fetch API quota. Uses 24h cache unless force=true. Counts against quota.
- * @returns {{ remaining: number, total: number, refreshDay: number, fetchedAt: number } | null}
- */
-export async function fetchApiQuota({ force = false } = {}) {
-  const cached = getCachedQuota();
-  if (!force && cached && !isQuotaCacheStale(cached)) {
-    return cached;
+    return {
+      rate: cached.rate,
+      fetchedAt: cached.fetchedAt,
+      validDate: cached.validDate ?? null,
+      fromCache: true,
+    };
   }
 
   try {
-    const apiKey = getApiKey();
-    const res = await fetch(`https://v6.exchangerate-api.com/v6/${apiKey}/quota`);
-    const data = await res.json();
-    if (data?.result === "success") {
-      const quota = {
-        remaining: data.requests_remaining,
-        total: data.plan_quota,
-        refreshDay: data.refresh_day_of_month,
-        fetchedAt: Date.now(),
-      };
-      saveCachedQuota(quota);
-      return quota;
+    const res = await fetch(
+      `https://data.mef.gov.kh/api/v1/realtime-api/exchange-rate?currency_id=${encodeURIComponent(currency)}`,
+    );
+    if (res.ok) {
+      const json = await res.json();
+      const entry = json?.data;
+      const unit = Number(entry?.unit) || 1;
+      const rawRate = Number(entry?.average ?? entry?.bid ?? entry?.ask);
+      const rate = Number.isFinite(rawRate) && rawRate > 0 ? rawRate / unit : null;
+      if (rate) {
+        const saved = saveCachedLiveRate(currency, rate, {
+          validDate: entry?.valid_date ?? null,
+        });
+        return {
+          rate: saved.rate,
+          fetchedAt: saved.fetchedAt,
+          validDate: saved.validDate,
+          fromCache: false,
+        };
+      }
     }
   } catch (e) {
-    console.error("Failed to fetch API quota", e);
+    console.error("Failed to fetch MEF exchange rate", e);
   }
 
-  return cached;
+  if (cached?.rate) {
+    return {
+      rate: cached.rate,
+      fetchedAt: cached.fetchedAt,
+      validDate: cached.validDate ?? null,
+      fromCache: true,
+    };
+  }
+
+  const fallback = getOfflineKhrRate(currency);
+  return { rate: fallback, fetchedAt: Date.now(), validDate: null, fromCache: true };
 }

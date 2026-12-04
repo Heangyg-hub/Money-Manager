@@ -3,6 +3,7 @@ const router = express.Router();
 const { ExpenseController, SalaryController, CurrencyBankController, GoalController, PeriodSnapshotController, PayrollClaimController, StorageController } = require('../controller/apiController');
 const multer = require('multer');
 const path = require('path');
+const fs = require('fs');
 const { protect } = require('../middleware/authMiddleware');
 
 const { put } = require('@vercel/blob');
@@ -12,9 +13,11 @@ const memoryStorage = multer.memoryStorage();
 const memoryUpload = multer({ storage: memoryStorage });
 
 // 2. Disk Storage (for Local Development)
+const uploadDir = path.join(__dirname, '..', 'public', 'uploads');
 const diskStorage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, 'public/uploads/');
+    fs.mkdirSync(uploadDir, { recursive: true });
+    cb(null, uploadDir);
   },
   filename: (req, file, cb) => {
     cb(null, Date.now() + path.extname(file.originalname));

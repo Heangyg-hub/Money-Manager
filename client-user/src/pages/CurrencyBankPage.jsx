@@ -960,12 +960,26 @@ export default function CurrencyBankPage({
     }
   }
 
+  /* mobile segmented view state */
+  const [mobileSection, setMobileSection] = useState("balance");
+
   /* sparkline */
   const last6 = [...normalizedEntries]
     .filter((e) => (e.transactionType || "deposit") === "deposit")
     .slice(0, 6)
     .reverse();
   const maxAmt = Math.max(...last6.map((e) => e.amount), 1);
+
+  /* mobile hero donut segments */
+  const effectiveKhrRate = khrRate > 0 ? khrRate : 4000;
+  const donutSegments = [
+    { id: "needs", value: Math.max(0, safeWalletBalances.needs || 0), color: "var(--color-needs)" },
+    { id: "wants", value: Math.max(0, safeWalletBalances.wants || 0), color: "var(--color-wants)" },
+    { id: "savings", value: Math.max(0, safeWalletBalances.savings || 0), color: "var(--color-savings)" },
+  ];
+  const donutTotal = donutSegments.reduce((s, seg) => s + seg.value, 0);
+  const donutCircumference = 2 * Math.PI * 38;
+  let donutOffset = 0;
 
   return (
     <div className="bank-page">
@@ -1032,84 +1046,192 @@ export default function CurrencyBankPage({
         </div>
       </div>
 
-      {loading ? (
-        <BankWalletGridSkeleton />
-      ) : (
-        <div className="paycheck-plan-grid" style={{ marginBottom: 16 }}>
-          {WALLET_CATEGORIES.map((cat) => (
-            <div
-              key={cat.id}
-              className={`paycheck-bucket ${cat.id === "needs" ? "needs" : cat.id === "wants" ? "wants" : "savings"}`}
-            >
-              <div className="paycheck-bucket-top">
-                <div className="paycheck-bucket-head-text">
-                  <span className="paycheck-bucket-title">{cat.label}</span>
-                  <span className="paycheck-bucket-target">Wallet</span>
-                </div>
-                <span className="paycheck-bucket-emoji">
-                  {cat.iconSrc ? (
-                    <img
-                      src={cat.iconSrc}
-                      alt=""
-                      className="paycheck-bucket-icon-img"
-                      draggable={false}
-                    />
-                  ) : null}
-                </span>
-              </div>
-              <div className="paycheck-bucket-bottom">
-                <div className="paycheck-bucket-amount-col">
-                  <div className="paycheck-bucket-amount">
-                    {fmtAmount(
-                      Math.max(0, safeWalletBalances[cat.id] || 0),
-                      symbol,
-                    )}
+      {/* MOBILE SEGMENTED TABS (< 640px) */}
+      <div className="bank-mobile-seg-tabs" role="tablist" aria-label="Bank sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileSection === "balance"}
+          className={`bank-mobile-seg-btn ${mobileSection === "balance" ? "active" : ""}`}
+          onClick={() => setMobileSection("balance")}
+        >
+          Balance
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileSection === "leftover"}
+          className={`bank-mobile-seg-btn ${mobileSection === "leftover" ? "active" : ""}`}
+          onClick={() => setMobileSection("leftover")}
+        >
+          Leftover
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileSection === "activity"}
+          className={`bank-mobile-seg-btn ${mobileSection === "activity" ? "active" : ""}`}
+          onClick={() => setMobileSection("activity")}
+        >
+          Activity
+        </button>
+      </div>
+
+      {/* MOBILE HERO: DONUT + DUAL-CURRENCY PILLS (< 640px) */}
+      <div
+        className="bank-mobile-hero"
+        data-mobile-active={mobileSection === "balance" ? "true" : "false"}
+      >
+        <div className="bank-mobile-donut-wrap">
+          <svg viewBox="0 0 100 100" className="bank-mobile-donut-svg" aria-hidden="true">
+            <circle
+              cx="50"
+              cy="50"
+              r="38"
+              fill="none"
+              stroke="rgba(255,255,255,0.08)"
+              strokeWidth="12"
+            />
+            {donutTotal > 0 &&
+              donutSegments.map((seg) => {
+                if (seg.value <= 0) return null;
+                const dash = (seg.value / donutTotal) * donutCircumference;
+                const currentOffset = donutOffset;
+                donutOffset += dash;
+                return (
+                  <circle
+                    key={seg.id}
+                    cx="50"
+                    cy="50"
+                    r="38"
+                    fill="none"
+                    stroke={seg.color}
+                    strokeWidth="12"
+                    strokeDasharray={`${dash} ${donutCircumference - dash}`}
+                    strokeDashoffset={-currentOffset}
+                    strokeLinecap="butt"
+                    transform="rotate(-90 50 50)"
+                  />
+                );
+              })}
+          </svg>
+          <div className="bank-mobile-donut-center">
+            <span className="bank-mobile-donut-icon">🏦</span>
+            <span className="bank-mobile-donut-label">Total</span>
+          </div>
+        </div>
+
+        <div className="bank-mobile-currency-pills">
+          <div className="bank-mobile-pill">
+            <span className="bank-mobile-pill-val">
+              {loading ? "…" : fmtAmount(totalDeposited, symbol)}
+            </span>
+            <span className="bank-mobile-pill-code">{currency}</span>
+          </div>
+          <div className="bank-mobile-pill bank-mobile-pill--khr">
+            <span className="bank-mobile-pill-val">
+              {loading
+                ? "…"
+                : currency === "KHR"
+                  ? `${(totalDeposited / effectiveKhrRate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`
+                  : fmtKHR(totalDeposited, effectiveKhrRate)}
+            </span>
+            <span className="bank-mobile-pill-code bank-mobile-pill-code--khr">
+              {currency === "KHR" ? "USD" : "KHR"}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div
+        className="bank-mobile-section"
+        data-mobile-active={mobileSection === "balance" ? "true" : "false"}
+      >
+        {loading ? (
+          <BankWalletGridSkeleton />
+        ) : (
+          <div className="paycheck-plan-grid" style={{ marginBottom: 16 }}>
+            {WALLET_CATEGORIES.map((cat) => {
+              const bal = Math.max(0, safeWalletBalances[cat.id] || 0);
+              return (
+                <div
+                  key={cat.id}
+                  className={`paycheck-bucket ${cat.id === "needs" ? "needs" : cat.id === "wants" ? "wants" : "savings"}`}
+                >
+                  <div className="paycheck-bucket-top">
+                    <div className="paycheck-bucket-head-text">
+                      <span className="paycheck-bucket-title">{cat.label}</span>
+                      <span className="paycheck-bucket-target">Wallet</span>
+                    </div>
+                    <span className="paycheck-bucket-emoji">
+                      {cat.iconSrc ? (
+                        <img
+                          src={cat.iconSrc}
+                          alt=""
+                          className="paycheck-bucket-icon-img"
+                          draggable={false}
+                        />
+                      ) : null}
+                    </span>
                   </div>
-                  {showKHR && khrRate > 0 && (
-                    <div className="paycheck-bucket-khr paycheck-bucket-khr--wallet">
-                      {fmtKHR(
-                        Math.max(0, safeWalletBalances[cat.id] || 0),
-                        khrRate,
+                  <div className="paycheck-bucket-bottom">
+                    <div className="paycheck-bucket-amount-col">
+                      <span className="bank-mobile-avail-tag">Available</span>
+                      <div className="paycheck-bucket-amount">
+                        {fmtAmount(bal, symbol)}
+                      </div>
+                      {showKHR && khrRate > 0 && (
+                        <div className="paycheck-bucket-khr paycheck-bucket-khr--wallet">
+                          {fmtKHR(bal, khrRate)}
+                        </div>
                       )}
                     </div>
-                  )}
+                    <button
+                      type="button"
+                      className="paycheck-bucket-add-btn"
+                      aria-label={`Add from bank to Current Period Leftover — ${cat.label}`}
+                      title="Add from bank to Current Period Leftover"
+                      disabled={loading || bal <= 0}
+                      onClick={() => setEnvelopeReturnCat(cat)}
+                    >
+                      +
+                    </button>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  className="paycheck-bucket-add-btn"
-                  aria-label={`Add from bank to Current Period Leftover — ${cat.label}`}
-                  title="Add from bank to Current Period Leftover"
-                  disabled={
-                    loading || (safeWalletBalances[cat.id] || 0) <= 0
-                  }
-                  onClick={() => setEnvelopeReturnCat(cat)}
-                >
-                  +
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       {/* LEFTOVER SUMMARY PANEL */}
-      <LeftoverPanel
-        allocated={allocated}
-        spent={spent}
-        remaining={remaining}
-        salary={salary}
-        symbol={symbol}
-        showKHR={showKHR}
-        khrRate={khrRate}
-        periodInfo={periodInfo}
-        isBimonthly={isBimonthly}
-        availableByCategory={currentPeriodAvailableByCategory}
-        periodDepositedTotal={periodDepositedTotal}
-        periodDepositedByCategory={periodDepositedByCategory}
-        onQuickDeposit={handleQuickDeposit}
-        onDepositAll={handleDepositAllLeftover}
-        depositAllBusy={saving}
-      />
+      <div
+        className="bank-mobile-section"
+        data-mobile-active={mobileSection === "leftover" ? "true" : "false"}
+      >
+        <LeftoverPanel
+          allocated={allocated}
+          spent={spent}
+          remaining={remaining}
+          salary={salary}
+          symbol={symbol}
+          showKHR={showKHR}
+          khrRate={khrRate}
+          periodInfo={periodInfo}
+          isBimonthly={isBimonthly}
+          availableByCategory={currentPeriodAvailableByCategory}
+          periodDepositedTotal={periodDepositedTotal}
+          periodDepositedByCategory={periodDepositedByCategory}
+          onQuickDeposit={handleQuickDeposit}
+          onDepositAll={handleDepositAllLeftover}
+          depositAllBusy={saving}
+        />
+      </div>
+
+      <div
+        className="bank-mobile-section"
+        data-mobile-active={mobileSection === "activity" ? "true" : "false"}
+      >
 
      
       {/* TABS */}
@@ -1682,6 +1804,7 @@ export default function CurrencyBankPage({
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }

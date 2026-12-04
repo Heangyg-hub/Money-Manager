@@ -31,12 +31,21 @@ export default function Sidebar({
   onLogout,
   items = DEFAULT_USER_ITEMS,
   renderExtra,
+  renderProfileSettings,
+  hideMobileBottomNav = false,
+  profileTriggerRef,
   brandBadge,
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const { user: authUser, updateProfile, refreshUser } = useAuth();
   const user = authUser ?? userProp;
+
+  const hasOverflowMobileNav = items.length > 4;
+  const primaryMobileItems = hasOverflowMobileNav ? items.slice(0, 4) : items;
+  const overflowMobileItems = hasOverflowMobileNav ? items.slice(4) : [];
+  const isOverflowActive = overflowMobileItems.some((item) => item.id === activeView);
 
   const displayName = user?.displayName || user?.username || 'User';
   const roleLabel = user?.role === 'admin' ? 'Administrator' : 'Member';
@@ -87,6 +96,7 @@ export default function Sidebar({
           <div className="sidebar-footer">
             <button
               type="button"
+              ref={profileTriggerRef}
               className="sidebar-profile-card"
               onClick={openProfile}
               title={collapsed ? `${displayName} · ${roleLabel}` : 'Edit profile'}
@@ -110,6 +120,8 @@ export default function Sidebar({
               user={user}
               onSave={updateProfile}
               onRefresh={refreshUser}
+              renderSettings={renderProfileSettings}
+              onLogout={hideMobileBottomNav ? onLogout : undefined}
             />
 
             <button
@@ -138,23 +150,94 @@ export default function Sidebar({
       </div>
 
       {/* ── Mobile Bottom Navigation ── */}
-      <nav className="mobile-bottom-nav">
-        {items.map((item) => (
+      {!hideMobileBottomNav && (
+        <>
+          <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+        {primaryMobileItems.map((item) => (
           <button
             key={item.id}
+            type="button"
             className={`mobile-nav-btn ${activeView === item.id ? 'active' : ''}`}
-            onClick={() => setActiveView(item.id)}
+            onClick={() => {
+              setActiveView(item.id);
+              setMoreOpen(false);
+            }}
           >
             <span className="mobile-nav-icon">{item.icon}</span>
             <span className="mobile-nav-label">{item.mobileLabel || item.label}</span>
           </button>
         ))}
 
-        <button className="mobile-nav-btn" onClick={onLogout}>
-          <span className="mobile-nav-icon"><LogoutIcon size={22} /></span>
-          <span className="mobile-nav-label">Logout</span>
+        <button
+          type="button"
+          className={`mobile-nav-btn ${moreOpen || isOverflowActive ? 'active' : ''}`}
+          onClick={() => setMoreOpen((prev) => !prev)}
+          aria-expanded={moreOpen}
+        >
+          <span className="mobile-nav-icon">⋯</span>
+          <span className="mobile-nav-label">More</span>
         </button>
       </nav>
+
+      {/* ── Mobile "More" Slide-up Sheet ── */}
+      {moreOpen && (
+        <div
+          className="mobile-more-backdrop"
+          onClick={(e) => e.target === e.currentTarget && setMoreOpen(false)}
+        >
+          <div className="mobile-more-sheet" role="dialog" aria-label="More options">
+            <div className="mobile-more-handle" />
+            <button
+              type="button"
+              className="mobile-more-profile"
+              onClick={() => {
+                setMoreOpen(false);
+                openProfile();
+              }}
+            >
+              <ProfileAvatar
+                avatarUrl={user?.avatarUrl}
+                name={displayName}
+                role={user?.role}
+              />
+              <div className="sidebar-profile-info">
+                <div className="sidebar-profile-name">{displayName}</div>
+                <div className="sidebar-profile-role">{roleLabel} · Tap to edit</div>
+              </div>
+            </button>
+
+            <div className="mobile-more-grid">
+              {overflowMobileItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`mobile-more-item ${activeView === item.id ? 'active' : ''}`}
+                  onClick={() => {
+                    setActiveView(item.id);
+                    setMoreOpen(false);
+                  }}
+                >
+                  <span className="mobile-more-item-icon">{item.icon}</span>
+                  <span className="mobile-more-item-label">{item.label}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                className="mobile-more-item mobile-more-item--logout"
+                onClick={() => {
+                  setMoreOpen(false);
+                  onLogout();
+                }}
+              >
+                <span className="mobile-more-item-icon"><LogoutIcon size={20} /></span>
+                <span className="mobile-more-item-label">Logout</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+        </>
+      )}
     </>
   );
 }

@@ -1,0 +1,939 @@
+/* =============================================
+   INTERMEDIATE  640px – 1100px  (shared fixes)
+   ============================================= */
+@media (max-width: 1100px) {
+  .expense-management-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .expense-form-card {
+    position: static;
+  }
+}
+
+/* ---- Summary bar ---- */
+.summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  background: var(--bg-card);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 18px 24px;
+  margin-bottom: 32px;
+}
+
+.summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.summary-item-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.summary-item-value {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.5px;
+}
+
+.summary-divider {
+  width: 1px;
+  height: 36px;
+  background: var(--border-subtle);
+}
+
+.summary-item-value.positive {
+  color: var(--color-success);
+}
+
+.summary-item-value.negative {
+  color: var(--color-danger);
+}
+
+/* Day X of Y sub-label under Days Left */
+.period-day-progress {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+}
+
+/* ---- Paycheck Plan Panel (dashboard) ---- */
+.paycheck-plan-panel {
+  background: var(--bg-card);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+}
+
+.paycheck-plan-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.paycheck-plan-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.paycheck-plan-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.paycheck-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.paycheck-bucket {
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: relative;
+}
+
+.paycheck-bucket.needs {
+  background: var(--color-needs-bg);
+  border: 1px solid rgba(59, 130, 246, 0.2);
+}
+
+.paycheck-bucket.wants {
+  background: var(--color-wants-bg);
+  border: 1px solid rgba(249, 115, 22, 0.2);
+}
+
+.paycheck-bucket.savings {
+  background: var(--color-savings-bg);
+  border: 1px solid rgba(236, 72, 153, 0.2);
+}
+
+.paycheck-bucket-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.paycheck-bucket-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.paycheck-bucket-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.55px;
+}
+
+.paycheck-bucket-target {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0.3px;
+}
+
+.paycheck-bucket-emoji {
+  font-size: 22px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.paycheck-bucket-icon-img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  display: block;
+}
+
+.paycheck-bucket-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.paycheck-bucket-amount {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.5px;
+}
+
+.paycheck-bucket-bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.paycheck-bucket-amount-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.paycheck-bucket-khr.paycheck-bucket-khr--wallet {
+  font-size: 13px;
+  font-weight: 600;
+  color: #6ee7b7;
+  margin-top: 0;
+}
+
+.paycheck-bucket-khr.paycheck-bucket-khr--wallet::before {
+  content: none;
+}
+
+.paycheck-bucket-add-btn {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.15s ease,
+    transform 0.12s ease,
+    border-color 0.15s ease;
+}
+
+.paycheck-bucket-add-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.35);
+  transform: scale(1.05);
+}
+
+.paycheck-bucket-add-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.envelope-return-dialog {
+  background: var(--bg-card, #1a2332);
+  border-radius: var(--radius-md);
+  padding: 22px 24px;
+  max-width: 400px;
+  width: calc(100% - 32px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+}
+
+.envelope-return-dialog-icon {
+  font-size: 28px;
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.envelope-return-dialog-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.envelope-return-dialog-desc {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  margin: 0 0 16px;
+}
+
+.envelope-return-dialog-desc strong {
+  color: var(--text-primary);
+}
+
+.envelope-return-dialog-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+
+.paycheck-bucket-khr {
+  font-size: 12px;
+  font-weight: 600;
+  color: #d4a843;
+  margin-top: -4px;
+}
+
+.paycheck-bucket-khr::before {
+  content: "≈ ";
+  opacity: 0.7;
+}
+
+.paycheck-bucket-daily {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.paycheck-plan-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.paycheck-plan-footer strong {
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.paycheck-plan-footer-note {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 768px) {
+  .paycheck-plan-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- Salary Setup Button ---- */
+.salary-setup-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-family: var(--font-family);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.salary-btn-logo {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  flex-shrink: 0;
+  mix-blend-mode: lighten;
+  filter: drop-shadow(0 2px 6px rgba(59, 130, 246, 0.2));
+}
+
+.salary-btn-value,
+.salary-btn-edit-icon,
+.payroll-badge {
+  display: inline-flex;
+  align-items: center;
+}
+
+.salary-btn-edit-icon {
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.salary-setup-btn:hover {
+  border-color: var(--border-focus);
+  color: var(--color-needs);
+  background: var(--color-needs-bg);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+/* ---- Salary Modal ---- */
+.salary-modal {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-xl);
+  padding: 32px;
+  max-width: 560px;
+  width: 94%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-xl);
+  animation: scaleIn 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.salary-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  gap: 12px;
+}
+
+.salary-modal-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 4px;
+}
+
+.salary-modal-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+
+.salary-inputs-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.salary-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.salary-input-suffix {
+  position: absolute;
+  right: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.salary-input {
+  padding-right: 36px !important;
+}
+
+/* ---- Salary Analysis ---- */
+.salary-analysis {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  margin-bottom: 4px;
+}
+
+.salary-analysis-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 16px;
+}
+
+.salary-analysis-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.salary-bucket {
+  border-radius: var(--radius-md);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.salary-bucket.needs {
+  background: var(--color-needs-bg);
+  border: 1px solid rgba(59, 130, 246, 0.2);
+}
+
+.salary-bucket.wants {
+  background: var(--color-wants-bg);
+  border: 1px solid rgba(249, 115, 22, 0.2);
+}
+
+.salary-bucket.savings {
+  background: var(--color-savings-bg);
+  border: 1px solid rgba(236, 72, 153, 0.2);
+}
+
+.salary-bucket-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.salary-bucket-emoji {
+  font-size: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.salary-bucket-icon-img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  display: block;
+}
+
+.salary-bucket-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.salary-bucket-amount {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.5px;
+}
+
+.salary-bucket-daily {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.daily-tag {
+  font-size: 10px;
+  color: var(--text-muted);
+  background: rgba(148, 163, 184, 0.08);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.daily-value {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.needs-color {
+  color: var(--color-needs);
+}
+
+.wants-color {
+  color: var(--color-wants);
+}
+
+.savings-color {
+  color: var(--color-savings);
+}
+
+.salary-daily-total {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.salary-daily-total strong {
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.salary-daily-note {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 480px) {
+  .salary-analysis-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .salary-inputs-row {
+    flex-direction: column;
+  }
+}
+
+/* ---- Payroll Type Toggle ---- */
+.payroll-type-toggle {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.payroll-type-btn {
+  flex: 1;
+  min-width: 160px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: all var(--transition-fast);
+  font-family: var(--font-family);
+}
+
+.payroll-type-btn:hover {
+  border-color: var(--border-medium);
+  background: rgba(148, 163, 184, 0.06);
+}
+
+.payroll-type-btn.active {
+  border-color: var(--color-needs);
+  background: var(--color-needs-bg);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.12);
+}
+
+.payroll-type-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.payroll-type-btn.active .payroll-type-label {
+  color: var(--color-needs);
+}
+
+.payroll-type-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+/* ---- Bi-monthly Info Box ---- */
+.bimonthly-info-box {
+  background: rgba(59, 130, 246, 0.05);
+  border: 1px solid rgba(59, 130, 246, 0.15);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bimonthly-info-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bimonthly-period-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+.bimonthly-period-pill.a {
+  background: rgba(59, 130, 246, 0.15);
+  color: var(--color-needs);
+  border: 1px solid rgba(59, 130, 246, 0.25);
+}
+
+.bimonthly-period-pill.b {
+  background: rgba(236, 72, 153, 0.12);
+  color: var(--color-savings);
+  border: 1px solid rgba(236, 72, 153, 0.25);
+}
+
+.bimonthly-period-arrow {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.bimonthly-period-range {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.bimonthly-info-note {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.08);
+  margin-top: 2px;
+}
+
+/* ---- Per-paycheck note ---- */
+.salary-per-paycheck-note {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 6px;
+}
+
+.salary-per-paycheck-note strong {
+  color: var(--color-needs);
+}
+
+.salary-analysis-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 400;
+  margin-left: 4px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* ---- Payroll badge on button ---- */
+.payroll-badge {
+  background: var(--color-needs-bg);
+  color: var(--color-needs);
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  letter-spacing: 0.3px;
+}
+
+/* ---- Period pill in summary bar ---- */
+.period-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-needs);
+  background: var(--color-needs-bg);
+  border: 1px solid rgba(59, 130, 246, 0.2);
+  padding: 5px 12px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+.period-pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-needs);
+  animation: pulse-dot 1.8s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.5;
+    transform: scale(0.75);
+  }
+}
+
+/* ---- Section period tag ---- */
+.section-period-tag {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-needs);
+  background: var(--color-needs-bg);
+  border: 1px solid rgba(59, 130, 246, 0.18);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  text-transform: none;
+  letter-spacing: 0;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+/* ---- Salary Setup Bottom-Sheet & Split Bar ---- */
+.salary-sheet-handle {
+  display: none;
+}
+
+.bimonthly-split-bar {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.bimonthly-split-seg {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+}
+
+.bimonthly-split-seg.a {
+  background: #6366f1;
+}
+
+.bimonthly-split-seg.b {
+  background: #f59e0b;
+}
+
+.bimonthly-period-range {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bimonthly-period-range strong {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.bimonthly-period-range span {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.salary-split-bar {
+  display: flex;
+  gap: 4px;
+  margin: 8px 0 12px;
+}
+
+.salary-split-seg {
+  height: 6px;
+  border-radius: 999px;
+}
+
+.salary-split-seg.needs {
+  flex: 5;
+  background: #6366f1;
+}
+
+.salary-split-seg.wants {
+  flex: 3;
+  background: #f59e0b;
+}
+
+.salary-split-seg.savings {
+  flex: 2;
+  background: #10b981;
+}
+
+.salary-split-cols {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.salary-split-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.salary-split-lbl {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.salary-split-val {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.salary-modal-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+
+.salary-apply-btn {
+  width: auto;
+  padding: 10px 24px;
+}
+
+@media (max-width: 639px) {
+  .salary-modal-overlay {
+    align-items: flex-end !important;
+    padding: 0 !important;
+  }
+
+  .salary-modal {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 22px 22px 0 0 !important;
+    padding: 12px 18px calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+
+  .salary-sheet-handle {
+    display: block;
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.22);
+    margin: 0 auto 12px;
+  }
+
+  .salary-modal-actions {
+    flex-direction: column-reverse;
+    gap: 8px;
+  }
+
+  .salary-apply-btn {
+    width: 100% !important;
+    padding: 13px 16px !important;
+    border-radius: 14px !important;
+    font-size: 14px !important;
+  }
+
+  .salary-cancel-btn {
+    width: 100%;
+    background: transparent !important;
+    border: none !important;
+    color: var(--text-muted) !important;
+    padding: 8px !important;
+  }
+}
+

@@ -4,6 +4,8 @@ import ClaimSalaryButton from "../components/ClaimSalaryButton";
 import { DonutChart, WeeklyBarChart } from "../components/Charts";
 import CATEGORIES from "../components/categories";
 import Sidebar from "@shared/components/Sidebar";
+import ProfileAvatar from "@shared/components/ProfileAvatar";
+import ProfileModal from "@shared/components/ProfileModal";
 import SidebarStorage from "../components/SidebarStorage";
 import CurrencyBankPage from "./CurrencyBankPage";
 import GoalsView from "../components/GoalsView";
@@ -14,7 +16,6 @@ import {
   ChartSkeleton,
   ExpenseListSkeleton,
   FormulaPlanSkeleton,
-  HeaderControlsSkeleton,
   SummaryBarSkeleton,
 } from "../components/DataSkeletons";
 import {
@@ -22,11 +23,9 @@ import {
   detectBankWalletCategoryLegacyHome,
 } from "../utils/bankEnvelopePeriod";
 import {
-  fetchApiQuota,
   fetchLiveKhrRate,
   formatRateAge,
   getCachedLiveRate,
-  getCachedQuota,
   getOfflineKhrRate,
 } from "../utils/exchangeRateCache";
 import { APP_LOGO } from "@shared/constants/branding";
@@ -669,7 +668,7 @@ function SummaryBar({
    MAIN HOME PAGE
 ══════════════════════════════════════ */
 export default function HomePage() {
-  const { user, isAdmin, logout } = useAuth();
+  const { user, isAdmin, logout, updateProfile, refreshUser } = useAuth();
   const now = new Date();
 
   const [payrollGate, setPayrollGate] = useState(null);
@@ -719,7 +718,7 @@ export default function HomePage() {
 
   const [liveKhrRate, setLiveKhrRate] = useState(0);
   const [liveRateFetchedAt, setLiveRateFetchedAt] = useState(null);
-  const [apiQuota, setApiQuota] = useState(() => getCachedQuota());
+  const [liveRateValidDate, setLiveRateValidDate] = useState(null);
   const [rateRefreshing, setRateRefreshing] = useState(false);
 
   // Hydrate live rate from cache (no API call)
@@ -729,9 +728,11 @@ export default function HomePage() {
     if (cached?.rate) {
       setLiveKhrRate(cached.rate);
       setLiveRateFetchedAt(cached.fetchedAt);
+      setLiveRateValidDate(cached.validDate ?? null);
     } else {
       setLiveKhrRate(getOfflineKhrRate(salaryInfo.currency));
       setLiveRateFetchedAt(null);
+      setLiveRateValidDate(null);
     }
   }, [salaryInfo.currency]);
 
@@ -748,10 +749,11 @@ export default function HomePage() {
     let cancelled = false;
     (async () => {
       try {
-        const { rate, fetchedAt } = await fetchLiveKhrRate(salaryInfo.currency);
+        const { rate, fetchedAt, validDate } = await fetchLiveKhrRate(salaryInfo.currency);
         if (!cancelled && rate) {
           setLiveKhrRate(rate);
           setLiveRateFetchedAt(fetchedAt);
+          setLiveRateValidDate(validDate ?? null);
         }
       } catch (err) {
         console.error("Failed to fetch live KHR rate", err);
@@ -765,25 +767,6 @@ export default function HomePage() {
       cancelled = true;
     };
   }, [salaryInfo.currency, salaryInfo.useCustomRate]);
-
-  // Quota: only on Exchange view, at most once per 24h unless refreshed manually
-  useEffect(() => {
-    if (activeView !== "exchange") return;
-
-    const cached = getCachedQuota();
-    if (cached) setApiQuota(cached);
-    if (cached?.fetchedAt && Date.now() - cached.fetchedAt < 24 * 60 * 60 * 1000) return;
-
-    let cancelled = false;
-    (async () => {
-      const quota = await fetchApiQuota();
-      if (!cancelled && quota) setApiQuota(quota);
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [activeView]);
 
   // Smart dual-rate: if useCustomRate is on AND a custom rate is set, use it; otherwise use live API
   const effectiveKhrRate = salaryInfo.useCustomRate && salaryInfo.customKhrRate > 0
@@ -808,15 +791,14 @@ export default function HomePage() {
     if (!salaryInfo.currency || salaryInfo.currency === "KHR") return;
     setRateRefreshing(true);
     try {
-      const { rate, fetchedAt } = await fetchLiveKhrRate(salaryInfo.currency, { force: true });
-      if (rate) {
+      const { rate, fetchedAt, validDate, fromCache } = await fetchLiveKhrRate(salaryInfo.currency, { force: true });
+      if (rate && !fromCache) {
         setLiveKhrRate(rate);
         setLiveRateFetchedAt(fetchedAt);
+        setLiveRateValidDate(validDate ?? null);
         push("Live rate updated", "success");
-      }
-      if (activeView === "exchange") {
-        const quota = await fetchApiQuota({ force: true });
-        if (quota) setApiQuota(quota);
+      } else {
+        push("Could not refresh live rate", "error");
       }
     } catch (err) {
       console.error("Failed to refresh live rate", err);
@@ -824,7 +806,7 @@ export default function HomePage() {
     } finally {
       setRateRefreshing(false);
     }
-  }, [salaryInfo.currency, activeView, push]);
+  }, [salaryInfo.currency, push]);
 
   // Removed: useEffect that synced form date to selected month/year
   // Now the date field always defaults to today (todayISO())
@@ -1506,6 +1488,107 @@ export default function HomePage() {
 
   const years = Array.from({ length: 5 }, (_, i) => now.getFullYear() - 2 + i);
 
+  const renderBudgetSettings = () => (
+    <div className="profile-budget-settings">
+      <div className="header-period-row">
+        <div className="budget-input-group">
+          <label className="budget-input-label">Period Date</label>
+          <input
+            type="month"
+            className="select-input"
+            value={`${activeCalendarPeriod.year}-${String(activeCalendarPeriod.month + 1).padStart(2, "0")}`}
+            disabled={isBimonthly || periodLockedUntilClaim}
+            readOnly={isBimonthly}
+            title={
+              isBimonthly
+                ? "Period date is set automatically from your pay schedule"
+                : periodLockedUntilClaim
+                  ? "Claim your paycheck to open the new pay period"
+                  : undefined
+            }
+            onChange={(e) => {
+              if (isBimonthly || periodLockedUntilClaim) return;
+              const [y, m] = e.target.value.split("-");
+              if (y && m) {
+                setYear(Number(y));
+                setMonth(Number(m) - 1);
+              }
+            }}
+            style={{
+              paddingRight: 12,
+              backgroundImage: "none",
+              cursor:
+                isBimonthly || periodLockedUntilClaim
+                  ? "not-allowed"
+                  : undefined,
+              opacity: isBimonthly || periodLockedUntilClaim ? 0.8 : 1,
+            }}
+          />
+        </div>
+        {isBimonthly && (
+          <div className="budget-input-group">
+            <label className="budget-input-label">Period (Auto)</label>
+            <select
+              className="select-input"
+              value={activeCalendarPeriod.bimonthlyPeriod}
+              disabled
+              style={{ cursor: "not-allowed", opacity: 0.8 }}
+            >
+              <option value="A">10th – 24th</option>
+              <option value="B">25th – 9th</option>
+            </select>
+          </div>
+        )}
+      </div>
+      <div className="budget-input-group">
+        <label className="budget-input-label">Salary</label>
+        <div className="salary-control-row">
+          <SalarySetup
+            salary={salaryInfo.salary}
+            currency={salaryInfo.currency}
+            payrollType={salaryInfo.payrollType}
+            showKHR={salaryInfo.showKHR}
+            khrRate={effectiveKhrRate}
+            onSave={handleSalarySave}
+            hideSalary={hideSalary}
+          />
+          <button
+            type="button"
+            className="hide-salary-toggle"
+            onClick={() => setHideSalary(!hideSalary)}
+            title={hideSalary ? "Show Salary" : "Hide Salary"}
+          >
+            {hideSalary ? (
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+              </svg>
+            ) : (
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div className="app-container">
       <Sidebar
@@ -1513,7 +1596,9 @@ export default function HomePage() {
         setActiveView={setActiveView}
         user={user}
         onLogout={logout}
+        hideMobileBottomNav
         renderExtra={(collapsed) => <SidebarStorage collapsed={collapsed} />}
+        renderProfileSettings={renderBudgetSettings}
       />
 
       <div className="main-content">
@@ -1555,9 +1640,38 @@ export default function HomePage() {
           />
         )}
 
+        {/* MOBILE SUB-PAGE BACK BAR (< 1024px) */}
+        {activeView !== "dashboard" && (
+          <div className="mobile-subpage-bar">
+            <button
+              type="button"
+              className="mobile-subpage-back"
+              onClick={() => setActiveView("dashboard")}
+            >
+              <span>‹</span>
+              <span>Home</span>
+            </button>
+            <span className="mobile-subpage-title">
+              {activeView === "bank"
+                ? "Accounts"
+                : activeView === "expenses"
+                  ? "Expenses"
+                  : activeView === "goals"
+                    ? "Saving Goals"
+                    : activeView === "history"
+                      ? "Financial History"
+                      : activeView === "formula"
+                        ? "50/30/20 Plan"
+                        : activeView === "profile"
+                          ? "My Profile"
+                          : "Exchange Rate"}
+            </span>
+          </div>
+        )}
+
         {/* GLOBAL HEADER */}
         {(activeView === "dashboard" || activeView === "expenses") && (
-          <div className="header">
+          <div className={`header ${activeView === "dashboard" ? "header--dashboard-desktop" : ""}`}>
             <div className="header-inner">
               <div className="header-brand">
                 <div
@@ -1576,127 +1690,26 @@ export default function HomePage() {
                     : "Manage your transactions and monitor your spending limits"}
                 </p>
               </div>
-              <div className="header-controls">
-                {loading ? (
-                  <HeaderControlsSkeleton showPeriodAuto />
-                ) : (
-                  <>
-                    <div className="header-period-row">
-                      <div className="budget-input-group">
-                        <label className="budget-input-label">Period Date</label>
-                        <input
-                          type="month"
-                          className="select-input"
-                          value={`${activeCalendarPeriod.year}-${String(activeCalendarPeriod.month + 1).padStart(2, "0")}`}
-                          disabled={isBimonthly || periodLockedUntilClaim}
-                          readOnly={isBimonthly}
-                          title={
-                            isBimonthly
-                              ? "Period date is set automatically from your pay schedule"
-                              : periodLockedUntilClaim
-                                ? "Claim your paycheck to open the new pay period"
-                                : undefined
-                          }
-                          onChange={(e) => {
-                            if (isBimonthly || periodLockedUntilClaim) return;
-                            const [y, m] = e.target.value.split("-");
-                            if (y && m) {
-                              setYear(Number(y));
-                              setMonth(Number(m) - 1);
-                            }
-                          }}
-                          style={{
-                            paddingRight: 12,
-                            backgroundImage: "none",
-                            cursor:
-                              isBimonthly || periodLockedUntilClaim
-                                ? "not-allowed"
-                                : undefined,
-                            opacity: isBimonthly || periodLockedUntilClaim ? 0.8 : 1,
-                          }}
-                        />
-                      </div>
-                      {isBimonthly && (
-                        <div className="budget-input-group">
-                          <label className="budget-input-label">Period (Auto)</label>
-                          <select
-                            className="select-input"
-                            value={activeCalendarPeriod.bimonthlyPeriod}
-                            disabled
-                            style={{ cursor: "not-allowed", opacity: 0.8 }}
-                          >
-                            <option value="A">10th – 24th</option>
-                            <option value="B">25th – 9th</option>
-                          </select>
-                        </div>
-                      )}
-                    </div>
-                    <div className="budget-input-group">
-                      <label className="budget-input-label">Salary</label>
-                      <div className="salary-control-row">
-                        <SalarySetup
-                          salary={salaryInfo.salary}
-                          currency={salaryInfo.currency}
-                          payrollType={salaryInfo.payrollType}
-                          showKHR={salaryInfo.showKHR}
-                          khrRate={effectiveKhrRate}
-                          onSave={handleSalarySave}
-                          hideSalary={hideSalary}
-                        />
-                        <button
-                          className="hide-salary-toggle"
-                          onClick={() => setHideSalary(!hideSalary)}
-                          title={hideSalary ? "Show Salary" : "Hide Salary"}
-                        >
-                          {hideSalary ? (
-                            <svg
-                              width="18"
-                              height="18"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                            >
-                              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-                              <line x1="1" y1="1" x2="23" y2="23"></line>
-                            </svg>
-                          ) : (
-                            <svg
-                              width="18"
-                              height="18"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                            >
-                              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                              <circle cx="12" cy="12" r="3"></circle>
-                            </svg>
-                          )}
-                        </button>
-                        {salary > 0 && (
-                          <ClaimSalaryButton
-                            payrollType={salaryInfo.payrollType}
-                            viewYear={budgetYear}
-                            viewMonth={budgetMonth}
-                            viewBimonthlyPeriod={budgetBimonthly}
-                            push={push}
-                            onClaimed={async (data) => {
-                              const ap = data.activePeriod;
-                              if (ap) {
-                                setYear(ap.year);
-                                setMonth(ap.month);
-                                if (ap.bimonthlyPeriod) setBimonthlyPeriod(ap.bimonthlyPeriod);
-                              }
-                              await refreshPayrollGate();
-                            }}
-                          />
-                        )}
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
+              {!loading && salary > 0 && (
+                <div className="header-controls">
+                  <ClaimSalaryButton
+                    payrollType={salaryInfo.payrollType}
+                    viewYear={budgetYear}
+                    viewMonth={budgetMonth}
+                    viewBimonthlyPeriod={budgetBimonthly}
+                    push={push}
+                    onClaimed={async (data) => {
+                      const ap = data.activePeriod;
+                      if (ap) {
+                        setYear(ap.year);
+                        setMonth(ap.month);
+                        if (ap.bimonthlyPeriod) setBimonthlyPeriod(ap.bimonthlyPeriod);
+                      }
+                      await refreshPayrollGate();
+                    }}
+                  />
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1704,6 +1717,164 @@ export default function HomePage() {
         {/* DASHBOARD VIEW */}
         {activeView === "dashboard" && (
           <div className="dashboard-view">
+            {/* ABA / AC STYLE MOBILE HOME (< 640px) */}
+            <div className="aba-mobile-home">
+              <div className="aba-mobile-topbar">
+                <button
+                  type="button"
+                  className="aba-mobile-user"
+                  onClick={() => setActiveView("profile")}
+                  title="Open Profile & Settings"
+                >
+                  <ProfileAvatar
+                    avatarUrl={user?.avatarUrl}
+                    name={user?.displayName || user?.username || "User"}
+                    role={user?.role}
+                  />
+                  <div className="aba-mobile-greeting">
+                    <div className="aba-mobile-hello">
+                      Hello, {user?.displayName || user?.username || "User"}!
+                    </div>
+                    <div className="aba-mobile-period">
+                      {periodInfo?.label ||
+                        `${new Date(activeCalendarPeriod.year, activeCalendarPeriod.month).toLocaleString("en-US", { month: "short", year: "numeric" })}`}
+                    </div>
+                  </div>
+                </button>
+                <div className="aba-mobile-top-actions">
+                  <button
+                    type="button"
+                    className="aba-icon-btn"
+                    onClick={() => setHideSalary((h) => !h)}
+                    title={hideSalary ? "Show Balance" : "Hide Balance"}
+                    aria-label={hideSalary ? "Show Balance" : "Hide Balance"}
+                  >
+                    {hideSalary ? "🙈" : "👁️"}
+                  </button>
+                  {!loading && salary > 0 && (
+                    <ClaimSalaryButton
+                      payrollType={salaryInfo.payrollType}
+                      viewYear={budgetYear}
+                      viewMonth={budgetMonth}
+                      viewBimonthlyPeriod={budgetBimonthly}
+                      push={push}
+                      onClaimed={async (data) => {
+                        const ap = data.activePeriod;
+                        if (ap) {
+                          setYear(ap.year);
+                          setMonth(ap.month);
+                          if (ap.bimonthlyPeriod) setBimonthlyPeriod(ap.bimonthlyPeriod);
+                        }
+                        await refreshPayrollGate();
+                      }}
+                    />
+                  )}
+                </div>
+              </div>
+
+              <div className="aba-hero-card">
+                <div className="aba-hero-top">
+                  <span className="aba-hero-label">Available Balance</span>
+                  <span className="aba-hero-badge">{salaryInfo.currency || "USD"}</span>
+                </div>
+                {loading || !dashboardDataReady ? (
+                  <div className="aba-hero-amount">…</div>
+                ) : salary > 0 ? (
+                  <>
+                    <div className="aba-hero-amount">
+                      {hideSalary ? "••••••" : fmtAmount(dashboardRemaining, symbol)}
+                    </div>
+                    <div className="aba-hero-khr">
+                      {hideSalary
+                        ? "•••• ៛"
+                        : salaryInfo.currency === "KHR"
+                          ? `${(dashboardRemaining / (effectiveKhrRate || 4000)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`
+                          : fmtKHR(dashboardRemaining, effectiveKhrRate)}
+                    </div>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="aba-hero-empty"
+                    onClick={() => setActiveView("profile")}
+                  >
+                    Tap here to set your salary &amp; period
+                  </button>
+                )}
+
+                <div className="aba-hero-metrics">
+                  <div className="aba-hero-metric">
+                    <span className="aba-hero-metric-lbl">Salary</span>
+                    <span className="aba-hero-metric-val">
+                      {hideSalary ? "••••" : fmtAmount(salary, symbol)}
+                    </span>
+                  </div>
+                  <div className="aba-hero-metric">
+                    <span className="aba-hero-metric-lbl">Spent</span>
+                    <span className="aba-hero-metric-val">
+                      {fmtAmount(totalSpent, symbol)}
+                    </span>
+                  </div>
+                  <div className="aba-hero-metric">
+                    <span className="aba-hero-metric-lbl">Daily</span>
+                    <span className="aba-hero-metric-val">
+                      {hideSalary ? "••••" : fmtAmount(dailyBudget, symbol)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="aba-services-grid" aria-label="Quick Services">
+                <button
+                  type="button"
+                  className="aba-service-tile"
+                  onClick={() => setActiveView("expenses")}
+                >
+                  <span className="aba-service-icon">➕</span>
+                  <span className="aba-service-label">Add Expense</span>
+                </button>
+                <button
+                  type="button"
+                  className="aba-service-tile"
+                  onClick={() => setActiveView("bank")}
+                >
+                  <span className="aba-service-icon">🏦</span>
+                  <span className="aba-service-label">Accounts</span>
+                </button>
+                <button
+                  type="button"
+                  className="aba-service-tile"
+                  onClick={() => setActiveView("goals")}
+                >
+                  <span className="aba-service-icon">🎯</span>
+                  <span className="aba-service-label">Goals</span>
+                </button>
+                <button
+                  type="button"
+                  className="aba-service-tile"
+                  onClick={() => setActiveView("exchange")}
+                >
+                  <span className="aba-service-icon">💱</span>
+                  <span className="aba-service-label">MEF Rate</span>
+                </button>
+                <button
+                  type="button"
+                  className="aba-service-tile"
+                  onClick={() => setActiveView("formula")}
+                >
+                  <span className="aba-service-icon">🧮</span>
+                  <span className="aba-service-label">50/30/20</span>
+                </button>
+                <button
+                  type="button"
+                  className="aba-service-tile"
+                  onClick={() => setActiveView("history")}
+                >
+                  <span className="aba-service-icon">📜</span>
+                  <span className="aba-service-label">History</span>
+                </button>
+              </div>
+            </div>
             {dashboardDataReady &&
               periodLockedUntilClaim &&
               payrollGate?.canClaim &&
@@ -1760,6 +1931,7 @@ export default function HomePage() {
             )}
 
             {/* BUDGET CARDS */}
+            {(loading || !dashboardDataReady || salary > 0) && (
             <div>
               <div className="section-header-row">
                 <p className="section-title" style={{ marginBottom: 0 }}>
@@ -1827,6 +1999,7 @@ export default function HomePage() {
                 )}
               </div>
             </div>
+            )}
 
             {/* CHARTS */}
             <div>
@@ -2035,7 +2208,7 @@ export default function HomePage() {
                           {liveKhrRate > 0 ? liveKhrRate.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "..."} <span style={{ fontSize: "0.55em", color: "var(--text-muted)" }}>KHR</span>
                         </div>
                         <div style={{ fontSize: "0.78em", color: "var(--text-muted)", marginTop: "4px" }}>
-                          {salaryInfo.useCustomRate ? "Cached — refresh to compare" : "Live forex market"}
+                          {salaryInfo.useCustomRate ? "Cached — refresh to compare" : "Cambodia MEF official rate"}
                           {liveRateFetchedAt && (
                             <span style={{ display: "block", marginTop: "2px" }}>
                               Updated {formatRateAge(liveRateFetchedAt)}
@@ -2140,38 +2313,30 @@ export default function HomePage() {
                       </div>
                     </div>
 
-                    {/* API Quota — cached up to 24h; use Refresh to update */}
+                    {/* Official Rate Source — Cambodia MEF */}
                     <div style={{
                       background: "rgba(16, 185, 129, 0.05)",
                       border: "1px solid rgba(16, 185, 129, 0.2)",
                       borderRadius: "12px", padding: "16px 20px",
                       display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px"
                     }}>
-                      {apiQuota ? (
-                        <>
-                          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                            <div style={{ fontSize: "0.8em", color: "var(--text-muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>API Quota Remaining</div>
-                            <div style={{ fontSize: "1.4em", fontWeight: 700, color: "var(--text)" }}>
-                              {apiQuota.remaining} <span style={{ fontSize: "0.55em", fontWeight: 500, color: "var(--text-muted)" }}>/ {apiQuota.total}</span>
-                            </div>
-                            <div style={{ height: "4px", borderRadius: "4px", background: "rgba(255,255,255,0.1)", overflow: "hidden", width: "160px" }}>
-                              <div style={{ height: "100%", width: `${(apiQuota.remaining / apiQuota.total) * 100}%`, background: apiQuota.remaining > 300 ? "#10b981" : apiQuota.remaining > 100 ? "#f59e0b" : "#ef4444", borderRadius: "4px", transition: "width 0.4s ease" }} />
-                            </div>
-                            {apiQuota.fetchedAt && (
-                              <div style={{ fontSize: "0.72em", color: "var(--text-muted)" }}>
-                                Checked {formatRateAge(apiQuota.fetchedAt)}
-                              </div>
-                            )}
-                          </div>
-                          <div style={{ textAlign: "right" }}>
-                            <div style={{ fontSize: "0.78em", color: "var(--text-muted)" }}>Resets on day</div>
-                            <div style={{ fontSize: "1.4em", fontWeight: 700, color: "var(--primary)" }}>{apiQuota.refreshDay}</div>
-                            <div style={{ fontSize: "0.78em", color: "var(--text-muted)" }}>each month</div>
-                          </div>
-                        </>
-                      ) : (
-                        <div style={{ fontSize: "0.85em", color: "var(--text-muted)" }}>
-                          Quota not loaded yet. Tap Refresh live rate to check (uses 1 API call).
+                      <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                        <div style={{ fontSize: "0.8em", color: "var(--text-muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>
+                          Official Rate Source
+                        </div>
+                        <div style={{ fontSize: "1.05em", fontWeight: 700, color: "var(--text)" }}>
+                          Cambodia MEF (data.mef.gov.kh)
+                        </div>
+                        <div style={{ fontSize: "0.78em", color: "var(--text-muted)" }}>
+                          {liveRateFetchedAt
+                            ? `Checked ${formatRateAge(liveRateFetchedAt)}`
+                            : "Public real-time exchange rate API"}
+                        </div>
+                      </div>
+                      {liveRateValidDate && (
+                        <div style={{ textAlign: "right" }}>
+                          <div style={{ fontSize: "0.78em", color: "var(--text-muted)" }}>Valid date</div>
+                          <div style={{ fontSize: "1.05em", fontWeight: 700, color: "var(--primary)" }}>{liveRateValidDate}</div>
                         </div>
                       )}
                     </div>
@@ -2193,6 +2358,138 @@ export default function HomePage() {
 
         {/* HISTORY VIEW */}
         {activeView === "history" && <ReportsPage />}
+
+        {/* MOBILE PROFILE VIEW */}
+        {activeView === "profile" && (
+          <div className="dashboard-view">
+            <ProfileModal
+              inline
+              open
+              user={user}
+              onSave={updateProfile}
+              onRefresh={refreshUser}
+              onLogout={logout}
+              budgetSummary={{
+                periodLabel:
+                  periodInfo?.label ||
+                  new Date(
+                    activeCalendarPeriod.year,
+                    activeCalendarPeriod.month,
+                  ).toLocaleString("en-US", {
+                    month: "short",
+                    year: "numeric",
+                  }),
+                usedPct:
+                  salary > 0
+                    ? Math.round((totalSpent / salary) * 100)
+                    : 0,
+                remainingText:
+                  salary > 0
+                    ? hideSalary
+                      ? "•••• left this period"
+                      : `${fmtAmount(dashboardRemaining, symbol)} left this period`
+                    : "No salary set yet",
+              }}
+              renderSettings={() => (
+                <>
+                  <div className="profile-list-row profile-list-row--static">
+                    <span className="profile-list-row-left">Period</span>
+                    <div className="profile-period-stepper">
+                      <button
+                        type="button"
+                        className="profile-stepper-btn"
+                        disabled={isBimonthly || periodLockedUntilClaim}
+                        onClick={() => {
+                          if (isBimonthly || periodLockedUntilClaim) return;
+                          const prev = new Date(
+                            activeCalendarPeriod.year,
+                            activeCalendarPeriod.month - 1,
+                            1,
+                          );
+                          setYear(prev.getFullYear());
+                          setMonth(prev.getMonth());
+                        }}
+                        aria-label="Previous month"
+                      >
+                        ‹
+                      </button>
+                      <span className="profile-stepper-val">
+                        {new Date(
+                          activeCalendarPeriod.year,
+                          activeCalendarPeriod.month,
+                        ).toLocaleString("en-US", {
+                          month: "long",
+                          year: "numeric",
+                        })}
+                      </span>
+                      <button
+                        type="button"
+                        className="profile-stepper-btn"
+                        disabled={isBimonthly || periodLockedUntilClaim}
+                        onClick={() => {
+                          if (isBimonthly || periodLockedUntilClaim) return;
+                          const next = new Date(
+                            activeCalendarPeriod.year,
+                            activeCalendarPeriod.month + 1,
+                            1,
+                          );
+                          setYear(next.getFullYear());
+                          setMonth(next.getMonth());
+                        }}
+                        aria-label="Next month"
+                      >
+                        ›
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="profile-list-row profile-list-row--static">
+                    <div className="profile-salary-info">
+                      <span className="profile-salary-sub">Monthly salary</span>
+                      <span className="profile-salary-val">
+                        {salary > 0
+                          ? hideSalary
+                            ? "••••••"
+                            : fmtAmount(salary, symbol)
+                          : "Not set"}
+                      </span>
+                    </div>
+                    <div className="profile-salary-actions">
+                      <button
+                        type="button"
+                        className="profile-stepper-btn"
+                        onClick={() => setHideSalary((h) => !h)}
+                        title={hideSalary ? "Show Salary" : "Hide Salary"}
+                        aria-label={hideSalary ? "Show Salary" : "Hide Salary"}
+                      >
+                        {hideSalary ? "🙈" : "👁️"}
+                      </button>
+                      <SalarySetup
+                        iconOnly
+                        salary={salaryInfo.salary}
+                        currency={salaryInfo.currency}
+                        payrollType={salaryInfo.payrollType}
+                        showKHR={salaryInfo.showKHR}
+                        khrRate={effectiveKhrRate}
+                        onSave={handleSalarySave}
+                        hideSalary={hideSalary}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="profile-list-row profile-list-row--static">
+                    <span className="profile-list-row-left">Currency</span>
+                    <span className="profile-list-row-right">
+                      <span className="profile-list-val">
+                        {salaryInfo.currency || "USD"}
+                      </span>
+                    </span>
+                  </div>
+                </>
+              )}
+            />
+          </div>
+        )}
 
         {/* EXPENSES VIEW */}
         {activeView === "expenses" && (

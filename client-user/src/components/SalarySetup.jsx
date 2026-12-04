@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   fetchLiveKhrRate,
   getCachedLiveRate,
@@ -22,10 +23,10 @@ const CURRENCIES = [
 ];
 
 export const PAYROLL_TYPES = {
-  monthly: { label: "Monthly (once)", desc: "One paycheck per month" },
+  monthly: { label: "Monthly", desc: "Once a month" },
   bimonthly: {
-    label: "Bi-Monthly (10th & 25th)",
-    desc: "Paid on the 10th and 25th every month",
+    label: "Twice a month",
+    desc: "10th and 25th",
   },
 };
 
@@ -92,6 +93,7 @@ export default function SalarySetup({
   khrRate: initialKhrRate,
   onSave,
   hideSalary,
+  iconOnly = false,
 }) {
   const [localSalary, setLocalSalary] = useState(salary || "");
   const [localCurrency, setLocalCurrency] = useState(currency || "USD");
@@ -191,47 +193,73 @@ export default function SalarySetup({
 
   return (
     <>
-      <button
-        className="salary-setup-btn"
-        onClick={() => setShow(true)}
-        id="btn-salary-setup"
-      >
-        <img src={APP_LOGO} alt="" className="salary-btn-logo" />
-        <span className="salary-btn-value">
-          {salary
-            ? hideSalary
-              ? "••••"
-              : `${Number(salary).toLocaleString()} ${cur.symbol}`
-            : "Set Salary"}
-        </span>
-        {payrollType === "bimonthly" && (
-          <span className="payroll-badge">×2</span>
-        )}
-        <svg
-          className="salary-btn-edit-icon"
-          width="12"
-          height="12"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
+      {iconOnly ? (
+        <button
+          type="button"
+          className="profile-salary-edit-btn"
+          onClick={() => setShow(true)}
+          id="btn-salary-setup-inline"
+          title="Edit salary & currency"
+          aria-label="Edit salary & currency"
         >
-          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-        </svg>
-      </button>
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+          >
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+          </svg>
+        </button>
+      ) : (
+        <button
+          className="salary-setup-btn"
+          onClick={() => setShow(true)}
+          id="btn-salary-setup"
+        >
+          <img src={APP_LOGO} alt="" className="salary-btn-logo" />
+          <span className="salary-btn-value">
+            {salary
+              ? hideSalary
+                ? "••••"
+                : `${Number(salary).toLocaleString()} ${cur.symbol}`
+              : "Set Salary"}
+          </span>
+          {payrollType === "bimonthly" && (
+            <span className="payroll-badge">×2</span>
+          )}
+          <svg
+            className="salary-btn-edit-icon"
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+          </svg>
+        </button>
+      )}
 
-      {show && (
-        <div
-          className="confirm-overlay"
-          onClick={(e) => e.target === e.currentTarget && setShow(false)}
-        >
+      {show &&
+        createPortal(
+          <div
+            className="confirm-overlay salary-modal-overlay"
+            style={{ zIndex: 9500 }}
+            onClick={(e) => e.target === e.currentTarget && setShow(false)}
+          >
           <div className="salary-modal">
+            <div className="salary-sheet-handle" aria-hidden="true" />
             <div className="salary-modal-header">
               <div>
-                <h2 className="salary-modal-title">💼 Salary Setup</h2>
+                <h2 className="salary-modal-title">Salary setup</h2>
                 <p className="salary-modal-sub">
-                  Configure your payroll schedule and 50/30/20 budget
+                  Used to build your 50/30/20 budget.
                 </p>
               </div>
               <button
@@ -243,8 +271,8 @@ export default function SalarySetup({
             </div>
 
             {/* Payroll Type Toggle */}
-            <div className="form-group" style={{ marginBottom: 18 }}>
-              <label className="form-label">Payroll Schedule</label>
+            <div className="form-group" style={{ marginBottom: 14 }}>
+              <label className="form-label">Pay Schedule</label>
               <div className="payroll-type-toggle">
                 {Object.entries(PAYROLL_TYPES).map(([key, val]) => (
                   <button
@@ -264,23 +292,30 @@ export default function SalarySetup({
             {/* Bi-monthly info box */}
             {isBi && (
               <div className="bimonthly-info-box">
+                <div className="bimonthly-split-bar" aria-hidden="true">
+                  <span className="bimonthly-split-seg a" />
+                  <span className="bimonthly-split-seg b" />
+                </div>
                 <div className="bimonthly-info-row">
-                  <div className="bimonthly-period-pill a">📅 10th</div>
-                  <div className="bimonthly-period-arrow">→</div>
+                  <div className="bimonthly-period-pill a">10th</div>
                   <div className="bimonthly-period-range">
-                    Covers 10th – 24th (15 days)
+                    <strong>Covers 10th – 24th</strong>
+                    <span>
+                      15 days{monthly > 0 ? ` · ${fmt(paycheck, cur.symbol)} budget` : ""}
+                    </span>
                   </div>
                 </div>
                 <div className="bimonthly-info-row">
-                  <div className="bimonthly-period-pill b">📅 25th</div>
-                  <div className="bimonthly-period-arrow">→</div>
+                  <div className="bimonthly-period-pill b">25th</div>
                   <div className="bimonthly-period-range">
-                    Covers 25th – 9th next month (~15 days)
+                    <strong>Covers 25th – 9th next month</strong>
+                    <span>
+                      about 15 days{monthly > 0 ? ` · ${fmt(paycheck, cur.symbol)} budget` : ""}
+                    </span>
                   </div>
                 </div>
                 <div className="bimonthly-info-note">
-                  💡 Each paycheck = ½ of monthly salary. Budget resets at each
-                  pay date.
+                  ⓘ Each paycheck is half of your monthly salary. Your budget resets on every pay date.
                 </div>
               </div>
             )}
@@ -296,12 +331,12 @@ export default function SalarySetup({
                 >
                   {CURRENCIES.map((c) => (
                     <option key={c.code} value={c.code}>
-                      {c.code} – {c.name}
+                      {c.code}
                     </option>
                   ))}
                 </select>
               </div>
-              <div className="form-group" style={{ flex: 2 }}>
+              <div className="form-group" style={{ flex: 2.2 }}>
                 <label className="form-label">
                   {isBi ? "Total Monthly Salary" : "Monthly Net Salary"}
                 </label>
@@ -318,131 +353,54 @@ export default function SalarySetup({
                   />
                   <span className="salary-input-suffix">{cur.symbol}</span>
                 </div>
-                {isBi && monthly > 0 && (
-                  <div className="salary-per-paycheck-note">
-                    Each paycheck:{" "}
-                    <strong>
-                      {hideSalary ? "••••" : fmt(paycheck, cur.symbol)}
-                    </strong>
-                  </div>
-                )}
               </div>
             </div>
 
             {monthly > 0 && (
               <div className="salary-analysis">
                 <div className="salary-analysis-title">
-                  📊{" "}
                   {isBi
-                    ? "Per-Paycheck 50/30/20 Plan"
-                    : "Monthly 50/30/20 Budget Plan"}
-                  {isBi && (
-                    <span className="salary-analysis-sub">
-                      {" "}
-                      — ~{periodDays} days per period
-                    </span>
-                  )}
+                    ? `Per paycheck: ${hideSalary ? "••••" : fmt(paycheck, cur.symbol)}`
+                    : "Your monthly split"}
                 </div>
-                <div className="salary-analysis-grid">
-                  <div className="salary-bucket needs">
-                    <div className="salary-bucket-top">
-                      <span className="salary-bucket-emoji">💳</span>
-                      <span className="salary-bucket-label">Needs (50%)</span>
-                    </div>
-                    <div className="salary-bucket-amount">
-                      {fmt(needs, cur.symbol)}
-                    </div>
-                    <div className="salary-bucket-daily">
-                      <span className="daily-tag">Daily limit</span>
-                      <span className="daily-value needs-color">
-                        {fmt(dailyNeeds, cur.symbol)}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="salary-bucket wants">
-                    <div className="salary-bucket-top">
-                      <span className="salary-bucket-emoji">
-                        <img
-                          src="/image/dog.png"
-                          alt=""
-                          className="salary-bucket-icon-img"
-                          draggable={false}
-                        />
-                      </span>
-                      <span className="salary-bucket-label">Wants (30%)</span>
-                    </div>
-                    <div className="salary-bucket-amount">
-                      {fmt(wants, cur.symbol)}
-                    </div>
-                    <div className="salary-bucket-daily">
-                      <span className="daily-tag">Daily limit</span>
-                      <span className="daily-value wants-color">
-                        {fmt(dailyWants, cur.symbol)}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="salary-bucket savings">
-                    <div className="salary-bucket-top">
-                      <span className="salary-bucket-emoji">
-                        <img
-                          src="/image/piggy-bank.png"
-                          alt=""
-                          className="salary-bucket-icon-img"
-                          draggable={false}
-                        />
-                      </span>
-                      <span className="salary-bucket-label">Savings (20%)</span>
-                    </div>
-                    <div className="salary-bucket-amount">
-                      {fmt(savings, cur.symbol)}
-                    </div>
-                    <div className="salary-bucket-daily">
-                      <span className="daily-tag">Daily limit</span>
-                      <span className="daily-value savings-color">
-                        {fmt(dailySavings, cur.symbol)}
-                      </span>
-                    </div>
-                  </div>
+                <div className="salary-split-bar" aria-hidden="true">
+                  <span className="salary-split-seg needs" />
+                  <span className="salary-split-seg wants" />
+                  <span className="salary-split-seg savings" />
                 </div>
-                <div className="salary-daily-total">
-                  <span>💡 {isBi ? "Period" : "Monthly"} daily budget:</span>
-                  <strong>{fmt(dailyTotal, cur.symbol)} / day</strong>
-                  <span className="salary-daily-note">
-                    (
-                    {isBi
-                      ? `~${periodDays} days per period`
-                      : `${daysInMonth} days this month`}
-                    )
-                  </span>
+                <div className="salary-split-cols">
+                  <div className="salary-split-col">
+                    <span className="salary-split-lbl">Needs 50%</span>
+                    <strong className="salary-split-val">{fmt(needs, cur.symbol)}</strong>
+                  </div>
+                  <div className="salary-split-col">
+                    <span className="salary-split-lbl">Wants 30%</span>
+                    <strong className="salary-split-val">{fmt(wants, cur.symbol)}</strong>
+                  </div>
+                  <div className="salary-split-col">
+                    <span className="salary-split-lbl">Savings 20%</span>
+                    <strong className="salary-split-val">{fmt(savings, cur.symbol)}</strong>
+                  </div>
                 </div>
               </div>
             )}
 
-
-
-            <div
-              style={{
-                display: "flex",
-                gap: 10,
-                justifyContent: "flex-end",
-                marginTop: 20,
-              }}
-            >
-              <button className="btn-cancel" onClick={() => setShow(false)}>
+            <div className="salary-modal-actions">
+              <button className="btn-cancel salary-cancel-btn" onClick={() => setShow(false)}>
                 Cancel
               </button>
               <button
-                className="btn-add-expense"
-                style={{ width: "auto", padding: "10px 24px" }}
+                className="btn-add-expense salary-apply-btn"
                 onClick={handleSave}
                 id="btn-save-salary"
                 disabled={!monthly || monthly <= 0}
               >
-                Save &amp; Apply
+                Save and apply
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

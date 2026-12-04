@@ -1,0 +1,321 @@
+/* =============================================
+   TABLET SPECIFIC (640px – 1023px)
+   ============================================= */
+@media (max-width: 1023px) and (min-width: 640px) {
+  .main-content {
+    padding: 24px 24px 90px;
+  }
+
+  /* Budget cards: 2 columns on tablet */
+  .budget-cards-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* Charts: stack on tablet */
+  .charts-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Paycheck plan: 2 columns */
+  .paycheck-plan-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* Header: adjust font */
+  .header-title {
+    font-size: 28px;
+  }
+
+  .header-inner {
+    gap: 16px;
+  }
+
+  /* Summary bar: wrap on tablet */
+  .summary-bar {
+    gap: 12px;
+  }
+
+  .summary-item-value {
+    font-size: 17px;
+  }
+
+  /* Expense tab switcher: full-width on tablet */
+  .expenses-view-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .expense-tab-switcher {
+    width: 100%;
+  }
+
+  .expense-tab-btn {
+    flex: 1;
+    text-align: center;
+    justify-content: center;
+  }
+
+  /* Bottom nav: fit width on tablet */
+  .mobile-bottom-nav {
+    justify-content: space-around;
+    padding: 8px 16px env(safe-area-inset-bottom, 8px);
+    overflow-x: hidden; /* no scroll needed on tablet */
+  }
+
+  .mobile-nav-btn {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 2px;
+  }
+
+  .mobile-nav-label {
+    font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    width: 100%;
+    text-align: center;
+  }
+}
+
+@media (max-width: 900px) {
+  .summary-bar {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .summary-bar .period-pill {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  .summary-divider {
+    display: none;
+  }
+
+  .summary-item-value {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 639px) {
+  /* Main content: full-width, padding for bottom nav */
+  .main-content {
+    padding: 16px 16px 90px;
+    /* bottom padding clears the nav bar */
+    width: 100%;
+  }
+
+  /* Dashboard: reduce gap on mobile */
+  .dashboard-view {
+    gap: 20px;
+  }
+
+  /* Header: compact on mobile */
+  .header {
+    padding: 20px 0 16px;
+  }
+
+  .header-inner {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .header-title {
+    font-size: 22px;
+  }
+
+  .header-subtitle {
+    font-size: 13px;
+  }
+
+  .header-controls {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .header-period-row {
+    flex: 1 1 100%;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .header-period-row .budget-input-group {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+  }
+
+  .header-controls > .budget-input-group {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 100%;
+  }
+
+  .select-input {
+    width: 100%;
+    min-width: unset;
+    font-size: 12px;
+  }
+
+  .salary-control-row {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .salary-control-row .salary-setup-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 40px;
+    padding: 8px 10px;
+    font-size: 12px;
+    justify-content: center;
+  }
+
+  .salary-control-row .hide-salary-toggle,
+  .salary-control-row .payroll-notif-trigger {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+  }
+
+  .payroll-notif-mobile-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 10049;
+    background: rgba(15, 23, 42, 0.92);
+  }
+
+  .salary-control-row .payroll-notif-panel,
+  .payroll-notif-panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    max-width: 100vw;
+    border-radius: 16px 16px 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.5);
+    animation: payroll-notif-sheet-in 0.25s ease-out;
+  }
+
+  @keyframes payroll-notif-sheet-in {
+    from {
+      opacity: 1;
+      transform: translateY(100%);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .payroll-notif-panel-body {
+    padding: 16px;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+
+  .header-controls-skeleton .header-period-row {
+    flex: 1 1 100%;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .header-controls-skeleton .header-period-row .budget-input-group {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+  }
+
+  .header-controls-skeleton > .budget-input-group {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .header-controls-skeleton .salary-control-row .skeleton:nth-child(2),
+  .header-controls-skeleton .salary-control-row .skeleton:nth-child(3) {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* Budget cards: single column */
+  .budget-cards-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .budget-card {
+    padding: 18px;
+  }
+
+  .budget-card-amount {
+    font-size: 26px;
+  }
+
+  /* Paycheck plan: single column */
+  .paycheck-plan-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  /* Charts: stack on mobile */
+  .charts-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Expense management */
+  .expenses-view-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .expenses-view-title {
+    font-size: 20px;
+  }
+
+  .expense-tab-switcher {
+    width: 100%;
+  }
+
+  .expense-tab-btn {
+    flex: 1;
+    text-align: center;
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+
+  .expense-form-card--centered {
+    max-width: 100%;
+  }
+
+  /* Expense table: keep Date visible on mobile screens */
+  .expense-table th:nth-child(1),
+  .expense-table td:nth-child(1) {
+    display: table-cell;
+  }
+
+  /* Notifications */
+  .notification-container {
+    top: auto;
+    bottom: 90px;
+    /* above bottom nav */
+    right: 12px;
+    left: 12px;
+  }
+
+  .notification {
+    max-width: 100%;
+  }
+}
+
