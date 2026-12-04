@@ -4,12 +4,19 @@ import './index.css'
 import App from './App.jsx'
 import { AUTH_SESSION_EXPIRED_EVENT, clearAuthStorage, isAuthSessionExpired } from './context/AuthContext.jsx'
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+
 // Intercept fetch: attach JWT, enforce daily session expiry, handle 401
 const originalFetch = window.fetch;
 window.fetch = async function (url, options = {}) {
+  const resolvedUrl =
+    typeof url === 'string' && API_BASE && (url.startsWith('/api') || url.startsWith('/uploads'))
+      ? `${API_BASE}${url}`
+      : url;
+
   const isLoginRequest =
-    typeof url === 'string' &&
-    url.includes('/api/auth/login');
+    typeof resolvedUrl === 'string' &&
+    resolvedUrl.includes('/api/auth/login');
 
   if (!isLoginRequest && isAuthSessionExpired()) {
     clearAuthStorage();
@@ -37,7 +44,7 @@ window.fetch = async function (url, options = {}) {
     }
   }
 
-  const response = await originalFetch(url, options);
+  const response = await originalFetch(resolvedUrl, options);
 
   if (response.status === 401 && !isLoginRequest) {
     clearAuthStorage();

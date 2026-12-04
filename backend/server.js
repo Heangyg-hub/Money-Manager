@@ -42,8 +42,8 @@ app.use('/api', apiRoutes);
 app.use('/auth', authRoutes); // Fallback for Vercel
 app.use('/', apiRoutes);      // Fallback for Vercel
 
-// Start Server
-if (process.env.NODE_ENV !== 'production' && require.main === module) {
+// Start Server (when executed directly, e.g., locally or on Render; skipped when imported by api/index.cjs)
+if (require.main === module) {
     app.listen(PORT, () => {
         console.log(`Server running on port ${PORT}`);
     });
