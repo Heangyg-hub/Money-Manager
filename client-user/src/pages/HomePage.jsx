@@ -10,7 +10,26 @@ import SidebarStorage from "../components/SidebarStorage";
 import CurrencyBankPage from "./CurrencyBankPage";
 import GoalsView from "../components/GoalsView";
 import ReportsPage from "./ReportsPage";
+import AbaBalanceView from "../components/AbaBalanceView";
+import {
+  AddExpenseIcon,
+  AccountsIcon,
+  GoalsIcon,
+  MefRateIcon,
+  RulePieIcon,
+  HistoryIcon,
+  XmasAddExpenseIcon,
+  XmasAccountsIcon,
+  XmasGoalsIcon,
+  XmasMefRateIcon,
+  XmasRulePieIcon,
+  XmasHistoryIcon,
+  ServiceTile,
+} from "../components/ServiceIcons";
 import { useAuth } from "@shared/context/AuthContext";
+import { useTheme } from "@shared/context/ThemeContext";
+import Snowfall from "../components/Snowfall";
+import XmasLightsParade from "../components/XmasLightsParade";
 import {
   BudgetCardSkeleton,
   ChartSkeleton,
@@ -669,6 +688,7 @@ function SummaryBar({
 ══════════════════════════════════════ */
 export default function HomePage() {
   const { user, isAdmin, logout, updateProfile, refreshUser } = useAuth();
+  const { theme } = useTheme();
   const now = new Date();
 
   const [payrollGate, setPayrollGate] = useState(null);
@@ -1589,8 +1609,163 @@ export default function HomePage() {
     </div>
   );
 
+  const renderBudgetOverviewAndAnalytics = () => (
+    <>
+      {/* BUDGET CARDS */}
+      {(loading || !dashboardDataReady || salary > 0) && (
+        <div>
+          <div className="section-header-row">
+            <p className="section-title" style={{ marginBottom: 0 }}>
+              Budget Overview
+              {!loading && isBimonthly && periodInfo && (
+                <span className="section-period-tag">
+                  {periodInfo.label}
+                </span>
+              )}
+            </p>
+          </div>
+          <div className="budget-cards-grid">
+            {loading || !dashboardDataReady ? (
+              <>
+                <BudgetCardSkeleton />
+                <BudgetCardSkeleton />
+                <BudgetCardSkeleton />
+              </>
+            ) : (
+              <>
+                {showBudgetCard("needs") && (
+                  <BudgetCard
+                    type="needs"
+                    label="Needs"
+                    icon="/image/wallet.png"
+                    targetPct={50}
+                    allocated={allocated.needs}
+                    spent={spent.needs}
+                    depositedThisPeriod={periodDeposits.needs || 0}
+                    symbol={symbol}
+                    showKHR={salaryInfo.showKHR}
+                    khrRate={effectiveKhrRate}
+                  />
+                )}
+                {showBudgetCard("wants") && (
+                  <BudgetCard
+                    type="wants"
+                    label="Wants"
+                    icon="/image/dog.png"
+                    targetPct={30}
+                    allocated={allocated.wants}
+                    spent={spent.wants}
+                    depositedThisPeriod={periodDeposits.wants || 0}
+                    symbol={symbol}
+                    showKHR={salaryInfo.showKHR}
+                    khrRate={effectiveKhrRate}
+                  />
+                )}
+                {showBudgetCard("savings") && (
+                  <BudgetCard
+                    type="savings"
+                    label="Savings & Debt"
+                    icon="/image/piggy-bank.png"
+                    targetPct={20}
+                    allocated={allocated.savings}
+                    spent={spent.savings}
+                    depositedThisPeriod={periodDeposits.savings || 0}
+                    symbol={symbol}
+                    showKHR={salaryInfo.showKHR}
+                    khrRate={effectiveKhrRate}
+                  />
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* CHARTS */}
+      <div>
+        <p className="section-title">
+          Analytics
+          {!loading && periodInfo && (
+            <span className="section-period-tag">{periodInfo.label}</span>
+          )}
+        </p>
+        {dashboardDataReady && periodLockedUntilClaim && (
+          <p
+            style={{
+              margin: "0 0 12px",
+              fontSize: "0.85rem",
+              color: "var(--text-muted, #94a3b8)",
+            }}
+          >
+            Showing your previous period
+            {periodInfo ? ` (${periodInfo.label})` : ""} — including
+            spending you already recorded. Claim your paycheck to start the
+            new period.
+            {activeExpenses.length === 0 && (
+              <> No expenses found for this period in your records.</>
+            )}
+          </p>
+        )}
+        <div className="charts-grid">
+          {loading || !dashboardDataReady ? (
+            <>
+              <ChartSkeleton />
+              <ChartSkeleton />
+            </>
+          ) : (
+            <>
+              <div className="chart-card">
+                <div className="chart-card-title">Budget Breakdown</div>
+                <div className="chart-card-sub">
+                  50/30/20 Rule Distribution
+                </div>
+                <DonutChart
+                  needs={spent.needs}
+                  wants={spent.wants}
+                  savings={spent.savings}
+                  total={totalSpent}
+                  symbol={symbol}
+                  allocated={allocated}
+                />
+              </div>
+              <div className="chart-card">
+                <div className="chart-card-title">Weekly Spending</div>
+                <div className="chart-card-sub">
+                  Breakdown by category
+                </div>
+                <WeeklyBarChart
+                  expenses={activeExpenses}
+                  periodStart={
+                    isBimonthly && periodInfo ? periodInfo.start : null
+                  }
+                  symbol={symbol}
+                />
+              </div>
+            </>
+          )}
+        </div>
+        {dashboardDataReady && expenses.length > 0 && salary > 0 && (
+          <div style={{ marginTop: 24 }}>
+            <SpendingPredictions
+              expenses={expenses}
+              symbol={symbol}
+              forecastDays={totalPeriodDays}
+              isBimonthly={isBimonthly}
+              payrollType={salaryInfo.payrollType}
+              periodLabel={periodInfo?.label}
+              periodBudget={salary}
+              showKHR={salaryInfo.showKHR}
+              khrRate={effectiveKhrRate}
+            />
+          </div>
+        )}
+      </div>
+    </>
+  );
+
   return (
     <div className="app-container">
+      <Snowfall />
       <Sidebar
         activeView={activeView}
         setActiveView={setActiveView}
@@ -1662,9 +1837,13 @@ export default function HomePage() {
                       ? "Financial History"
                       : activeView === "formula"
                         ? "50/30/20 Plan"
-                        : activeView === "profile"
-                          ? "My Profile"
-                          : "Exchange Rate"}
+                        : activeView === "balance"
+                          ? "Account Balance"
+                          : activeView === "analytics"
+                            ? "Analytics"
+                          : activeView === "profile"
+                            ? "My Profile"
+                            : "Exchange Rate"}
             </span>
           </div>
         )}
@@ -1690,7 +1869,7 @@ export default function HomePage() {
                     : "Manage your transactions and monitor your spending limits"}
                 </p>
               </div>
-              {!loading && salary > 0 && (
+              {activeView === "dashboard" && !loading && salary > 0 && (
                 <div className="header-controls">
                   <ClaimSalaryButton
                     payrollType={salaryInfo.payrollType}
@@ -1726,11 +1905,20 @@ export default function HomePage() {
                   onClick={() => setActiveView("profile")}
                   title="Open Profile & Settings"
                 >
-                  <ProfileAvatar
-                    avatarUrl={user?.avatarUrl}
-                    name={user?.displayName || user?.username || "User"}
-                    role={user?.role}
-                  />
+                  <span className="aba-mobile-avatar-wrap">
+                    <ProfileAvatar
+                      avatarUrl={user?.avatarUrl}
+                      name={user?.displayName || user?.username || "User"}
+                      role={user?.role}
+                    />
+                    {theme === "christmas" && (
+                      <svg viewBox="0 0 28 24" className="xmas-santa-hat" aria-hidden="true">
+                        <path d="M4 19 C7 7 18 3 23 11 L20 19 Z" fill="#dc2626" />
+                        <rect x="2" y="17" width="20" height="5" rx="2.5" fill="#f8fafc" />
+                        <circle cx="24" cy="11" r="3" fill="#f8fafc" />
+                      </svg>
+                    )}
+                  </span>
                   <div className="aba-mobile-greeting">
                     <div className="aba-mobile-hello">
                       Hello, {user?.displayName || user?.username || "User"}!
@@ -1751,7 +1939,7 @@ export default function HomePage() {
                   >
                     {hideSalary ? "🙈" : "👁️"}
                   </button>
-                  {!loading && salary > 0 && (
+                  {activeView === "dashboard" && !loading && salary > 0 && (
                     <ClaimSalaryButton
                       payrollType={salaryInfo.payrollType}
                       viewYear={budgetYear}
@@ -1772,10 +1960,38 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="aba-hero-card">
+              <XmasLightsParade />
+
+              <div
+                className="aba-hero-card aba-hero-card--clickable"
+                role="button"
+                tabIndex={0}
+                onClick={() => setActiveView("balance")}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setActiveView("balance");
+                  }
+                }}
+              >
+                {theme === "christmas" && (
+                  <svg
+                    viewBox="0 0 320 20"
+                    preserveAspectRatio="none"
+                    className="xmas-hero-snow"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M0,0 L320,0 L320,7 Q300,15 280,8 T240,10 T200,7 T160,12 T120,8 T80,11 T40,7 T0,10 Z"
+                      fill="#f8fafc"
+                    />
+                  </svg>
+                )}
                 <div className="aba-hero-top">
                   <span className="aba-hero-label">Available Balance</span>
-                  <span className="aba-hero-badge">{salaryInfo.currency || "USD"}</span>
+                  <span className="aba-hero-badge">
+                    {salaryInfo.currency || "USD"} ›
+                  </span>
                 </div>
                 {loading || !dashboardDataReady ? (
                   <div className="aba-hero-amount">…</div>
@@ -1796,7 +2012,10 @@ export default function HomePage() {
                   <button
                     type="button"
                     className="aba-hero-empty"
-                    onClick={() => setActiveView("profile")}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActiveView("profile");
+                    }}
                   >
                     Tap here to set your salary &amp; period
                   </button>
@@ -1825,54 +2044,22 @@ export default function HomePage() {
               </div>
 
               <div className="aba-services-grid" aria-label="Quick Services">
-                <button
-                  type="button"
-                  className="aba-service-tile"
-                  onClick={() => setActiveView("expenses")}
-                >
-                  <span className="aba-service-icon">➕</span>
-                  <span className="aba-service-label">Add Expense</span>
-                </button>
-                <button
-                  type="button"
-                  className="aba-service-tile"
-                  onClick={() => setActiveView("bank")}
-                >
-                  <span className="aba-service-icon">🏦</span>
-                  <span className="aba-service-label">Accounts</span>
-                </button>
-                <button
-                  type="button"
-                  className="aba-service-tile"
-                  onClick={() => setActiveView("goals")}
-                >
-                  <span className="aba-service-icon">🎯</span>
-                  <span className="aba-service-label">Goals</span>
-                </button>
-                <button
-                  type="button"
-                  className="aba-service-tile"
-                  onClick={() => setActiveView("exchange")}
-                >
-                  <span className="aba-service-icon">💱</span>
-                  <span className="aba-service-label">MEF Rate</span>
-                </button>
-                <button
-                  type="button"
-                  className="aba-service-tile"
-                  onClick={() => setActiveView("formula")}
-                >
-                  <span className="aba-service-icon">🧮</span>
-                  <span className="aba-service-label">50/30/20</span>
-                </button>
-                <button
-                  type="button"
-                  className="aba-service-tile"
-                  onClick={() => setActiveView("history")}
-                >
-                  <span className="aba-service-icon">📜</span>
-                  <span className="aba-service-label">History</span>
-                </button>
+                {[
+                  { view: "expenses", label: "Add Expense", Icon: AddExpenseIcon, XmasIcon: XmasAddExpenseIcon },
+                  { view: "bank", label: "Accounts", Icon: AccountsIcon, XmasIcon: XmasAccountsIcon },
+                  { view: "goals", label: "Goals", Icon: GoalsIcon, XmasIcon: XmasGoalsIcon },
+                  { view: "exchange", label: "MEF Rate", Icon: MefRateIcon, XmasIcon: XmasMefRateIcon },
+                  { view: "formula", label: "50/30/20", Icon: RulePieIcon, XmasIcon: XmasRulePieIcon },
+                  { view: "history", label: "History", Icon: HistoryIcon, XmasIcon: XmasHistoryIcon },
+                ].map(({ view, label, Icon, XmasIcon }) => (
+                  <ServiceTile
+                    key={view}
+                    label={label}
+                    Icon={Icon}
+                    XmasIcon={XmasIcon}
+                    onClick={() => setActiveView(view)}
+                  />
+                ))}
               </div>
             </div>
             {dashboardDataReady &&
@@ -1930,157 +2117,32 @@ export default function HomePage() {
               )
             )}
 
-            {/* BUDGET CARDS */}
-            {(loading || !dashboardDataReady || salary > 0) && (
-            <div>
-              <div className="section-header-row">
-                <p className="section-title" style={{ marginBottom: 0 }}>
-                  Budget Overview
-                  {!loading && isBimonthly && periodInfo && (
-                    <span className="section-period-tag">
-                      {periodInfo.label}
-                    </span>
-                  )}
-                </p>
-
-              </div>
-              <div className="budget-cards-grid">
-                {loading || !dashboardDataReady ? (
-                  <>
-                    <BudgetCardSkeleton />
-                    <BudgetCardSkeleton />
-                    <BudgetCardSkeleton />
-                  </>
-                ) : (
-                  <>
-                    {showBudgetCard("needs") && (
-                      <BudgetCard
-                        type="needs"
-                        label="Needs"
-                        icon="/image/wallet.png"
-                        targetPct={50}
-                        allocated={allocated.needs}
-                        spent={spent.needs}
-                        depositedThisPeriod={periodDeposits.needs || 0}
-                        symbol={symbol}
-                        showKHR={salaryInfo.showKHR}
-                        khrRate={effectiveKhrRate}
-                      />
-                    )}
-                    {showBudgetCard("wants") && (
-                      <BudgetCard
-                        type="wants"
-                        label="Wants"
-                        icon="/image/dog.png"
-                        targetPct={30}
-                        allocated={allocated.wants}
-                        spent={spent.wants}
-                        depositedThisPeriod={periodDeposits.wants || 0}
-                        symbol={symbol}
-                        showKHR={salaryInfo.showKHR}
-                        khrRate={effectiveKhrRate}
-                      />
-                    )}
-                    {showBudgetCard("savings") && (
-                      <BudgetCard
-                        type="savings"
-                        label="Savings & Debt"
-                        icon="/image/piggy-bank.png"
-                        targetPct={20}
-                        allocated={allocated.savings}
-                        spent={spent.savings}
-                        depositedThisPeriod={periodDeposits.savings || 0}
-                        symbol={symbol}
-                        showKHR={salaryInfo.showKHR}
-                        khrRate={effectiveKhrRate}
-                      />
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
-            )}
-
-            {/* CHARTS */}
-            <div>
-              <p className="section-title">
-                Analytics
-                {!loading && periodInfo && (
-                  <span className="section-period-tag">{periodInfo.label}</span>
-                )}
-              </p>
-              {dashboardDataReady && periodLockedUntilClaim && (
-                <p
-                  style={{
-                    margin: "0 0 12px",
-                    fontSize: "0.85rem",
-                    color: "var(--text-muted, #94a3b8)",
-                  }}
-                >
-                  Showing your previous period
-                  {periodInfo ? ` (${periodInfo.label})` : ""} — including
-                  spending you already recorded. Claim your paycheck to start the
-                  new period.
-                  {activeExpenses.length === 0 && (
-                    <> No expenses found for this period in your records.</>
-                  )}
-                </p>
-              )}
-              <div className="charts-grid">
-                {loading || !dashboardDataReady ? (
-                  <>
-                    <ChartSkeleton />
-                    <ChartSkeleton />
-                  </>
-                ) : (
-                  <>
-                    <div className="chart-card">
-                      <div className="chart-card-title">Budget Breakdown</div>
-                      <div className="chart-card-sub">
-                        50/30/20 Rule Distribution
-                      </div>
-                      <DonutChart
-                        needs={spent.needs}
-                        wants={spent.wants}
-                        savings={spent.savings}
-                        total={totalSpent}
-                        symbol={symbol}
-                        allocated={allocated}
-                      />
-                    </div>
-                    <div className="chart-card">
-                      <div className="chart-card-title">Weekly Spending</div>
-                      <div className="chart-card-sub">
-                        Breakdown by category
-                      </div>
-                      <WeeklyBarChart
-                        expenses={activeExpenses}
-                        periodStart={
-                          isBimonthly && periodInfo ? periodInfo.start : null
-                        }
-                        symbol={symbol}
-                      />
-                    </div>
-                  </>
-                )}
-              </div>
-              {dashboardDataReady && expenses.length > 0 && salary > 0 && (
-                <div style={{ marginTop: 24 }}>
-                  <SpendingPredictions
-                    expenses={expenses}
-                    symbol={symbol}
-                    forecastDays={totalPeriodDays}
-                    isBimonthly={isBimonthly}
-                    payrollType={salaryInfo.payrollType}
-                    periodLabel={periodInfo?.label}
-                    periodBudget={salary}
-                    showKHR={salaryInfo.showKHR}
-                    khrRate={effectiveKhrRate}
-                  />
-                </div>
-              )}
+            <div className="dashboard-overview-desktop">
+              {renderBudgetOverviewAndAnalytics()}
             </div>
           </div>
+        )}
+
+        {/* BALANCE & ANALYTICS VIEW (Mobile drill-down) */}
+        {(activeView === "balance" || activeView === "analytics") && (
+          <AbaBalanceView
+            salary={salary}
+            totalSpent={totalSpent}
+            remaining={dashboardRemaining}
+            dailyBudget={dailyBudget}
+            allocated={allocated}
+            spent={spent}
+            expenses={expenses}
+            activeExpenses={activeExpenses}
+            periodInfo={periodInfo}
+            isBimonthly={isBimonthly}
+            payrollType={salaryInfo.payrollType}
+            totalPeriodDays={totalPeriodDays}
+            baseCurrency={salaryInfo.currency || "USD"}
+            khrRate={effectiveKhrRate}
+            hideSalary={hideSalary}
+            loading={loading || !dashboardDataReady}
+          />
         )}
 
         {/* FORMULA VIEW */}

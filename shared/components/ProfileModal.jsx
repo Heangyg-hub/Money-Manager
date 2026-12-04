@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { resolveAvatarSrc } from '../utils/resolveAvatarSrc';
+import { THEMES, THEME_BY_ID } from '../constants/themes';
+import { useTheme } from '../context/ThemeContext';
+import { playThemeChime } from '../utils/xmasSounds';
 
 function applyUserToForm(u, setDisplayName, setAvatarUrl) {
   if (!u) return;
@@ -9,6 +12,16 @@ function applyUserToForm(u, setDisplayName, setAvatarUrl) {
 }
 
 export default function ProfileModal({ open, onClose, user, onSave, onRefresh, renderSettings, onLogout, inline = false, budgetSummary = null }) {
+  const {
+    theme,
+    setTheme,
+    snowEnabled,
+    setSnowEnabled,
+    soundEnabled,
+    setSoundEnabled,
+    musicEnabled,
+    setMusicEnabled,
+  } = useTheme();
   const [displayName, setDisplayName] = useState('');
   const [editingName, setEditingName] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState('');
@@ -18,6 +31,8 @@ export default function ProfileModal({ open, onClose, user, onSave, onRefresh, r
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [soonNotice, setSoonNotice] = useState('');
 
   useEffect(() => {
     if (!open && !inline) return undefined;
@@ -330,6 +345,29 @@ export default function ProfileModal({ open, onClose, user, onSave, onRefresh, r
               </div>
             )}
 
+            <div className="profile-group-block">
+              <div className="profile-group-label">APPEARANCE</div>
+              <div className="profile-list-card">
+                <button
+                  type="button"
+                  className="profile-list-row"
+                  onClick={() => {
+                    setSoonNotice('');
+                    setAppearanceOpen(true);
+                  }}
+                >
+                  <span className="profile-theme-left">
+                    <span aria-hidden="true">🎨</span>
+                    <span>Themes</span>
+                  </span>
+                  <span className="profile-list-row-value">
+                    <span>{THEME_BY_ID[theme]?.name || 'Default'}</span>
+                    <span className="profile-list-chevron">›</span>
+                  </span>
+                </button>
+              </div>
+            </div>
+
             {typeof onLogout === 'function' && (
               <div className="profile-logout-section">
                 <button
@@ -416,7 +454,36 @@ export default function ProfileModal({ open, onClose, user, onSave, onRefresh, r
     </div>
   );
 
-  if (inline) return content;
+  if (inline) {
+    return (
+      <>
+        {content}
+        {appearanceOpen &&
+          createPortal(
+            <AppearanceSheet
+              onClose={() => setAppearanceOpen(false)}
+              activeTheme={theme}
+              onSelectTheme={(id) => {
+                setSoonNotice('');
+                setTheme(id);
+                if (id === 'christmas' && soundEnabled) {
+                  playThemeChime();
+                }
+              }}
+              snowEnabled={snowEnabled}
+              onToggleSnow={() => setSnowEnabled((prev) => !prev)}
+              soundEnabled={soundEnabled}
+              onToggleSound={() => setSoundEnabled((prev) => !prev)}
+              musicEnabled={musicEnabled}
+              onToggleMusic={() => setMusicEnabled((prev) => !prev)}
+              soonNotice={soonNotice}
+              onSelectSoon={(label) => setSoonNotice(`${label} is coming soon.`)}
+            />,
+            document.body,
+          )}
+      </>
+    );
+  }
 
   return createPortal(
     <ProfileModalOverlay onClose={onClose}>
@@ -434,6 +501,244 @@ function ProfileModalOverlay({ onClose, children }) {
       role="presentation"
     >
       {children}
+    </div>
+  );
+}
+
+function AppearanceSheet({
+  onClose,
+  activeTheme,
+  onSelectTheme,
+  snowEnabled,
+  onToggleSnow,
+  soundEnabled,
+  onToggleSound,
+  musicEnabled,
+  onToggleMusic,
+  soonNotice,
+  onSelectSoon,
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const startYRef = useRef(0);
+  const movedRef = useRef(false);
+
+  const handlePointerDown = (e) => {
+    startYRef.current = e.clientY;
+    movedRef.current = false;
+    setDragging(true);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+
+  const handlePointerMove = (e) => {
+    if (!dragging) return;
+    const delta = e.clientY - startYRef.current;
+    if (Math.abs(delta) > 4) movedRef.current = true;
+    // Clamp upward drag when already expanded, allow downward drag
+    const clamped = expanded ? Math.max(-24, delta) : Math.min(260, delta);
+    setDragY(clamped);
+  };
+
+  const handlePointerEnd = () => {
+    if (!dragging) return;
+    setDragging(false);
+
+    if (!movedRef.current) {
+      // Tap on handle toggles compact <-> expanded
+      setExpanded((prev) => !prev);
+      setDragY(0);
+      return;
+    }
+
+    if (!expanded && dragY < -50) {
+      setExpanded(true);
+    } else if (expanded && dragY > 70) {
+      setExpanded(false);
+    } else if (!expanded && dragY > 85) {
+      setDragY(0);
+      onClose();
+      return;
+    }
+    setDragY(0);
+  };
+
+  const sheetStyle = dragging
+    ? {
+        transform: `translateY(${Math.max(-40, dragY)}px)`,
+        transition: 'none',
+      }
+    : undefined;
+
+  return (
+    <div
+      className="appearance-overlay"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+      role="presentation"
+    >
+      <div
+        className={`appearance-sheet ${expanded ? 'is-expanded' : ''}`}
+        style={sheetStyle}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Appearance"
+      >
+        <div
+          className="appearance-handle-zone"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerEnd}
+          onPointerCancel={handlePointerEnd}
+          role="button"
+          tabIndex={0}
+          aria-label={expanded ? 'Collapse appearance sheet' : 'Expand appearance sheet'}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setExpanded((prev) => !prev);
+            }
+          }}
+        >
+          <div className="appearance-handle" aria-hidden="true" />
+        </div>
+        <div className="appearance-header">
+          <h3 className="appearance-title">Appearance</h3>
+          <button
+            type="button"
+            className="modal-close-btn"
+            onClick={onClose}
+            aria-label="Close appearance"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="appearance-tabs" role="tablist">
+          <button type="button" className="appearance-tab is-active" role="tab" aria-selected="true">
+            Themes
+          </button>
+          <button
+            type="button"
+            className="appearance-tab"
+            role="tab"
+            aria-selected="false"
+            onClick={() => onSelectSoon('Dark Mode')}
+          >
+            Dark Mode
+          </button>
+          <button
+            type="button"
+            className="appearance-tab"
+            role="tab"
+            aria-selected="false"
+            onClick={() => onSelectSoon('Homescreen')}
+          >
+            Homescreen
+          </button>
+        </div>
+
+        <div className="appearance-themes-row">
+          {THEMES.map((t) => {
+            const isSelected = activeTheme === t.id;
+            const isAvailable = t.status === 'active';
+            return (
+              <button
+                type="button"
+                key={t.id}
+                className={`appearance-theme-item ${isSelected ? 'is-active' : ''}`}
+                onClick={() => {
+                  if (isAvailable) {
+                    onSelectTheme(t.id);
+                  } else {
+                    onSelectSoon(t.name);
+                  }
+                }}
+              >
+                <div className="appearance-theme-frame">
+                  <div className={`appearance-mini-phone appearance-mini-phone--${t.variant}`}>
+                    <div className="appearance-mini-top">
+                      <span className="appearance-mini-avatar" />
+                      <span className="appearance-mini-lines">
+                        <i />
+                        <i />
+                      </span>
+                    </div>
+                    <div className="appearance-mini-hero" />
+                    <div className="appearance-mini-grid">
+                      <span />
+                      <span />
+                      <span />
+                      <span />
+                    </div>
+                  </div>
+                  {isSelected ? (
+                    <span className="appearance-mini-badge is-active">✓</span>
+                  ) : !isAvailable ? (
+                    <span className="appearance-mini-badge">Soon</span>
+                  ) : null}
+                </div>
+                <span className="appearance-theme-name">{t.name}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {activeTheme === 'christmas' && (
+          <>
+            <div className="appearance-snow-row">
+              <span className="appearance-snow-label">
+                <span aria-hidden="true">❄️</span>
+                <span>Snowfall</span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={snowEnabled}
+                className={`appearance-snow-switch ${snowEnabled ? 'is-on' : ''}`}
+                onClick={onToggleSnow}
+              >
+                <span className="appearance-snow-knob" />
+              </button>
+            </div>
+            <div className="appearance-snow-row">
+              <span className="appearance-snow-label">
+                <span aria-hidden="true">🔔</span>
+                <span>Sound Effects</span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={soundEnabled}
+                className={`appearance-snow-switch ${soundEnabled ? 'is-on' : ''}`}
+                onClick={onToggleSound}
+              >
+                <span className="appearance-snow-knob" />
+              </button>
+            </div>
+            <div className="appearance-snow-row">
+              <span className="appearance-snow-label">
+                <span aria-hidden="true">🎵</span>
+                <span>Background Music</span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={musicEnabled}
+                className={`appearance-snow-switch ${musicEnabled ? 'is-on' : ''}`}
+                onClick={onToggleMusic}
+              >
+                <span className="appearance-snow-knob" />
+              </button>
+            </div>
+          </>
+        )}
+
+        {soonNotice && (
+          <div className="appearance-soon-toast" role="status">
+            {soonNotice}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

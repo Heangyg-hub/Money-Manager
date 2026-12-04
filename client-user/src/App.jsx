@@ -1,5 +1,7 @@
 import './App.css';
+import './styles/theme-christmas.css';
 import { AuthProvider, useAuth } from '@shared/context/AuthContext';
+import { ThemeProvider } from '@shared/context/ThemeContext';
 import LoginPage from '@shared/pages/LoginPage';
 import HomePage from './pages/HomePage';
 
@@ -23,8 +25,10 @@ function AppInner() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppInner />
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <AppInner />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
