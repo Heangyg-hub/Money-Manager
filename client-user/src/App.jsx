@@ -2,11 +2,14 @@ import './App.css';
 import './styles/theme-christmas.css';
 import { AuthProvider, useAuth } from '@shared/context/AuthContext';
 import { ThemeProvider } from '@shared/context/ThemeContext';
+import { SecurityProvider, useSecurity } from '@shared/context/SecurityContext';
 import LoginPage from '@shared/pages/LoginPage';
+import PasscodeLockScreen from '@shared/components/PasscodeLockScreen';
 import HomePage from './pages/HomePage';
 
 function AppInner() {
   const { user, loading } = useAuth();
+  const { locked } = useSecurity();
 
   if (loading) {
     return (
@@ -20,6 +23,7 @@ function AppInner() {
   }
 
   if (!user) return <LoginPage />;
+  if (locked) return <PasscodeLockScreen mode="unlock" />;
   return <HomePage />;
 }
 
@@ -27,7 +31,9 @@ export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <AppInner />
+        <SecurityProvider>
+          <AppInner />
+        </SecurityProvider>
       </AuthProvider>
     </ThemeProvider>
   );

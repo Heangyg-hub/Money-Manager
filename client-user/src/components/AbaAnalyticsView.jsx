@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useTheme } from '@shared/context/ThemeContext';
 import CATEGORIES from './categories';
 import SpendingPredictions from './SpendingPredictions';
 
@@ -27,6 +28,16 @@ export default function AbaAnalyticsView({
   loading = false,
 }) {
   const [displayCurrency, setDisplayCurrency] = useState(baseCurrency);
+  const { theme } = useTheme();
+  const isXmas = theme === 'christmas';
+  const getTypeColor = (type) => {
+    if (isXmas) {
+      if (type === 'needs') return '#34d399';
+      if (type === 'wants') return '#fbbf24';
+      if (type === 'savings') return '#7dd3fc';
+    }
+    return TYPE_META[type]?.color || '#38bdf8';
+  };
   const isKHR = displayCurrency === 'KHR';
   const rate = khrRate || 4000;
 
@@ -246,6 +257,7 @@ export default function AbaAnalyticsView({
         <div className="aba-an-cat-list">
           {(['needs', 'wants', 'savings']).map((key) => {
             const meta = TYPE_META[key];
+            const bucketColor = getTypeColor(key);
             const alloc = allocated?.[key] || 0;
             const sp = spent?.[key] || 0;
             const left = Math.max(0, alloc - sp);
@@ -253,7 +265,7 @@ export default function AbaAnalyticsView({
             const over = alloc > 0 && sp > alloc;
             return (
               <div className="aba-an-cat-item" key={key}>
-                <div className="aba-an-cat-icon-box" style={{ borderColor: `${meta.color}44` }}>
+                <div className="aba-an-cat-icon-box" style={{ borderColor: `${bucketColor}44` }}>
                   <img src={meta.icon} alt="" className="aba-an-cat-img" />
                 </div>
                 <div className="aba-an-cat-main">
@@ -270,7 +282,7 @@ export default function AbaAnalyticsView({
                       className="aba-an-bar-fill"
                       style={{
                         width: `${usedPct}%`,
-                        background: over ? '#ef4444' : meta.color,
+                        background: over ? '#ef4444' : bucketColor,
                       }}
                     />
                   </div>
@@ -295,7 +307,7 @@ export default function AbaAnalyticsView({
         ) : (
           <div className="aba-an-cat-list">
             {categoryBreakdown.map((cat) => {
-              const color = TYPE_META[cat.type]?.color || '#38bdf8';
+              const color = getTypeColor(cat.type);
               const pct = maxCatAmount > 0 ? Math.max(6, (cat.amount / maxCatAmount) * 100) : 0;
               return (
                 <div className="aba-an-cat-item" key={cat.id}>

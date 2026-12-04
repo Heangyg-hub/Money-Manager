@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom';
 import { resolveAvatarSrc } from '../utils/resolveAvatarSrc';
 import { THEMES, THEME_BY_ID } from '../constants/themes';
 import { useTheme } from '../context/ThemeContext';
+import { useSecurity } from '../context/SecurityContext';
 import { playThemeChime } from '../utils/xmasSounds';
+import PasscodeLockScreen from './PasscodeLockScreen';
 
 function applyUserToForm(u, setDisplayName, setAvatarUrl) {
   if (!u) return;
@@ -15,6 +17,8 @@ export default function ProfileModal({ open, onClose, user, onSave, onRefresh, r
   const {
     theme,
     setTheme,
+    downloadedThemes,
+    markThemeDownloaded,
     snowEnabled,
     setSnowEnabled,
     soundEnabled,
@@ -32,7 +36,106 @@ export default function ProfileModal({ open, onClose, user, onSave, onRefresh, r
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [securityOpen, setSecurityOpen] = useState(false);
+  const [passcodeMode, setPasscodeMode] = useState(null);
+  const [securityNotice, setSecurityNotice] = useState('');
   const [soonNotice, setSoonNotice] = useState('');
+  const {
+    enabled: securityEnabled,
+    biometricsEnabled,
+    biometricsSupported,
+    deviceId,
+    enableBiometrics,
+    disableBiometrics,
+  } = useSecurity();
+  const [downloadingTheme, setDownloadingTheme] = useState(null);
+  const [convertingTheme, setConvertingTheme] = useState(null);
+  const themeTimersRef = useRef([]);
+
+  const clearThemeTimers = () => {
+    themeTimersRef.current.forEach((id) => clearTimeout(id));
+    themeTimersRef.current = [];
+  };
+
+  useEffect(() => () => clearThemeTimers(), []);
+
+  const startConvertTheme = (targetId) => {
+    const meta = THEME_BY_ID[targetId];
+    if (!meta || targetId === theme) return;
+    clearThemeTimers();
+    setSoonNotice('');
+    setConvertingTheme({
+      id: targetId,
+      name: meta.name,
+      variant: meta.variant,
+      progress: 14,
+      stage: 'Preparing theme palette…',
+    });
+
+    themeTimersRef.current.push(
+      setTimeout(() => {
+        setConvertingTheme((prev) =>
+          prev ? { ...prev, progress: 48, stage: 'Converting interface styles…' } : null,
+        );
+      }, 240),
+      setTimeout(() => {
+        setTheme(targetId);
+        setConvertingTheme((prev) =>
+          prev ? { ...prev, progress: 82, stage: `Applying ${meta.name} theme…` } : null,
+        );
+      }, 540),
+      setTimeout(() => {
+        if (targetId === 'christmas' && soundEnabled) {
+          playThemeChime();
+        }
+        setConvertingTheme((prev) =>
+          prev ? { ...prev, progress: 100, stage: 'Theme applied!' } : null,
+        );
+      }, 860),
+      setTimeout(() => {
+        setConvertingTheme(null);
+      }, 1120),
+    );
+  };
+
+  const handleSelectTheme = (targetTheme) => {
+    if (!targetTheme || targetTheme.status !== 'active') {
+      setSoonNotice(`${targetTheme?.name || 'Theme'} is coming soon.`);
+      return;
+    }
+    if (downloadingTheme || convertingTheme) return;
+
+    if (!downloadedThemes.includes(targetTheme.id)) {
+      clearThemeTimers();
+      setSoonNotice('');
+      setDownloadingTheme({ id: targetTheme.id, progress: 10 });
+      const steps = [
+        [220, 32],
+        [480, 61],
+        [760, 86],
+        [1040, 100],
+      ];
+      steps.forEach(([delay, pct]) => {
+        themeTimersRef.current.push(
+          setTimeout(() => {
+            setDownloadingTheme((prev) => (prev ? { ...prev, progress: pct } : null));
+          }, delay),
+        );
+      });
+      themeTimersRef.current.push(
+        setTimeout(() => {
+          markThemeDownloaded(targetTheme.id);
+          setDownloadingTheme(null);
+          startConvertTheme(targetTheme.id);
+        }, 1220),
+      );
+      return;
+    }
+
+    if (targetTheme.id !== theme) {
+      startConvertTheme(targetTheme.id);
+    }
+  };
 
   useEffect(() => {
     if (!open && !inline) return undefined;
@@ -368,6 +471,40 @@ export default function ProfileModal({ open, onClose, user, onSave, onRefresh, r
               </div>
             </div>
 
+            <div className="profile-group-block">
+              <div className="profile-group-label">SECURITY</div>
+              <div className="profile-list-card">
+                <button
+                  type="button"
+                  className="profile-list-row profile-sec-row"
+                  onClick={() => {
+                    setSecurityNotice('');
+                    setSecurityOpen(true);
+                  }}
+                >
+                  <span className="profile-sec-left">
+                    <span className="profile-sec-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                        <path d="m9 12 2 2 4-4" />
+                      </svg>
+                    </span>
+                    <span className="profile-sec-meta">
+                      <span className="profile-sec-title">Passcode &amp; Biometrics</span>
+                      <span className={`profile-sec-sub${securityEnabled ? ' is-enabled' : ''}`}>
+                        {securityEnabled
+                          ? biometricsEnabled
+                            ? 'Enabled · Biometrics On'
+                            : 'Enabled'
+                          : 'Disabled'}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="profile-list-chevron">›</span>
+                </button>
+              </div>
+            </div>
+
             {typeof onLogout === 'function' && (
               <div className="profile-logout-section">
                 <button
@@ -463,13 +600,10 @@ export default function ProfileModal({ open, onClose, user, onSave, onRefresh, r
             <AppearanceSheet
               onClose={() => setAppearanceOpen(false)}
               activeTheme={theme}
-              onSelectTheme={(id) => {
-                setSoonNotice('');
-                setTheme(id);
-                if (id === 'christmas' && soundEnabled) {
-                  playThemeChime();
-                }
-              }}
+              downloadedThemes={downloadedThemes}
+              downloadingTheme={downloadingTheme}
+              isConverting={Boolean(convertingTheme)}
+              onSelectTheme={handleSelectTheme}
               snowEnabled={snowEnabled}
               onToggleSnow={() => setSnowEnabled((prev) => !prev)}
               soundEnabled={soundEnabled}
@@ -478,6 +612,57 @@ export default function ProfileModal({ open, onClose, user, onSave, onRefresh, r
               onToggleMusic={() => setMusicEnabled((prev) => !prev)}
               soonNotice={soonNotice}
               onSelectSoon={(label) => setSoonNotice(`${label} is coming soon.`)}
+            />,
+            document.body,
+          )}
+        {convertingTheme &&
+          createPortal(<ThemeConvertOverlay convertingTheme={convertingTheme} />, document.body)}
+        {securityOpen &&
+          createPortal(
+            <SecuritySheet
+              onClose={() => setSecurityOpen(false)}
+              securityEnabled={securityEnabled}
+              biometricsEnabled={biometricsEnabled}
+              biometricsSupported={biometricsSupported}
+              deviceId={deviceId}
+              notice={securityNotice}
+              onTogglePasscode={() => {
+                setSecurityNotice('');
+                setPasscodeMode(securityEnabled ? 'disable' : 'create');
+              }}
+              onChangePasscode={() => {
+                setSecurityNotice('');
+                setPasscodeMode('change');
+              }}
+              onToggleBiometrics={async () => {
+                setSecurityNotice('');
+                if (biometricsEnabled) {
+                  disableBiometrics();
+                  setSecurityNotice('Biometrics disabled.');
+                  return;
+                }
+                try {
+                  await enableBiometrics(user?.displayName || user?.username || 'Money Manager');
+                  setSecurityNotice('Biometrics enabled for this device.');
+                } catch (err) {
+                  setSecurityNotice(err?.message || 'Could not enable biometrics.');
+                }
+              }}
+            />,
+            document.body,
+          )}
+        {passcodeMode &&
+          createPortal(
+            <PasscodeLockScreen
+              mode={passcodeMode}
+              onCancel={() => setPasscodeMode(null)}
+              onSuccess={() => {
+                const doneMode = passcodeMode;
+                setPasscodeMode(null);
+                if (doneMode === 'create') setSecurityNotice('Passcode lock enabled.');
+                else if (doneMode === 'change') setSecurityNotice('Passcode updated.');
+                else if (doneMode === 'disable') setSecurityNotice('Passcode lock disabled.');
+              }}
             />,
             document.body,
           )}
@@ -508,6 +693,9 @@ function ProfileModalOverlay({ onClose, children }) {
 function AppearanceSheet({
   onClose,
   activeTheme,
+  downloadedThemes = ['default'],
+  downloadingTheme = null,
+  isConverting = false,
   onSelectTheme,
   snowEnabled,
   onToggleSnow,
@@ -641,18 +829,16 @@ function AppearanceSheet({
           {THEMES.map((t) => {
             const isSelected = activeTheme === t.id;
             const isAvailable = t.status === 'active';
+            const isDownloaded = downloadedThemes.includes(t.id);
+            const isDownloading = downloadingTheme?.id === t.id;
+            const dlPct = isDownloading ? downloadingTheme.progress : 0;
             return (
               <button
                 type="button"
                 key={t.id}
-                className={`appearance-theme-item ${isSelected ? 'is-active' : ''}`}
-                onClick={() => {
-                  if (isAvailable) {
-                    onSelectTheme(t.id);
-                  } else {
-                    onSelectSoon(t.name);
-                  }
-                }}
+                className={`appearance-theme-item${isSelected ? ' is-active' : ''}${isDownloading ? ' is-downloading' : ''}`}
+                disabled={Boolean(downloadingTheme || isConverting)}
+                onClick={() => onSelectTheme(t)}
               >
                 <div className="appearance-theme-frame">
                   <div className={`appearance-mini-phone appearance-mini-phone--${t.variant}`}>
@@ -670,14 +856,45 @@ function AppearanceSheet({
                       <span />
                       <span />
                     </div>
+                    {isDownloading && (
+                      <div className="appearance-dl-overlay" aria-live="polite">
+                        <svg viewBox="0 0 36 36" className="appearance-dl-ring">
+                          <circle cx="18" cy="18" r="15" className="appearance-dl-track" />
+                          <circle
+                            cx="18"
+                            cy="18"
+                            r="15"
+                            className="appearance-dl-fill"
+                            strokeDasharray="94.25"
+                            strokeDashoffset={94.25 - (94.25 * dlPct) / 100}
+                          />
+                        </svg>
+                        <span className="appearance-dl-pct">{dlPct}%</span>
+                      </div>
+                    )}
                   </div>
                   {isSelected ? (
                     <span className="appearance-mini-badge is-active">✓</span>
                   ) : !isAvailable ? (
                     <span className="appearance-mini-badge">Soon</span>
-                  ) : null}
+                  ) : isDownloading ? (
+                    <span className="appearance-mini-badge is-downloading">…</span>
+                  ) : !isDownloaded ? (
+                    <span className="appearance-mini-badge is-download" title={`Download ${t.name}`}>
+                      ↓ Get
+                    </span>
+                  ) : (
+                    <span className="appearance-mini-badge is-saved" title="Downloaded">
+                      Saved
+                    </span>
+                  )}
                 </div>
                 <span className="appearance-theme-name">{t.name}</span>
+                {isAvailable && !isDownloaded && t.sizeLabel && (
+                  <span className="appearance-theme-sub">
+                    {isDownloading ? `Downloading ${dlPct}%` : t.sizeLabel}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -736,6 +953,139 @@ function AppearanceSheet({
         {soonNotice && (
           <div className="appearance-soon-toast" role="status">
             {soonNotice}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ThemeConvertOverlay({ convertingTheme }) {
+  return (
+    <div className="theme-convert-overlay" role="status" aria-live="polite">
+      <div className="theme-convert-card">
+        <div className={`theme-convert-orb theme-convert-orb--${convertingTheme.variant}`}>
+          <span className="theme-convert-ring" />
+          <span className="theme-convert-icon" aria-hidden="true">
+            {convertingTheme.id === 'christmas' ? '🎄' : '✨'}
+          </span>
+        </div>
+        <h4 className="theme-convert-title">Switching to {convertingTheme.name}</h4>
+        <p className="theme-convert-stage">{convertingTheme.stage}</p>
+        <div className="theme-convert-bar-track">
+          <div
+            className="theme-convert-bar-fill"
+            style={{ width: `${convertingTheme.progress}%` }}
+          />
+        </div>
+        <span className="theme-convert-pct">{convertingTheme.progress}%</span>
+      </div>
+    </div>
+  );
+}
+
+function SecuritySheet({
+  onClose,
+  securityEnabled,
+  biometricsEnabled,
+  biometricsSupported,
+  deviceId,
+  notice,
+  onTogglePasscode,
+  onChangePasscode,
+  onToggleBiometrics,
+}) {
+  return (
+    <div
+      className="appearance-overlay"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+      role="presentation"
+    >
+      <div className="appearance-sheet" role="dialog" aria-modal="true" aria-label="Passcode and Biometrics">
+        <div className="appearance-handle-zone">
+          <div className="appearance-handle" aria-hidden="true" />
+        </div>
+        <div className="appearance-header">
+          <h3 className="appearance-title">Passcode &amp; Biometrics</h3>
+          <button
+            type="button"
+            className="modal-close-btn"
+            onClick={onClose}
+            aria-label="Close"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="appearance-snow-row">
+          <span className="appearance-snow-label">
+            <span aria-hidden="true">🔒</span>
+            <span>4-Digit Passcode</span>
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={securityEnabled}
+            className={`appearance-snow-switch ${securityEnabled ? 'is-on' : ''}`}
+            onClick={onTogglePasscode}
+          >
+            <span className="appearance-snow-knob" />
+          </button>
+        </div>
+
+        {securityEnabled && (
+          <>
+            <div className="appearance-snow-row">
+              <span className="appearance-snow-label">
+                <span aria-hidden="true">🪪</span>
+                <span>
+                  Biometrics
+                  <small className="security-sub-hint">
+                    {biometricsSupported
+                      ? 'Fingerprint / Face ID'
+                      : 'Unavailable on this browser'}
+                  </small>
+                </span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={biometricsEnabled}
+                disabled={!biometricsSupported}
+                className={`appearance-snow-switch ${biometricsEnabled ? 'is-on' : ''}`}
+                onClick={onToggleBiometrics}
+              >
+                <span className="appearance-snow-knob" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className="appearance-snow-row security-action-row"
+              onClick={onChangePasscode}
+            >
+              <span className="appearance-snow-label">
+                <span aria-hidden="true">🔑</span>
+                <span>Change Passcode</span>
+              </span>
+              <span className="profile-list-chevron">›</span>
+            </button>
+          </>
+        )}
+
+        <div className="appearance-snow-row security-device-row">
+          <span className="appearance-snow-label">
+            <span aria-hidden="true">🛡️</span>
+            <span>Device Fingerprint</span>
+          </span>
+          <span className="security-device-id">
+            {deviceId ? `${deviceId.slice(0, 10)}…` : 'Initializing…'}
+          </span>
+        </div>
+
+        {notice && (
+          <div className="appearance-soon-toast" role="status">
+            {notice}
           </div>
         )}
       </div>

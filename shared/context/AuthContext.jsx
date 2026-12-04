@@ -5,6 +5,7 @@ const AuthContext = createContext(null);
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
 const TOKEN_KEY = 'auth_token';
 const EXPIRES_KEY = 'auth_token_expires_at';
+const USER_KEY = 'auth_user';
 
 export const AUTH_SESSION_EXPIRED_EVENT = 'auth:session-expired';
 
@@ -15,9 +16,35 @@ function readStoredToken() {
   if (exp && Date.now() > parseInt(exp, 10)) {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(EXPIRES_KEY);
+    localStorage.removeItem(USER_KEY);
     return null;
   }
   return tk;
+}
+
+function readStoredUser(requireAdmin = false) {
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.id) return null;
+    if (requireAdmin && parsed.role !== 'admin') return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredUser(user) {
+  try {
+    if (user) {
+      localStorage.setItem(USER_KEY, JSON.stringify(user));
+    } else {
+      localStorage.removeItem(USER_KEY);
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
 }
 
 export function isAuthSessionExpired() {
@@ -28,6 +55,7 @@ export function isAuthSessionExpired() {
 export function clearAuthStorage() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(EXPIRES_KEY);
+  localStorage.removeItem(USER_KEY);
 }
 
 function normalizeUser(raw) {
@@ -42,9 +70,9 @@ function normalizeUser(raw) {
 }
 
 export function AuthProvider({ children, requireAdmin = false }) {
-  const [user, setUser] = useState(null);
   const [token, setToken] = useState(readStoredToken);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(() => (readStoredToken() ? readStoredUser(requireAdmin) : null));
+  const [loading, setLoading] = useState(() => Boolean(readStoredToken() && !readStoredUser(requireAdmin)));
 
   const logout = useCallback(() => {
     clearAuthStorage();
@@ -52,7 +80,7 @@ export function AuthProvider({ children, requireAdmin = false }) {
     setUser(null);
   }, []);
 
-  // Verify token on mount / when token changes
+  // Verify token on mount / when token changes (stale-while-revalidate when cached user exists)
   useEffect(() => {
     if (!token) {
       setLoading(false);
@@ -65,21 +93,35 @@ export function AuthProvider({ children, requireAdmin = false }) {
       return;
     }
 
+    const hasCachedUser = Boolean(readStoredUser(requireAdmin));
+
     fetch(`${API_BASE}/api/auth/me`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((r) => {
+        if (r.status === 401 || r.status === 403) {
+          const err = new Error('unauthorized');
+          err.unauthorized = true;
+          throw err;
+        }
         if (!r.ok) throw new Error('invalid');
         return r.json();
       })
       .then((u) => {
         const normalized = normalizeUser(u);
         if (requireAdmin && normalized?.role !== 'admin') {
-          throw new Error('admin_required');
+          const err = new Error('admin_required');
+          err.unauthorized = true;
+          throw err;
         }
+        writeStoredUser(normalized);
         setUser(normalized);
       })
-      .catch(() => logout())
+      .catch((err) => {
+        if (err?.unauthorized || !hasCachedUser) {
+          logout();
+        }
+      })
       .finally(() => setLoading(false));
   }, [token, logout, requireAdmin]);
 
@@ -120,6 +162,7 @@ export function AuthProvider({ children, requireAdmin = false }) {
     const expiresAt = data.expiresAt ?? Date.now() + 24 * 60 * 60 * 1000;
     localStorage.setItem(TOKEN_KEY, data.token);
     localStorage.setItem(EXPIRES_KEY, String(expiresAt));
+    writeStoredUser(normalized);
 
     setToken(data.token);
     setUser(normalized);
@@ -134,6 +177,7 @@ export function AuthProvider({ children, requireAdmin = false }) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || 'Could not load profile.');
     const normalized = normalizeUser(data);
+    writeStoredUser(normalized);
     setUser(normalized);
     return normalized;
   }, [token]);
@@ -151,6 +195,7 @@ export function AuthProvider({ children, requireAdmin = false }) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || 'Profile update failed');
     const normalized = normalizeUser(data);
+    writeStoredUser(normalized);
     setUser(normalized);
     return normalized;
   }, [token]);

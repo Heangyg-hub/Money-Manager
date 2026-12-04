@@ -1,6 +1,6 @@
 export const THEMES = [
-  { id: 'default', name: 'Default', status: 'active', variant: 'default' },
-  { id: 'christmas', name: 'Christmas', status: 'active', variant: 'christmas' },
+  { id: 'default', name: 'Default', status: 'active', variant: 'default', builtIn: true },
+  { id: 'christmas', name: 'Christmas', status: 'active', variant: 'christmas', sizeLabel: '1.4 MB' },
   { id: 'cny', name: 'Chinese New Year', status: 'soon', variant: 'cny' },
   { id: 'gold', name: 'Solid Gold', status: 'soon', variant: 'gold' },
 ];

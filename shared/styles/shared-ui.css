@@ -2176,6 +2176,7 @@
 }
 
 .appearance-mini-phone {
+  position: relative;
   width: 100%;
   height: 142px;
   border-radius: 11px;
@@ -2288,6 +2289,70 @@
   color: #ffffff;
 }
 
+.appearance-mini-badge.is-download {
+  background: rgba(14, 165, 233, 0.92);
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.appearance-mini-badge.is-saved {
+  background: rgba(15, 23, 42, 0.88);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #6ee7b7;
+}
+
+.appearance-mini-badge.is-downloading {
+  background: rgba(56, 189, 248, 0.25);
+  border-color: #38bdf8;
+  color: #7dd3fc;
+}
+
+.appearance-dl-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 16, 28, 0.76);
+  backdrop-filter: blur(4px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  z-index: 2;
+}
+
+.appearance-dl-ring {
+  width: 36px;
+  height: 36px;
+  transform: rotate(-90deg);
+}
+
+.appearance-dl-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.18);
+  stroke-width: 3.2;
+}
+
+.appearance-dl-fill {
+  fill: none;
+  stroke: #38bdf8;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.2s ease;
+}
+
+.appearance-dl-pct {
+  font-size: 11px;
+  font-weight: 700;
+  color: #e0f2fe;
+}
+
+.appearance-theme-sub {
+  font-size: 10px;
+  font-weight: 600;
+  color: #94a3b8;
+  margin-top: -4px;
+}
+
 .appearance-theme-name {
   font-size: 12px;
   font-weight: 600;
@@ -2359,4 +2424,421 @@
 
 .appearance-snow-switch.is-on .appearance-snow-knob {
   transform: translateX(20px);
+}
+
+/* Theme Conversion Progress Overlay */
+.theme-convert-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  background: rgba(6, 11, 20, 0.72);
+  backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: themeConvertFadeIn 0.2s ease-out;
+}
+
+@keyframes themeConvertFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.theme-convert-card {
+  width: 100%;
+  max-width: 280px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 22px;
+  padding: 24px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
+}
+
+.theme-convert-orb {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+  background: linear-gradient(135deg, #0b3b59 0%, #0e5a74 100%);
+}
+
+.theme-convert-orb--christmas {
+  background: linear-gradient(135deg, #991b1b 0%, #14532d 100%);
+}
+
+.theme-convert-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2.5px solid transparent;
+  border-top-color: #38bdf8;
+  border-right-color: #34d399;
+  animation: themeConvertSpin 0.85s linear infinite;
+}
+
+@keyframes themeConvertSpin {
+  to { transform: rotate(360deg); }
+}
+
+.theme-convert-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.theme-convert-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.theme-convert-stage {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: #94a3b8;
+  min-height: 16px;
+}
+
+.theme-convert-bar-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+.theme-convert-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8 0%, #34d399 100%);
+  transition: width 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.theme-convert-pct {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7dd3fc;
+}
+
+/* =============================================
+   PASSCODE & BIOMETRICS (SECURITY ROW + LOCK SCREEN)
+   ============================================= */
+
+.profile-sec-row {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.profile-sec-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.profile-sec-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: #0d9488;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(13, 148, 136, 0.35);
+}
+
+.profile-sec-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 2px;
+}
+
+.profile-sec-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.profile-sec-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.profile-sec-sub.is-enabled {
+  color: #10b981;
+}
+
+.security-sub-hint {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: #94a3b8;
+}
+
+.security-action-row {
+  width: 100%;
+  cursor: pointer;
+  font-family: var(--font-family);
+}
+
+.security-device-row {
+  margin-top: 12px;
+}
+
+.security-device-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.12);
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.passcode-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10100;
+  background: linear-gradient(180deg, #0b53b5 0%, #063173 55%, #041d4a 100%);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  padding: max(16px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  user-select: none;
+  animation: themeConvertFadeIn 0.2s ease-out;
+}
+
+.passcode-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 36px;
+}
+
+.passcode-cancel-btn {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.9);
+  font-family: var(--font-family);
+  font-size: 15px;
+  font-weight: 600;
+  padding: 6px 4px;
+  cursor: pointer;
+}
+
+.passcode-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  max-width: 340px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.passcode-badge {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+
+.passcode-badge-lock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.passcode-badge-stars {
+  font-size: 12px;
+  letter-spacing: 2px;
+  line-height: 1;
+  opacity: 0.9;
+}
+
+.passcode-badge-fp {
+  width: 38px;
+  height: 38px;
+}
+
+.passcode-title {
+  margin: 0 0 22px;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+  color: #ffffff;
+}
+
+.passcode-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.passcode-dots.is-shaking {
+  animation: passcodeShake 0.4s ease;
+}
+
+@keyframes passcodeShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-10px); }
+  40% { transform: translateX(10px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(6px); }
+}
+
+.passcode-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(56, 189, 248, 0.35);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.passcode-dot.is-filled {
+  background: #38bdf8;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+  transform: scale(1.12);
+}
+
+.passcode-error {
+  min-height: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fca5a5;
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.passcode-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px 28px;
+  width: 100%;
+  max-width: 280px;
+}
+
+.passcode-key {
+  height: 60px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  font-family: var(--font-family);
+  font-size: 26px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, transform 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.passcode-key:active {
+  background: rgba(255, 255, 255, 0.16);
+  transform: scale(0.92);
+}
+
+.passcode-key-fp {
+  width: 30px;
+  height: 30px;
+}
+
+.passcode-bio-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 10, 24, 0.55);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  z-index: 10110;
+}
+
+.passcode-bio-card {
+  width: 100%;
+  max-width: 300px;
+  background: rgba(30, 58, 95, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 20px;
+  padding: 22px 20px 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5);
+}
+
+.passcode-bio-app {
+  font-size: 17px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.passcode-bio-sub {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.passcode-bio-hint {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.72);
+  margin-bottom: 6px;
+}
+
+.passcode-bio-icon-wrap {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 4px 0 8px;
+}
+
+.passcode-bio-icon {
+  width: 32px;
+  height: 32px;
+  color: #ffffff;
+}
+
+.passcode-bio-cancel {
+  background: transparent;
+  border: none;
+  color: #e2e8f0;
+  font-family: var(--font-family);
+  font-size: 14px;
+  font-weight: 700;
+  padding: 6px 16px;
+  cursor: pointer;
 }

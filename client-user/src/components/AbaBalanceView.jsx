@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { useTheme } from '@shared/context/ThemeContext';
 import AbaAnalyticsView from './AbaAnalyticsView';
+import { XmasCardSnowCap } from './Snowfall';
 
 export default function AbaBalanceView({
   salary,
@@ -20,12 +22,36 @@ export default function AbaBalanceView({
   loading = false,
 }) {
   const [showAnalytics, setShowAnalytics] = useState(false);
+  const [selectedBucket, setSelectedBucket] = useState(null);
+  const { theme } = useTheme();
+  const isXmas = theme === 'christmas';
 
   const rate = khrRate || 4000;
   const isBaseKHR = baseCurrency === 'KHR';
 
-  const usdVal = isBaseKHR ? remaining / rate : remaining;
-  const khrVal = isBaseKHR ? remaining : remaining * rate;
+  const BUCKETS = [
+    { key: 'needs', label: 'Needs', pct: 50, color: isXmas ? '#34d399' : '#38bdf8', icon: '/image/wallet.png' },
+    { key: 'wants', label: 'Wants', pct: 30, color: isXmas ? '#fbbf24' : '#a855f7', icon: '/image/dog.png' },
+    { key: 'savings', label: 'Savings', pct: 20, color: isXmas ? '#7dd3fc' : '#ec4899', icon: '/image/piggy-bank.png' },
+  ];
+
+  const activeBucketMeta = BUCKETS.find((b) => b.key === selectedBucket) || null;
+  const activeBalance = activeBucketMeta
+    ? Math.max(0, (allocated?.[activeBucketMeta.key] || 0) - (spent?.[activeBucketMeta.key] || 0))
+    : remaining;
+
+  const usdVal = isBaseKHR ? activeBalance / rate : activeBalance;
+  const khrVal = isBaseKHR ? activeBalance : activeBalance * rate;
+
+  const toggleBucket = (key) => {
+    setSelectedBucket((prev) => (prev === key ? null : key));
+  };
+
+  const cycleCenterBucket = () => {
+    const order = [null, 'needs', 'wants', 'savings'];
+    const idx = order.indexOf(selectedBucket);
+    setSelectedBucket(order[(idx + 1) % order.length]);
+  };
 
   const fmtUSD = (v) =>
     `$${Number(v || 0).toLocaleString('en-US', {
@@ -51,9 +77,12 @@ export default function AbaBalanceView({
 
   return (
     <div className="aba-bal-page">
-      {/* ABA-style Hero Card (Image 4 layout) */}
-      <div className="aba-bal-hero">
-        <div className="aba-bal-hero-main">
+      {/* ABA-style Hero Card (collapses to compact bar when Analytics is open) */}
+      <div className={`aba-bal-hero${showAnalytics ? ' is-analytics-open' : ''}`}>
+        {isXmas && !showAnalytics && <XmasCardSnowCap />}
+        <div className={`aba-bal-collapse aba-bal-hero-collapse${!showAnalytics ? ' is-open' : ''}`}>
+          <div className="aba-bal-collapse-inner">
+            <div className="aba-bal-hero-main">
           <div className="aba-bal-ring-wrap" style={{ width: size, height: size }}>
             <svg width={size} height={size} className="aba-bal-ring-svg">
               <circle
@@ -64,45 +93,93 @@ export default function AbaBalanceView({
                 stroke="rgba(148, 163, 184, 0.18)"
                 strokeWidth="12"
               />
-              <circle
-                cx={cx}
-                cy={cy}
-                r={r}
-                fill="none"
-                stroke="#38bdf8"
-                strokeWidth="12"
-                strokeDasharray={`${needsLen} ${circumference - needsLen}`}
-                strokeDashoffset={0}
-              />
-              <circle
-                cx={cx}
-                cy={cy}
-                r={r}
-                fill="none"
-                stroke="#a855f7"
-                strokeWidth="12"
-                strokeDasharray={`${wantsLen} ${circumference - wantsLen}`}
-                strokeDashoffset={-needsLen}
-              />
-              <circle
-                cx={cx}
-                cy={cy}
-                r={r}
-                fill="none"
-                stroke="#ec4899"
-                strokeWidth="12"
-                strokeDasharray={`${savingsLen} ${circumference - savingsLen}`}
-                strokeDashoffset={-(needsLen + wantsLen)}
-              />
+              {[
+                { key: 'needs', len: needsLen, offset: 0, color: '#38bdf8' },
+                { key: 'wants', len: wantsLen, offset: -needsLen, color: '#a855f7' },
+                { key: 'savings', len: savingsLen, offset: -(needsLen + wantsLen), color: '#ec4899' },
+              ].map((seg) => {
+                const isSelected = selectedBucket === seg.key;
+                const isDimmed = selectedBucket !== null && !isSelected;
+                return (
+                  <circle
+                    key={seg.key}
+                    cx={cx}
+                    cy={cy}
+                    r={r}
+                    fill="none"
+                    stroke={seg.color}
+                    strokeWidth={isSelected ? '15' : '12'}
+                    strokeDasharray={`${seg.len} ${circumference - seg.len}`}
+                    strokeDashoffset={seg.offset}
+                    className={`aba-bal-ring-seg${isSelected ? ' is-selected' : ''}${isDimmed ? ' is-dimmed' : ''}`}
+                    onClick={() => toggleBucket(seg.key)}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Filter ${seg.key} budget`}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        toggleBucket(seg.key);
+                      }
+                    }}
+                  />
+                );
+              })}
             </svg>
-            <div className="aba-bal-ring-center">
-              <span className="aba-bal-ring-icon">💳</span>
-              <span className="aba-bal-ring-lbl">All Budget</span>
-            </div>
+            <button
+              type="button"
+              className="aba-bal-ring-center aba-bal-ring-center--btn"
+              onClick={cycleCenterBucket}
+              title="Tap to switch budget bucket"
+            >
+              {activeBucketMeta ? (
+                <>
+                  <img src={activeBucketMeta.icon} alt="" className="aba-bal-ring-bucket-img" />
+                  <span className="aba-bal-ring-lbl">{activeBucketMeta.label}</span>
+                  <span className="aba-bal-ring-pct">{activeBucketMeta.pct}%</span>
+                </>
+              ) : (
+                <>
+                  {isXmas ? (
+                    <svg viewBox="0 0 28 28" className="aba-bal-center-svg aba-bal-center-svg--xmas" aria-hidden="true">
+                      <defs>
+                        <linearGradient id="xmasTreeGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#34d399" />
+                          <stop offset="100%" stopColor="#059669" />
+                        </linearGradient>
+                      </defs>
+                      <rect x="12" y="21" width="4" height="4" rx="1" fill="#b45309" />
+                      <path d="M14 5 L22 14 L18 14 L23 21 L5 21 L10 14 L6 14 Z" fill="url(#xmasTreeGrad)" />
+                      <path d="M14 1.5 L15.1 3.8 L17.6 4.1 L15.8 5.8 L16.2 8.3 L14 7.1 L11.8 8.3 L12.2 5.8 L10.4 4.1 L12.9 3.8 Z" fill="#fbbf24" />
+                      <circle cx="12" cy="13" r="1.2" fill="#f87171" />
+                      <circle cx="16.5" cy="16.5" r="1.2" fill="#7dd3fc" />
+                      <circle cx="10.5" cy="18.5" r="1.2" fill="#fbbf24" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 28 22" className="aba-bal-center-svg" aria-hidden="true">
+                      <defs>
+                        <linearGradient id="abaCardIconGrad" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stopColor="#38bdf8" />
+                          <stop offset="100%" stopColor="#6366f1" />
+                        </linearGradient>
+                      </defs>
+                      <rect x="1.5" y="2" width="25" height="18" rx="3.5" fill="url(#abaCardIconGrad)" />
+                      <rect x="1.5" y="6" width="25" height="3.2" fill="#0f172a" opacity="0.45" />
+                      <rect x="4.5" y="12" width="5" height="3.8" rx="1" fill="#fde68a" />
+                      <circle cx="21" cy="14" r="2.1" fill="#f472b6" opacity="0.9" />
+                      <circle cx="23.2" cy="14" r="2.1" fill="#fbbf24" opacity="0.9" />
+                    </svg>
+                  )}
+                  <span className="aba-bal-ring-lbl">All Budget</span>
+                </>
+              )}
+            </button>
           </div>
 
           <div className="aba-bal-amounts">
-            <span className="aba-bal-kicker">Available Balance</span>
+            <span className="aba-bal-kicker">
+              {activeBucketMeta ? `${activeBucketMeta.label} Left` : 'Available Balance'}
+            </span>
             <div className="aba-bal-usd">
               {hideSalary ? '••••••' : fmtUSD(usdVal)}
             </div>
@@ -111,6 +188,8 @@ export default function AbaBalanceView({
               {hideSalary ? '•••• ៛' : fmtKHR(khrVal)}
             </div>
           </div>
+        </div>
+        </div>
         </div>
 
         {/* Bottom-centered Analytics toggle notch */}
@@ -197,7 +276,7 @@ export default function AbaBalanceView({
 
           <div className="aba-bal-accounts-section">
             <div className="aba-bal-section-head">
-              <span>💼</span>
+              <span>{isXmas ? '🎁' : '💼'}</span>
               <span>Accounts</span>
             </div>
             {[
@@ -208,11 +287,14 @@ export default function AbaBalanceView({
               const alloc = allocated?.[acc.key] || 0;
               const sp = spent?.[acc.key] || 0;
               const left = Math.max(0, alloc - sp);
+              const isSelected = selectedBucket === acc.key;
               return (
-                <div
-                  className="aba-bal-account-row"
+                <button
+                  type="button"
+                  className={`aba-bal-account-row aba-bal-account-row--btn${isSelected ? ' is-selected' : ''}`}
                   key={acc.key}
                   style={{ borderLeftColor: acc.color }}
+                  onClick={() => toggleBucket(acc.key)}
                 >
                   <div className="aba-bal-account-left">
                     <img src={acc.icon} alt="" className="aba-bal-account-icon" />
@@ -226,7 +308,7 @@ export default function AbaBalanceView({
                   <div className="aba-bal-account-amt">
                     {hideSalary ? '••••' : fmtPrimary(left)}
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>

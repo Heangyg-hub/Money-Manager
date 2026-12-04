@@ -3,13 +3,27 @@ import { THEME_BY_ID } from '../constants/themes';
 import { startBgMusic, stopBgMusic } from '../utils/xmasSounds';
 
 const THEME_STORAGE_KEY = 'mm_app_theme';
+const DOWNLOADED_THEMES_KEY = 'mm_downloaded_themes';
 const SNOW_STORAGE_KEY = 'mm_christmas_snow';
 const SOUND_STORAGE_KEY = 'mm_christmas_sound';
 const MUSIC_STORAGE_KEY = 'mm_christmas_music';
 
+function loadDownloadedThemes() {
+  try {
+    const raw = localStorage.getItem(DOWNLOADED_THEMES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    const list = Array.isArray(parsed) ? parsed : [];
+    return Array.from(new Set(['default', ...list]));
+  } catch {
+    return ['default'];
+  }
+}
+
 const ThemeContext = createContext({
   theme: 'default',
   setTheme: () => {},
+  downloadedThemes: ['default'],
+  markThemeDownloaded: () => {},
   snowEnabled: true,
   setSnowEnabled: () => {},
   soundEnabled: true,
@@ -19,10 +33,15 @@ const ThemeContext = createContext({
 });
 
 export function ThemeProvider({ children }) {
+  const [downloadedThemes, setDownloadedThemes] = useState(loadDownloadedThemes);
+
   const [theme, setThemeState] = useState(() => {
     try {
       const saved = localStorage.getItem(THEME_STORAGE_KEY);
-      return saved && THEME_BY_ID[saved]?.status === 'active' ? saved : 'default';
+      const downloaded = loadDownloadedThemes();
+      return saved && THEME_BY_ID[saved]?.status === 'active' && downloaded.includes(saved)
+        ? saved
+        : 'default';
     } catch {
       return 'default';
     }
@@ -120,6 +139,19 @@ export function ThemeProvider({ children }) {
     };
   }, [theme, musicEnabled]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(DOWNLOADED_THEMES_KEY, JSON.stringify(downloadedThemes));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [downloadedThemes]);
+
+  const markThemeDownloaded = (id) => {
+    if (!THEME_BY_ID[id]) return;
+    setDownloadedThemes((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+
   const setTheme = (nextId) => {
     if (THEME_BY_ID[nextId]?.status === 'active') {
       setThemeState(nextId);
@@ -131,6 +163,8 @@ export function ThemeProvider({ children }) {
       value={{
         theme,
         setTheme,
+        downloadedThemes,
+        markThemeDownloaded,
         snowEnabled,
         setSnowEnabled: setSnowEnabledState,
         soundEnabled,

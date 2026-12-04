@@ -1437,11 +1437,26 @@
 
 .aba-bal-ring-svg {
   transform: rotate(-90deg);
+  overflow: visible;
+}
+
+.aba-bal-ring-seg {
+  cursor: pointer;
+  transition: stroke-width 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, filter 0.22s ease;
+}
+
+.aba-bal-ring-seg.is-selected {
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.45));
+}
+
+.aba-bal-ring-seg.is-dimmed {
+  opacity: 0.35;
 }
 
 .aba-bal-ring-center {
   position: absolute;
-  inset: 0;
+  inset: 14px;
+  border-radius: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1450,8 +1465,45 @@
   gap: 2px;
 }
 
-.aba-bal-ring-icon {
-  font-size: 18px;
+.aba-bal-ring-center--btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: var(--font-family);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+}
+
+.aba-bal-ring-center--btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.aba-bal-ring-center--btn:active {
+  transform: scale(0.92);
+}
+
+.aba-bal-center-svg {
+  width: 24px;
+  height: 20px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+}
+
+.aba-bal-center-svg--xmas {
+  width: 26px;
+  height: 26px;
+}
+
+.aba-bal-ring-bucket-img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
+
+.aba-bal-ring-pct {
+  font-size: 9px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.65);
   line-height: 1;
 }
 
@@ -1500,12 +1552,12 @@
 
 .aba-bal-analytics-toggle {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 6px;
   width: 100%;
-  padding: 6px 12px 2px;
+  padding: 8px 12px 4px;
   background: transparent;
   border: none;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
@@ -1523,6 +1575,26 @@
 
 .aba-bal-analytics-toggle.is-open .aba-bal-chevron {
   transform: rotate(180deg);
+}
+
+.aba-bal-hero.is-analytics-open {
+  padding: 4px 12px;
+  gap: 0;
+  border-radius: 16px;
+}
+
+.aba-bal-hero.is-analytics-open .aba-bal-analytics-toggle {
+  flex-direction: row;
+  gap: 6px;
+  border-top-color: transparent;
+  padding: 6px 10px;
+}
+
+.aba-bal-hero-collapse {
+  transition:
+    grid-template-rows 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.24s ease,
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Smooth grid-row expand/collapse animation */
@@ -1606,6 +1678,23 @@
   border-left: 4px solid #38bdf8;
   border-radius: 14px;
   padding: 12px 14px;
+  width: 100%;
+  text-align: left;
+  font-family: var(--font-family);
+}
+
+.aba-bal-account-row--btn {
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.aba-bal-account-row--btn:active {
+  transform: scale(0.985);
+}
+
+.aba-bal-account-row--btn.is-selected {
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow: 0 6px 18px rgba(56, 189, 248, 0.2);
 }
 
 .aba-bal-account-left {

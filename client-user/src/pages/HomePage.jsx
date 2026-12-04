@@ -28,7 +28,7 @@ import {
 } from "../components/ServiceIcons";
 import { useAuth } from "@shared/context/AuthContext";
 import { useTheme } from "@shared/context/ThemeContext";
-import Snowfall from "../components/Snowfall";
+import Snowfall, { XmasCardSnowCap } from "../components/Snowfall";
 import XmasLightsParade from "../components/XmasLightsParade";
 import {
   BudgetCardSkeleton,
@@ -1974,19 +1974,7 @@ export default function HomePage() {
                   }
                 }}
               >
-                {theme === "christmas" && (
-                  <svg
-                    viewBox="0 0 320 20"
-                    preserveAspectRatio="none"
-                    className="xmas-hero-snow"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M0,0 L320,0 L320,7 Q300,15 280,8 T240,10 T200,7 T160,12 T120,8 T80,11 T40,7 T0,10 Z"
-                      fill="#f8fafc"
-                    />
-                  </svg>
-                )}
+                {theme === "christmas" && <XmasCardSnowCap />}
                 <div className="aba-hero-top">
                   <span className="aba-hero-label">Available Balance</span>
                   <span className="aba-hero-badge">
