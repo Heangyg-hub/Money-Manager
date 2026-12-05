@@ -525,30 +525,32 @@ export default function QrCodeModal({
           </button>
 
           <div className="khqr-modal-stack">
-            {/* Mode Switcher: My QR | Scan & Pay */}
-            <div className="khqr-mode-tabs" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "my-qr"}
-                className={`khqr-mode-tab ${mode === "my-qr" ? "active" : ""}`}
-                onClick={() => setMode("my-qr")}
-              >
-                My QR
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "scan"}
-                className={`khqr-mode-tab ${mode === "scan" ? "active" : ""}`}
-                onClick={() => {
-                  setScannedRecipient(null);
-                  setMode("scan");
-                }}
-              >
-                Scan &amp; Pay
-              </button>
-            </div>
+            {/* Mode Switcher: only shown on My QR view, hidden on Send Money confirm */}
+            {mode === "my-qr" && (
+              <div className="khqr-mode-tabs" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "my-qr"}
+                  className={`khqr-mode-tab ${mode === "my-qr" ? "active" : ""}`}
+                  onClick={() => setMode("my-qr")}
+                >
+                  My QR
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "scan"}
+                  className={`khqr-mode-tab ${mode === "scan" ? "active" : ""}`}
+                  onClick={() => {
+                    setScannedRecipient(null);
+                    setMode("scan");
+                  }}
+                >
+                  Scan &amp; Pay
+                </button>
+              </div>
+            )}
 
             {mode === "my-qr" ? (
               <>
@@ -708,7 +710,6 @@ export default function QrCodeModal({
                         value={sendAmount}
                         onChange={(e) => setSendAmount(e.target.value)}
                         required
-                        autoFocus={!scannedRecipient.amount}
                       />
                     </div>
                     {Number(sendAmount) > 0 && sendCurrency !== (defaultCurrency || "USD") && (
