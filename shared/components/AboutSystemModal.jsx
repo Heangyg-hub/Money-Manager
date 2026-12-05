@@ -19,7 +19,7 @@ const CORE_FEATURES = [
     badge: 'USD / KHR & Voice',
     tone: 'rose',
     description:
-      'Manage Life Vault & savings transfers, convert USD/KHR with live rates, send/receive MMKHQR payments, and hear instant PaySound voice alerts.',
+      'Manage Life Vault & savings transfers, convert USD/KHR with live rates, send/receive MMKHQR payments, and hear instant Khmer PaySound voice alerts (Bopha & Sokha).',
   },
   {
     id: 'analytics',
@@ -52,6 +52,7 @@ const TECH_STACK = [
   { name: 'Express 5', role: 'REST API', icon: '🚀', tone: 'emerald' },
   { name: 'MongoDB', role: 'Mongoose DB', icon: '🍃', tone: 'green' },
   { name: 'jsQR / QRCode', role: 'MMKHQR Engine', icon: '📷', tone: 'amber' },
+  { name: 'Edge Neural TTS', role: 'Khmer Voice (km-KH)', icon: '🔊', tone: 'sky' },
   { name: 'WebAuthn', role: 'Biometrics', icon: '🔐', tone: 'indigo' },
   { name: 'Vite 8', role: 'Fast Build', icon: '⚡', tone: 'purple' },
 ];
@@ -69,7 +70,7 @@ const SYSTEM_GOALS = [
     title: 'Effortless Daily Tracking',
     problem: 'Slow, multi-step finance apps get abandoned after a few days.',
     reason:
-      'Shake Action shortcuts, Quick Add Expense, and instant MMKHQR scan/receive reduce logging or paying to a single gesture.',
+      'Shake Action shortcuts, Quick Add Expense, instant MMKHQR scan/receive, and Khmer PaySound voice alerts make tracking and paying effortless.',
   },
   {
     step: '03',

@@ -717,7 +717,7 @@ export default function ProfileModal({
                       <span className="profile-list-row-value">
                         <span>
                           {paySoundVoiceOptions.find((v) => v.id === paySound.voiceType)?.label ||
-                            'Auto (Default)'}
+                            'Bopha (Female · ស្រីមុំ)'}
                         </span>
                         <span className="profile-list-chevron">›</span>
                       </span>
@@ -928,7 +928,7 @@ export default function ProfileModal({
                       <span className="profile-list-row-value">
                         <span>
                           {paySoundVoiceOptions.find((v) => v.id === paySound.voiceType)?.label ||
-                            'Auto (Default)'}
+                            'Bopha (Female · ស្រីមុំ)'}
                         </span>
                         <span className="profile-list-chevron">›</span>
                       </span>

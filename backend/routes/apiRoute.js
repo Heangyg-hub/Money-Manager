@@ -94,4 +94,74 @@ router.get('/storage', protect, StorageController.getStorageUsage);
 router.get('/exchange-rate', protect, ExchangeRateController.getExchangeRateSetting);
 router.put('/exchange-rate', protect, adminOnly, ExchangeRateController.updateExchangeRateSetting);
 
+// Free Khmer neural TTS (msedge-tts primary + Google Translate TTS fallback)
+const khmerTtsCache = new Map();
+router.get('/tts/khmer', protect, async (req, res) => {
+  const rawText = String(req.query.text || '').trim().slice(0, 240);
+  if (!rawText) {
+    return res.status(400).json({ message: 'Missing text parameter' });
+  }
+  const voiceParam = String(req.query.voice || 'female').toLowerCase();
+  const voiceName = voiceParam === 'male' ? 'km-KH-PisethNeural' : 'km-KH-SreymomNeural';
+  const cacheKey = `${voiceName}:${rawText}`;
+
+  const cached = khmerTtsCache.get(cacheKey);
+  if (cached) {
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    return res.send(cached);
+  }
+
+  const sendAudio = (buf) => {
+    if (khmerTtsCache.size >= 100) {
+      const oldestKey = khmerTtsCache.keys().next().value;
+      khmerTtsCache.delete(oldestKey);
+    }
+    khmerTtsCache.set(cacheKey, buf);
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    return res.send(buf);
+  };
+
+  try {
+    const { MsEdgeTTS, OUTPUT_FORMAT } = require('msedge-tts');
+    const tts = new MsEdgeTTS();
+    await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    const { audioStream } = tts.toStream(rawText);
+    const chunks = [];
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('TTS timeout')), 8000);
+      audioStream.on('data', (chunk) => chunks.push(chunk));
+      audioStream.on('end', () => {
+        clearTimeout(timeout);
+        resolve();
+      });
+      audioStream.on('error', (err) => {
+        clearTimeout(timeout);
+        reject(err);
+      });
+    });
+    const buffer = Buffer.concat(chunks);
+    if (buffer.length > 0) return sendAudio(buffer);
+  } catch (edgeErr) {
+    console.warn('msedge-tts Khmer failed, trying Google TTS fallback:', edgeErr.message);
+  }
+
+  try {
+    const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=km&client=tw-ob&q=${encodeURIComponent(rawText)}`;
+    const gtRes = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+    });
+    if (gtRes.ok) {
+      const arrBuf = await gtRes.arrayBuffer();
+      const buffer = Buffer.from(arrBuf);
+      if (buffer.length > 0) return sendAudio(buffer);
+    }
+  } catch (gtErr) {
+    console.warn('Google TTS Khmer fallback failed:', gtErr.message);
+  }
+
+  return res.status(502).json({ message: 'Khmer TTS unavailable' });
+});
+
 module.exports = router;
