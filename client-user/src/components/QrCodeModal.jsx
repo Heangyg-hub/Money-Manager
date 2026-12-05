@@ -53,6 +53,7 @@ export default function QrCodeModal({
 
   // Scan & Transfer state
   const [scannedRecipient, setScannedRecipient] = useState(null);
+  const [scanDetected, setScanDetected] = useState(false);
   const [scanError, setScanError] = useState("");
   const [cameraActive, setCameraActive] = useState(false);
   const [flashOn, setFlashOn] = useState(false);
@@ -98,6 +99,7 @@ export default function QrCodeModal({
       stopCamera();
       setMode("my-qr");
       setScannedRecipient(null);
+      setScanDetected(false);
       setScanError("");
       setShowManualInput(false);
       setManualUser("");
@@ -155,9 +157,13 @@ export default function QrCodeModal({
       }
       stopCamera();
       setScanError("");
-      setScannedRecipient(parsed);
+      setScanDetected(true);
       setSendCurrency(parsed.currency || defaultCurrency || "USD");
       setSendAmount(parsed.amount > 0 ? String(parsed.amount) : "");
+      setTimeout(() => {
+        setScanDetected(false);
+        setScannedRecipient(parsed);
+      }, 420);
       return true;
     },
     [username, defaultCurrency, stopCamera],
@@ -421,14 +427,23 @@ export default function QrCodeModal({
             </button>
           </div>
 
-          {/* Center 4-Corner Brackets */}
+          {/* Center 4-Corner Brackets + Laser Sweep */}
           <div className="aba-scan-reticle-stage">
-            <div className="aba-scan-reticle">
+            <div className={`aba-scan-reticle${scanDetected ? " is-detected" : ""}`}>
               <span className="aba-corner aba-corner--tl" />
               <span className="aba-corner aba-corner--tr" />
               <span className="aba-corner aba-corner--bl" />
               <span className="aba-corner aba-corner--br" />
-              {!cameraActive && (
+              {cameraActive && !scanDetected && (
+                <div className="aba-scan-laser" aria-hidden="true" />
+              )}
+              {scanDetected && (
+                <div className="aba-scan-detected-badge">
+                  <span className="aba-scan-check">✓</span>
+                  <span>QR Detected</span>
+                </div>
+              )}
+              {!cameraActive && !scanDetected && (
                 <div className="aba-scan-cam-fallback">
                   <span>📷</span>
                   <span>{scanError || "Starting camera…"}</span>
