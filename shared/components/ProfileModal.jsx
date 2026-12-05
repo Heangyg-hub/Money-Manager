@@ -6,6 +6,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useSecurity } from '../context/SecurityContext';
 import { playThemeChime } from '../utils/xmasSounds';
 import PasscodeLockScreen from './PasscodeLockScreen';
+import AboutSystemModal from './AboutSystemModal';
 
 function applyUserToForm(u, setDisplayName, setPhoneNumber, setAvatarUrl) {
   if (!u) return;
@@ -56,6 +57,7 @@ export default function ProfileModal({
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [securityOpen, setSecurityOpen] = useState(false);
   const [shakeOpen, setShakeOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [passcodeMode, setPasscodeMode] = useState(null);
   const [securityNotice, setSecurityNotice] = useState('');
   const [soonNotice, setSoonNotice] = useState('');
@@ -618,7 +620,25 @@ export default function ProfileModal({
                 >
                   Log out
                 </button>
-                <div className="profile-version-text">Version 1.0.0</div>
+                <div className="profile-version-wrap">
+                  <button
+                    type="button"
+                    className="profile-dev-card-btn"
+                    onClick={() => setAboutOpen(true)}
+                  >
+                    <span className="profile-dev-card-left">
+                      <span className="profile-dev-pill-icon" aria-hidden="true">i</span>
+                      <span className="profile-dev-card-text">
+                        <span className="profile-dev-card-title">DEVELOPED BY YOUNG SENGHEANG ©2026</span>
+                        <span className="profile-dev-card-sub">About system, goals &amp; architecture</span>
+                      </span>
+                    </span>
+                    <span className="profile-dev-card-right">
+                      <span className="profile-version-badge">v1.0.0</span>
+                      <span className="profile-list-chevron" aria-hidden="true">›</span>
+                    </span>
+                  </button>
+                </div>
               </div>
             )}
           </>
@@ -794,6 +814,7 @@ export default function ProfileModal({
             />,
             document.body,
           )}
+        <AboutSystemModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
       </>
     );
   }
