@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTheme } from '@shared/context/ThemeContext';
+import { useAuth } from '@shared/context/AuthContext';
 import AbaAnalyticsView from './AbaAnalyticsView';
 import { XmasCardSnowCap } from './Snowfall';
 
@@ -24,6 +25,7 @@ export default function AbaBalanceView({
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [selectedBucket, setSelectedBucket] = useState(null);
   const { theme } = useTheme();
+  const { user } = useAuth();
   const isXmas = theme === 'christmas';
 
   const rate = khrRate || 4000;
@@ -200,6 +202,12 @@ export default function AbaBalanceView({
             <div className="aba-bal-khr">
               {hideSalary ? '•••• ៛' : fmtKHR(khrVal)}
             </div>
+            {user?.phoneNumber && (
+              <div className="aba-bal-acct-pill" title="Account Mobile Number">
+                <span aria-hidden="true">📱</span>
+                <span>{user.phoneNumber}</span>
+              </div>
+            )}
           </div>
         </div>
         </div>

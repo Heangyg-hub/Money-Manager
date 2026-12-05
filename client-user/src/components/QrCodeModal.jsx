@@ -36,6 +36,7 @@ const WALLET_OPTIONS = [
 export default function QrCodeModal({
   open,
   onClose,
+  initialMode = "my-qr",
   displayName = "USER",
   username = "user",
   defaultCurrency = "USD",
@@ -96,21 +97,23 @@ export default function QrCodeModal({
     setFlashSupported(false);
   }, []);
 
-  // Reset scan state when modal closes
+  // Sync mode on open and reset scan state when modal closes
   useEffect(() => {
-    if (!open) {
-      stopCamera();
-      setMode("my-qr");
-      setScannedRecipient(null);
-      setScanDetected(false);
-      setDetectedQrUrl("");
-      setScanError("");
-      setShowManualInput(false);
-      setManualUser("");
-      setSendAmount("");
-      setSendNote("");
+    if (open) {
+      setMode(initialMode === "scan" ? "scan" : "my-qr");
+      return;
     }
-  }, [open, stopCamera]);
+    stopCamera();
+    setMode(initialMode === "scan" ? "scan" : "my-qr");
+    setScannedRecipient(null);
+    setScanDetected(false);
+    setDetectedQrUrl("");
+    setScanError("");
+    setShowManualInput(false);
+    setManualUser("");
+    setSendAmount("");
+    setSendNote("");
+  }, [open, initialMode, stopCamera]);
 
   const numericAmount = useMemo(() => {
     const n = parseFloat(amountInput);

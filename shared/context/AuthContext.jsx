@@ -64,6 +64,7 @@ function normalizeUser(raw) {
     id: raw.id ?? raw._id,
     username: raw.username,
     displayName: (raw.displayName && String(raw.displayName).trim()) || raw.username || '',
+    phoneNumber: raw.phoneNumber || '',
     avatarUrl: raw.avatarUrl || '',
     role: raw.role,
   };

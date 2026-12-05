@@ -1412,8 +1412,9 @@ export default function CurrencyBankPage({
 
   /* mobile segmented view state */
   const [mobileSection, setMobileSection] = useState("balance");
-  const [activeBalanceCard, setActiveBalanceCard] = useState("general");
-  const balanceCardOrder = ["general", "needs", "wants", "savings"];
+  const [walletScope, setWalletScope] = useState("monthly"); // 'monthly' | 'vault'
+  const [activeBalanceCard, setActiveBalanceCard] = useState("needs");
+  const balanceCardOrder = ["needs", "wants", "savings"];
   const touchStartX = useRef(null);
 
   const handleCardTouchStart = (e) => {
@@ -1442,14 +1443,17 @@ export default function CurrencyBankPage({
     .reverse();
   const maxAmt = Math.max(...last6.map((e) => e.amount), 1);
 
-  /* mobile hero donut segments */
+  /* mobile hero donut segments (separated by scope: Monthly vs Life Vault) */
   const effectiveKhrRate = khrRate > 0 ? khrRate : 4000;
-  const donutSegments = [
-    { id: "general", value: vaultBalance, color: VAULT_META.color },
-    { id: "needs", value: Math.max(0, safeWalletBalances.needs || 0), color: "var(--color-needs)" },
-    { id: "wants", value: Math.max(0, safeWalletBalances.wants || 0), color: "var(--color-wants)" },
-    { id: "savings", value: Math.max(0, safeWalletBalances.savings || 0), color: "var(--color-savings)" },
-  ];
+  const donutSegments =
+    walletScope === "vault"
+      ? [{ id: "general", value: vaultBalance, color: VAULT_META.color }]
+      : [
+          { id: "needs", value: Math.max(0, safeWalletBalances.needs || 0), color: "var(--color-needs)" },
+          { id: "wants", value: Math.max(0, safeWalletBalances.wants || 0), color: "var(--color-wants)" },
+          { id: "savings", value: Math.max(0, safeWalletBalances.savings || 0), color: "var(--color-savings)" },
+        ];
+  const scopeHeroTotal = walletScope === "vault" ? vaultBalance : spendableTotal;
   const donutTotal = donutSegments.reduce((s, seg) => s + seg.value, 0);
   const donutCircumference = 2 * Math.PI * 38;
   let donutOffset = 0;
@@ -1513,7 +1517,22 @@ export default function CurrencyBankPage({
       {/* PAGE HEADER */}
       <div className="bank-page-header">
         <div className="bank-page-header-left">
-          <div className="bank-page-icon">🏦</div>
+          <div className="bank-page-icon" aria-hidden="true">
+            <svg viewBox="0 0 28 28" width="28" height="28">
+              <defs>
+                <linearGradient id="cbBankRoof" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#38bdf8" />
+                  <stop offset="100%" stopColor="#6366f1" />
+                </linearGradient>
+              </defs>
+              <path d="M14 3L3 9.5h22L14 3z" fill="url(#cbBankRoof)" />
+              <rect x="4" y="11" width="20" height="2.2" rx="1" fill="#bae6fd" />
+              <rect x="6" y="14.5" width="3" height="7" rx="1" fill="#e2e8f0" />
+              <rect x="12.5" y="14.5" width="3" height="7" rx="1" fill="#e2e8f0" />
+              <rect x="19" y="14.5" width="3" height="7" rx="1" fill="#e2e8f0" />
+              <rect x="3" y="22.5" width="22" height="2.5" rx="1.2" fill="url(#cbBankRoof)" />
+            </svg>
+          </div>
           <div>
             <h2 className="bank-page-title">Currency Bank</h2>
             <p className="bank-page-subtitle">
@@ -1613,15 +1632,41 @@ export default function CurrencyBankPage({
               })}
           </svg>
           <div className="bank-mobile-donut-center">
-            <span className="bank-mobile-donut-icon">🏦</span>
-            <span className="bank-mobile-donut-label">Total</span>
+            <span className="bank-mobile-donut-icon" aria-hidden="true">
+              {walletScope === "vault" ? (
+                <svg viewBox="0 0 24 24" width="20" height="20">
+                  <defs>
+                    <linearGradient id="cbVaultRingIcon" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#fde68a" />
+                      <stop offset="100%" stopColor="#f59e0b" />
+                    </linearGradient>
+                  </defs>
+                  <path d="M12 2L4 5.5v6c0 5.2 3.4 9.8 8 11 4.6-1.2 8-5.8 8-11v-6L12 2z" fill="url(#cbVaultRingIcon)" opacity="0.22" stroke="url(#cbVaultRingIcon)" strokeWidth="1.8" />
+                  <rect x="9" y="11" width="6" height="5" rx="1.2" fill="#fbbf24" />
+                  <path d="M10.3 11V9.4a1.7 1.7 0 0 1 3.4 0V11" fill="none" stroke="#fde68a" strokeWidth="1.6" strokeLinecap="round" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 26 20" width="22" height="17">
+                  <defs>
+                    <linearGradient id="cbCardRingIcon" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#38bdf8" />
+                      <stop offset="100%" stopColor="#6366f1" />
+                    </linearGradient>
+                  </defs>
+                  <rect x="1" y="1.5" width="24" height="17" rx="3.2" fill="url(#cbCardRingIcon)" />
+                  <rect x="1" y="5.5" width="24" height="2.8" fill="#0f172a" opacity="0.45" />
+                  <rect x="4" y="11" width="4.5" height="3.2" rx="0.8" fill="#fde68a" />
+                </svg>
+              )}
+            </span>
+            <span className="bank-mobile-donut-label">{walletScope === "vault" ? "Vault" : "Monthly"}</span>
           </div>
         </div>
 
         <div className="bank-mobile-currency-pills">
           <div className="bank-mobile-pill">
             <span className="bank-mobile-pill-val">
-              {loading ? "…" : fmtAmount(totalDeposited, symbol)}
+              {loading ? "…" : fmtAmount(scopeHeroTotal, symbol)}
             </span>
             <span className="bank-mobile-pill-code">{currency}</span>
           </div>
@@ -1630,8 +1675,8 @@ export default function CurrencyBankPage({
               {loading
                 ? "…"
                 : currency === "KHR"
-                  ? `${(totalDeposited / effectiveKhrRate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`
-                  : fmtKHR(totalDeposited, effectiveKhrRate)}
+                  ? `${(scopeHeroTotal / effectiveKhrRate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`
+                  : fmtKHR(scopeHeroTotal, effectiveKhrRate)}
             </span>
             <span className="bank-mobile-pill-code bank-mobile-pill-code--khr">
               {currency === "KHR" ? "USD" : "KHR"}
@@ -1639,11 +1684,13 @@ export default function CurrencyBankPage({
           </div>
           <div className="bank-hero-split-pills">
             <span className="bank-hero-mini-tag">
-              Spendable: <strong>{loading ? "…" : fmtAmount(spendableTotal, symbol)}</strong>
+              {walletScope === "vault" ? "Protected Personal Reserve" : "Monthly Spendable"}
             </span>
-            <span className="bank-hero-mini-tag bank-hero-mini-tag--vault">
-              🔒 Locked: <strong>{loading ? "…" : fmtAmount(vaultBalance, symbol)}</strong>
-            </span>
+            {walletScope === "vault" && vaultMonthsCovered >= 0.1 && (
+              <span className="bank-hero-mini-tag bank-hero-mini-tag--vault">
+                Covers <strong>~{vaultMonthsCovered.toFixed(1)} mo</strong> of Needs
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -1652,18 +1699,53 @@ export default function CurrencyBankPage({
         className="bank-mobile-section"
         data-mobile-active={mobileSection === "balance" ? "true" : "false"}
       >
+        {/* Separate Scope Switcher: Monthly Wallets vs Personal Life Vault */}
+        <div className="bank-scope-tabs" role="tablist" aria-label="Wallet scope">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={walletScope === "monthly"}
+            className={`bank-scope-tab${walletScope === "monthly" ? " is-active" : ""}`}
+            onClick={() => setWalletScope("monthly")}
+          >
+            <span className="bank-scope-tab-lbl">
+              <svg viewBox="0 0 24 18" width="15" height="12" aria-hidden="true">
+                <rect x="1" y="1" width="22" height="16" rx="3" fill="currentColor" opacity="0.22" stroke="currentColor" strokeWidth="1.8" />
+                <line x1="1" y1="6" x2="23" y2="6" stroke="currentColor" strokeWidth="1.8" />
+                <rect x="4" y="10" width="4" height="2.6" rx="0.8" fill="currentColor" />
+              </svg>
+              <span>Monthly Wallets</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={walletScope === "vault"}
+            className={`bank-scope-tab bank-scope-tab--vault${walletScope === "vault" ? " is-active" : ""}`}
+            onClick={() => setWalletScope("vault")}
+          >
+            <span className="bank-scope-tab-lbl">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                <path d="M12 2.5L4.5 5.8v5.6c0 4.8 3.2 9 7.5 10.1 4.3-1.1 7.5-5.3 7.5-10.1V5.8L12 2.5z" fill="#f59e0b" opacity="0.22" stroke="#fbbf24" strokeWidth="1.9" />
+                <rect x="9.2" y="11.2" width="5.6" height="4.4" rx="1" fill="#fbbf24" />
+                <path d="M10.5 11.2V9.8a1.5 1.5 0 0 1 3 0v1.4" fill="none" stroke="#fde68a" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
+              <span>Life Vault</span>
+            </span>
+          </button>
+        </div>
+
         {loading ? (
           <BankWalletGridSkeleton />
-        ) : (
+        ) : walletScope === "vault" ? null : (
           <div
             className="bank-balance-deck"
             onTouchStart={handleCardTouchStart}
             onTouchEnd={handleCardTouchEnd}
           >
-            {/* MOBILE 4-PILL CARD SWITCHER (< 640px) */}
-            <div className="bank-card-switcher" role="tablist" aria-label="Select wallet card">
+            {/* MOBILE 3-PILL MONTHLY WALLET SWITCHER (< 640px) */}
+            <div className="bank-card-switcher" role="tablist" aria-label="Select monthly wallet">
               {[
-                { id: "general", label: "🔒 Vault", bal: vaultBalance, tone: "vault" },
                 { id: "needs", label: "Needs", bal: Math.max(0, safeWalletBalances.needs || 0), tone: "needs" },
                 { id: "wants", label: "Wants", bal: Math.max(0, safeWalletBalances.wants || 0), tone: "wants" },
                 { id: "savings", label: "Savings", bal: Math.max(0, safeWalletBalances.savings || 0), tone: "savings" },
@@ -1679,61 +1761,9 @@ export default function CurrencyBankPage({
                     onClick={() => setActiveBalanceCard(pill.id)}
                   >
                     <span className="bank-card-pill-name">{pill.label}</span>
-                    <span className="bank-card-pill-amt">{fmtAmount(pill.bal, symbol)}</span>
                   </button>
                 );
               })}
-            </div>
-
-            {/* LIFE VAULT CARD (LOCKED OVERALL RESERVE) */}
-            <div
-              className="life-vault-card"
-              data-card-active={activeBalanceCard === "general" ? "true" : "false"}
-            >
-              <div className="life-vault-top">
-                <span className="life-vault-badge">
-                  🔒 {VAULT_META.label} · Locked
-                </span>
-                <span className="life-vault-shield" aria-hidden="true">🛡️</span>
-              </div>
-
-              <div className="life-vault-body">
-                <div className="life-vault-amount">
-                  {fmtAmount(vaultBalance, symbol)}
-                </div>
-                {khrRate > 0 && currency !== "KHR" && (
-                  <div className="life-vault-khr">
-                    ≈ {fmtKHR(vaultBalance, effectiveKhrRate)}
-                  </div>
-                )}
-                <div className="life-vault-sub">
-                  {vaultMonthsCovered >= 0.1 ? (
-                    <>
-                      Covers <strong>~{vaultMonthsCovered.toFixed(1)} mo</strong> of Needs · Cannot be spent directly
-                    </>
-                  ) : (
-                    "Always kept safe — move to a wallet first before spending"
-                  )}
-                </div>
-              </div>
-
-              <div className="life-vault-actions">
-                <button
-                  type="button"
-                  className="life-vault-btn life-vault-btn--add"
-                  onClick={() => setVaultAddOpen(true)}
-                >
-                  + Add Money
-                </button>
-                <button
-                  type="button"
-                  className="life-vault-btn life-vault-btn--move"
-                  disabled={vaultBalance <= 0}
-                  onClick={() => setVaultMoveTarget("needs")}
-                >
-                  ⇄ Move to Wallet
-                </button>
-              </div>
             </div>
 
             <div className="paycheck-plan-grid" style={{ marginBottom: 16 }}>

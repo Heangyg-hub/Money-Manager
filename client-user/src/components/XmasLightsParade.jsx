@@ -269,12 +269,8 @@ export default function XmasLightsParade() {
         aria-label="Santa Sleigh"
       >
         <SantaSleigh3D />
-        {reacting.santa && (
-          <>
-            <span className="xmas-santa-bubble">Ho ho ho!</span>
-            <span className="xmas-santa-gift" aria-hidden="true">🎁</span>
-          </>
-        )}
+        <span className="xmas-santa-bubble">Ho ho ho!</span>
+        <span className="xmas-santa-gift" aria-hidden="true">🎁</span>
       </button>
 
       <button

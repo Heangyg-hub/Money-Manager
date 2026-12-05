@@ -7,13 +7,29 @@ import { useSecurity } from '../context/SecurityContext';
 import { playThemeChime } from '../utils/xmasSounds';
 import PasscodeLockScreen from './PasscodeLockScreen';
 
-function applyUserToForm(u, setDisplayName, setAvatarUrl) {
+function applyUserToForm(u, setDisplayName, setPhoneNumber, setAvatarUrl) {
   if (!u) return;
   setDisplayName(u.displayName || u.username || '');
+  setPhoneNumber(u.phoneNumber || '');
   setAvatarUrl(u.avatarUrl || '');
 }
 
-export default function ProfileModal({ open, onClose, user, onSave, onRefresh, renderSettings, onLogout, inline = false, budgetSummary = null }) {
+export default function ProfileModal({
+  open,
+  onClose,
+  user,
+  onSave,
+  onRefresh,
+  renderSettings,
+  onLogout,
+  inline = false,
+  budgetSummary = null,
+  shakeAction = 'none',
+  shakeOptions = [],
+  onChangeShakeAction,
+  onTestShakeAction,
+  motionPermission = 'granted',
+}) {
   const {
     theme,
     setTheme,
@@ -28,6 +44,8 @@ export default function ProfileModal({ open, onClose, user, onSave, onRefresh, r
   } = useTheme();
   const [displayName, setDisplayName] = useState('');
   const [editingName, setEditingName] = useState(false);
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [editingPhone, setEditingPhone] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState('');
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [dragActive, setDragActive] = useState(false);
@@ -37,6 +55,7 @@ export default function ProfileModal({ open, onClose, user, onSave, onRefresh, r
   const [success, setSuccess] = useState('');
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [securityOpen, setSecurityOpen] = useState(false);
+  const [shakeOpen, setShakeOpen] = useState(false);
   const [passcodeMode, setPasscodeMode] = useState(null);
   const [securityNotice, setSecurityNotice] = useState('');
   const [soonNotice, setSoonNotice] = useState('');
@@ -58,6 +77,12 @@ export default function ProfileModal({ open, onClose, user, onSave, onRefresh, r
   };
 
   useEffect(() => () => clearThemeTimers(), []);
+
+  useEffect(() => {
+    if (!success) return undefined;
+    const id = setTimeout(() => setSuccess(''), 2500);
+    return () => clearTimeout(id);
+  }, [success]);
 
   const startConvertTheme = (targetId) => {
     const meta = THEME_BY_ID[targetId];
@@ -141,14 +166,14 @@ export default function ProfileModal({ open, onClose, user, onSave, onRefresh, r
     if (!open && !inline) return undefined;
     setError('');
     setSuccess('');
-    applyUserToForm(user, setDisplayName, setAvatarUrl);
+    applyUserToForm(user, setDisplayName, setPhoneNumber, setAvatarUrl);
 
     if (!onRefresh) return undefined;
     let cancelled = false;
     setLoading(true);
     onRefresh()
       .then((fresh) => {
-        if (!cancelled && fresh) applyUserToForm(fresh, setDisplayName, setAvatarUrl);
+        if (!cancelled && fresh) applyUserToForm(fresh, setDisplayName, setPhoneNumber, setAvatarUrl);
       })
       .catch(() => {})
       .finally(() => {
@@ -242,9 +267,14 @@ export default function ProfileModal({ open, onClose, user, onSave, onRefresh, r
     setSaving(true);
     setSuccess('');
     try {
-      await onSave({ displayName: trimmedName, avatarUrl: avatarUrl || '' });
+      await onSave({
+        displayName: trimmedName,
+        phoneNumber: phoneNumber.trim(),
+        avatarUrl: avatarUrl || '',
+      });
       setSuccess('Profile saved successfully.');
       setEditingName(false);
+      setEditingPhone(false);
       if (!inline && onClose) {
         setTimeout(() => onClose(), 600);
       }
@@ -436,6 +466,44 @@ export default function ProfileModal({ open, onClose, user, onSave, onRefresh, r
                     </button>
                   </form>
                 )}
+
+                <button
+                  type="button"
+                  className="profile-list-row"
+                  onClick={() => setEditingPhone((v) => !v)}
+                >
+                  <span className="profile-list-row-left">
+                    <span className="profile-list-icon">📱</span>
+                    <span>Mobile number</span>
+                  </span>
+                  <span className="profile-list-row-right">
+                    <span className="profile-list-val">{phoneNumber || 'Not set'}</span>
+                    <span className="profile-list-chevron">{editingPhone ? '⌄' : '›'}</span>
+                  </span>
+                </button>
+
+                {editingPhone && (
+                  <form className="profile-inline-edit-row" onSubmit={handleSubmit}>
+                    <input
+                      id="profile-phone-number"
+                      type="tel"
+                      className="form-input"
+                      value={phoneNumber}
+                      onChange={(e) => setPhoneNumber(e.target.value)}
+                      placeholder="e.g. 012 345 678"
+                      maxLength={20}
+                      autoComplete="tel"
+                      disabled={loading || saving}
+                    />
+                    <button
+                      type="submit"
+                      className="login-btn profile-inline-save-btn"
+                      disabled={saving || loading || uploadingAvatar}
+                    >
+                      {saving ? '…' : 'Save'}
+                    </button>
+                  </form>
+                )}
               </div>
             </div>
 
@@ -505,6 +573,39 @@ export default function ProfileModal({ open, onClose, user, onSave, onRefresh, r
               </div>
             </div>
 
+            {typeof onChangeShakeAction === 'function' && shakeOptions.length > 0 && (
+              <div className="profile-group-block">
+                <div className="profile-group-label">SHAKE ACTION</div>
+                <div className="profile-list-card">
+                  <button
+                    type="button"
+                    className="profile-list-row profile-sec-row"
+                    onClick={() => setShakeOpen(true)}
+                  >
+                    <span className="profile-sec-left">
+                      <span className="shake-row-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="7" y="4" width="10" height="16" rx="2" transform="rotate(-12 12 12)" />
+                          <path d="M4 9c-.8 1.5-.8 3.5 0 5" />
+                          <path d="M20 10c.8 1.5.8 3.5 0 5" />
+                        </svg>
+                      </span>
+                      <span className="profile-sec-meta">
+                        <span className="profile-sec-title">Shake Action</span>
+                        <span className="profile-sec-sub">
+                          Choose a feature to launch when you shake your phone.
+                        </span>
+                      </span>
+                    </span>
+                    <span className="profile-list-row-value">
+                      <span>{shakeOptions.find((o) => o.id === shakeAction)?.label || 'None'}</span>
+                      <span className="profile-list-chevron">›</span>
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
+
             {typeof onLogout === 'function' && (
               <div className="profile-logout-section">
                 <button
@@ -550,6 +651,21 @@ export default function ProfileModal({ open, onClose, user, onSave, onRefresh, r
                   maxLength={80}
                   autoComplete="name"
                   required
+                  disabled={loading || saving}
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="profile-phone-modal">Mobile number</label>
+                <input
+                  id="profile-phone-modal"
+                  type="tel"
+                  className="form-input"
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  placeholder="e.g. 012 345 678"
+                  maxLength={20}
+                  autoComplete="tel"
                   disabled={loading || saving}
                 />
               </div>
@@ -648,6 +764,18 @@ export default function ProfileModal({ open, onClose, user, onSave, onRefresh, r
                   setSecurityNotice(err?.message || 'Could not enable biometrics.');
                 }
               }}
+            />,
+            document.body,
+          )}
+        {shakeOpen &&
+          createPortal(
+            <ShakeActionSheet
+              onClose={() => setShakeOpen(false)}
+              shakeAction={shakeAction}
+              options={shakeOptions}
+              onSelect={onChangeShakeAction}
+              onTest={onTestShakeAction}
+              motionPermission={motionPermission}
             />,
             document.body,
           )}
@@ -1088,6 +1216,96 @@ function SecuritySheet({
             {notice}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+function ShakeActionSheet({
+  onClose,
+  shakeAction,
+  options,
+  onSelect,
+  onTest,
+  motionPermission,
+}) {
+  return (
+    <div
+      className="appearance-overlay"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="appearance-sheet shake-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Shake Action"
+      >
+        <div className="appearance-handle-zone">
+          <div className="appearance-handle" aria-hidden="true" />
+        </div>
+
+        <div className="shake-sheet-hero">
+          <div className="shake-hero-badge" aria-hidden="true">
+            <svg className="shake-hero-phone" viewBox="0 0 64 64" width="48" height="48" fill="none">
+              <rect x="20" y="10" width="24" height="44" rx="5" fill="#1e293b" stroke="#38bdf8" strokeWidth="2.5" />
+              <rect x="24" y="16" width="16" height="28" rx="2" fill="#0f172a" />
+              <rect x="27" y="21" width="10" height="10" rx="1.5" stroke="#7dd3fc" strokeWidth="1.8" />
+              <path d="M30 24h4v4h-4z" fill="#38bdf8" />
+              <circle cx="32" cy="49" r="1.8" fill="#94a3b8" />
+              <path d="M12 22c-2.5 4-2.5 10 0 14" stroke="#7dd3fc" strokeWidth="2.2" strokeLinecap="round" />
+              <path d="M52 22c2.5 4 2.5 10 0 14" stroke="#7dd3fc" strokeWidth="2.2" strokeLinecap="round" />
+            </svg>
+          </div>
+          <h3 className="shake-sheet-title">Shake Action</h3>
+          <p className="shake-sheet-sub">
+            Select a function below for quick access when shaking your phone:
+          </p>
+        </div>
+
+        <div className="shake-action-list" role="radiogroup" aria-label="Shake Action options">
+          {options.map((opt) => {
+            const selected = opt.id === shakeAction;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                className={`shake-action-row ${selected ? 'is-selected' : ''}`}
+                onClick={() => onSelect(opt.id)}
+              >
+                <span>{opt.label}</span>
+                <span className={`shake-radio ${selected ? 'is-selected' : ''}`} aria-hidden="true">
+                  {selected && <span className="shake-radio-dot" />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="shake-sheet-footer">
+          {motionPermission === 'denied' ? (
+            <span className="shake-perm-hint">
+              Motion permission was denied. Enable Motion &amp; Orientation Access in browser settings.
+            </span>
+          ) : (
+            <span />
+          )}
+          {shakeAction !== 'none' && typeof onTest === 'function' && (
+            <button
+              type="button"
+              className="shake-test-btn"
+              onClick={() => {
+                onClose();
+                onTest();
+              }}
+            >
+              Test Shake
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -23,6 +23,7 @@ const formatUserPayload = (user) => ({
   id: user._id,
   username: user.username,
   displayName: user.displayName || user.username,
+  phoneNumber: user.phoneNumber || '',
   avatarUrl: user.avatarUrl || '',
   role: user.role,
 });
@@ -110,7 +111,7 @@ const createUser = async (req, res) => {
 // PUT /api/auth/profile  (logged-in user — update own profile)
 const updateProfile = async (req, res) => {
   try {
-    const { displayName, avatarUrl, currentPassword, newPassword } = req.body;
+    const { displayName, phoneNumber, avatarUrl, currentPassword, newPassword } = req.body;
     const user = await User.findById(req.user.id);
     if (!user || !user.isActive) return res.status(401).json({ message: 'User not found.' });
 
@@ -120,6 +121,14 @@ const updateProfile = async (req, res) => {
         return res.status(400).json({ message: 'Display name must be 1–80 characters.' });
       }
       user.displayName = trimmed;
+    }
+
+    if (phoneNumber !== undefined) {
+      const cleaned = String(phoneNumber).trim();
+      if (cleaned && !/^[+\d\s()-]{6,20}$/.test(cleaned)) {
+        return res.status(400).json({ message: 'Please enter a valid mobile number (6–20 digits).' });
+      }
+      user.phoneNumber = cleaned;
     }
 
     if (avatarUrl !== undefined) {

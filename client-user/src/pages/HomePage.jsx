@@ -9,7 +9,6 @@ import ProfileModal from "@shared/components/ProfileModal";
 import SidebarStorage from "../components/SidebarStorage";
 import CurrencyBankPage from "./CurrencyBankPage";
 import GoalsView from "../components/GoalsView";
-import ReportsPage from "./ReportsPage";
 import AbaBalanceView from "../components/AbaBalanceView";
 import {
   AddExpenseIcon,
@@ -59,6 +58,7 @@ import SpendingPredictions from "../components/SpendingPredictions";
 import ExchangeRatesView from "../components/ExchangeRatesView";
 import QrCodeModal from "../components/QrCodeModal";
 import QrNotificationsModal from "../components/QrNotificationsModal";
+import { SHAKE_ACTIONS, useShakeAction } from "../utils/useShakeAction";
 import {
   analyzeExpenseAffordability,
   computeWalletBalances,
@@ -880,12 +880,49 @@ export default function HomePage() {
   const [pendingExpenseConfirm, setPendingExpenseConfirm] = useState(null);
   const [pendingVaultMoveTarget, setPendingVaultMoveTarget] = useState(null);
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [qrModalMode, setQrModalMode] = useState("my-qr");
   const [qrHistoryOpen, setQrHistoryOpen] = useState(false);
   const [qrNotifData, setQrNotifData] = useState({ unreadCount: 0, items: [] });
   const announcedQrIdsRef = useRef(new Set());
   const [loading, setLoading] = useState(true);
 
   const { notifs, push } = useNotifications();
+
+  const triggerShakeFeature = useCallback((actionId) => {
+    switch (actionId) {
+      case "scan":
+        setQrModalMode("scan");
+        setQrModalOpen(true);
+        break;
+      case "my-qr":
+        setQrModalMode("my-qr");
+        setQrModalOpen(true);
+        break;
+      case "add-expense":
+        setActiveView("expenses");
+        setExpenseTab("add");
+        break;
+      case "analytics":
+      case "balance":
+      case "bank":
+      case "goals":
+      case "exchange":
+        setActiveView(actionId);
+        break;
+      default:
+        break;
+    }
+  }, []);
+
+  const {
+    shakeAction,
+    setShakeAction,
+    motionPermission,
+  } = useShakeAction({
+    userId: user?.id || user?._id || user?.username,
+    enabled: Boolean(user),
+    onTrigger: triggerShakeFeature,
+  });
 
   const handleRefreshLiveRate = useCallback(async () => {
     if (!salaryInfo.currency || salaryInfo.currency === "KHR") return;
@@ -1969,6 +2006,7 @@ export default function HomePage() {
 
         <QrCodeModal
           open={qrModalOpen}
+          initialMode={qrModalMode}
           onClose={() => setQrModalOpen(false)}
           displayName={user?.displayName || user?.username || "User"}
           username={user?.username || "user"}
@@ -2007,6 +2045,7 @@ export default function HomePage() {
           onClose={() => setQrHistoryOpen(false)}
           items={qrNotifData.items}
           symbol={symbol}
+          currentUserName={user?.displayName || user?.username || "You"}
         />
 
         {/* MOBILE SUB-PAGE BACK BAR (< 1024px) */}
@@ -2028,7 +2067,7 @@ export default function HomePage() {
                   : activeView === "goals"
                     ? "Saving Goals"
                     : activeView === "history"
-                      ? "Financial History"
+                      ? "Transfer History"
                       : activeView === "formula"
                         ? "50/30/20 Plan"
                         : activeView === "balance"
@@ -2073,8 +2112,9 @@ export default function HomePage() {
                     aria-label="QR Transfer History"
                   >
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                      <path d="M3 3v5h5" />
+                      <path d="M12 7v5l3 2" />
                     </svg>
                     {qrNotifData.unreadCount > 0 && (
                       <span className="aba-qr-unread-badge">
@@ -2085,7 +2125,10 @@ export default function HomePage() {
                   <button
                     type="button"
                     className="aba-icon-btn aba-qr-trigger-btn"
-                    onClick={() => setQrModalOpen(true)}
+                    onClick={() => {
+                      setQrModalMode("my-qr");
+                      setQrModalOpen(true);
+                    }}
                     title="My QR Code"
                     aria-label="Open My QR Code"
                   >
@@ -2159,25 +2202,11 @@ export default function HomePage() {
                 <div className="aba-mobile-top-actions">
                   <button
                     type="button"
-                    className="aba-icon-btn aba-qr-trigger-btn aba-qr-hist-btn"
-                    onClick={handleOpenQrHistory}
-                    title="QR Transfer History"
-                    aria-label="QR Transfer History"
-                  >
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-                    </svg>
-                    {qrNotifData.unreadCount > 0 && (
-                      <span className="aba-qr-unread-badge">
-                        {qrNotifData.unreadCount > 9 ? "9+" : qrNotifData.unreadCount}
-                      </span>
-                    )}
-                  </button>
-                  <button
-                    type="button"
                     className="aba-icon-btn aba-qr-trigger-btn"
-                    onClick={() => setQrModalOpen(true)}
+                    onClick={() => {
+                      setQrModalMode("my-qr");
+                      setQrModalOpen(true);
+                    }}
                     title="My QR Code"
                     aria-label="Open My QR Code"
                   >
@@ -2467,7 +2496,16 @@ export default function HomePage() {
 
 
         {/* HISTORY VIEW */}
-        {activeView === "history" && <ReportsPage />}
+        {activeView === "history" && (
+          <QrNotificationsModal
+            inline
+            open
+            items={qrNotifData.items}
+            expenses={expenses}
+            symbol={symbol}
+            currentUserName={user?.displayName || user?.username || "You"}
+          />
+        )}
 
         {/* MOBILE PROFILE VIEW */}
         {activeView === "profile" && (
@@ -2479,6 +2517,11 @@ export default function HomePage() {
               onSave={updateProfile}
               onRefresh={refreshUser}
               onLogout={logout}
+              shakeAction={shakeAction}
+              shakeOptions={SHAKE_ACTIONS}
+              onChangeShakeAction={setShakeAction}
+              onTestShakeAction={() => triggerShakeFeature(shakeAction)}
+              motionPermission={motionPermission}
               budgetSummary={{
                 periodLabel:
                   periodInfo?.label ||

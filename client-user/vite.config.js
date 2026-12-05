@@ -23,7 +23,7 @@ export default defineConfig({
       '@shared': path.resolve(__dirname, '../shared'),
       react: resolvePkg('react'),
       'react-dom': resolvePkg('react-dom'),
-      '@fingerprintjs/fingerprintjs': resolvePkg('@fingerprintjs/fingerprintjs')
+      '@fingerprintjs/fingerprintjs': path.join(resolvePkg('@fingerprintjs/fingerprintjs'), 'dist/fp.esm.js')
     },
     dedupe: ['react', 'react-dom']
   },
