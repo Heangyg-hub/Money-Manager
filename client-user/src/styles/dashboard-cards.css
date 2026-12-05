@@ -676,10 +676,9 @@
 }
 
 /* =============================================
-   ABA / AC MOBILE HOME LAYOUT (< 640px)
+   ABA / AC HOME LAYOUT (MOBILE, TABLET & DESKTOP)
    ============================================= */
 
-.aba-mobile-home,
 .mobile-subpage-bar {
   display: none;
 }
@@ -723,21 +722,20 @@
   }
 }
 
-@media (max-width: 1023px) {
-  .header--dashboard-desktop,
-  .dashboard-view .summary-bar,
-  .dashboard-overview-desktop {
-    display: none;
-  }
+.header--dashboard-desktop,
+.dashboard-view .summary-bar,
+.dashboard-overview-desktop {
+  display: none;
+}
 
-  .aba-mobile-home {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    margin: 0 0 18px;
-    width: 100%;
-    max-width: none;
-  }
+.aba-mobile-home {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0 0 18px;
+  width: 100%;
+  max-width: none;
+}
 
   .aba-mobile-topbar {
     display: flex;
@@ -1057,6 +1055,24 @@
     font-size: 12px;
     font-weight: 600;
     color: var(--text-primary);
+  }
+
+@media (min-width: 1024px) {
+  .aba-mobile-home {
+    gap: 20px;
+  }
+
+  .aba-services-grid {
+    gap: 14px;
+  }
+
+  .aba-service-tile {
+    padding: 18px 12px;
+  }
+
+  .aba-service-tile:hover {
+    transform: translateY(-2px);
+    border-color: rgba(56, 189, 248, 0.38);
   }
 }
 

@@ -1,11 +1,27 @@
 const mongoose = require('mongoose');
 const migrateLegacyData = require('./migrate');
 
+function deriveDevUri(baseUri) {
+    if (!baseUri) return 'mongodb://127.0.0.1:27017/Manage_Money_Dev';
+    try {
+        const parsed = new URL(baseUri);
+        const dbName = parsed.pathname.replace(/^\/+/, '');
+        parsed.pathname = dbName ? `/${dbName.replace(/_Dev$/i, '')}_Dev` : '/Manage_Money_Dev';
+        return parsed.toString();
+    } catch {
+        return 'mongodb://127.0.0.1:27017/Manage_Money_Dev';
+    }
+}
+
 const connectDB = async () => {
     try {
-        const uri = process.env.MongoDB_URI_Money || process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/Manage_Money';
+        const isProd = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
+        const prodUri = process.env.MongoDB_URI_Money || process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/Manage_Money';
+        const devUri = process.env.MONGODB_URI_DEV || process.env.MongoDB_URI_Money_Dev || deriveDevUri(prodUri);
+        const uri = isProd ? prodUri : devUri;
+
         await mongoose.connect(uri);
-        console.log('MongoDB Connected to Manage_Money database...');
+        console.log(`MongoDB Connected (${isProd ? 'production' : 'development'} -> ${mongoose.connection.name})...`);
         // Run database migration to ensure legacy data has a userId
         await migrateLegacyData();
     } catch (err) {
