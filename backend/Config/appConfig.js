@@ -2,14 +2,20 @@ const mongoose = require('mongoose');
 const migrateLegacyData = require('./migrate');
 
 function deriveDevUri(baseUri) {
-    if (!baseUri) return 'mongodb://127.0.0.1:27017/Manage_Money_Dev';
+    if (!baseUri) return 'mongodb://127.0.0.1:27017/manage_money_dev';
     try {
         const parsed = new URL(baseUri);
         const dbName = parsed.pathname.replace(/^\/+/, '');
-        parsed.pathname = dbName ? `/${dbName.replace(/_Dev$/i, '')}_Dev` : '/Manage_Money_Dev';
+        if (!dbName) {
+            parsed.pathname = '/manage_money_dev';
+        } else if (/_prod$/i.test(dbName)) {
+            parsed.pathname = `/${dbName.replace(/_prod$/i, '_dev')}`;
+        } else {
+            parsed.pathname = `/${dbName.replace(/_dev$/i, '')}_dev`;
+        }
         return parsed.toString();
     } catch {
-        return 'mongodb://127.0.0.1:27017/Manage_Money_Dev';
+        return 'mongodb://127.0.0.1:27017/manage_money_dev';
     }
 }
 
