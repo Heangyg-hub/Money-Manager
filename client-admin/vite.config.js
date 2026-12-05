@@ -22,7 +22,8 @@ export default defineConfig({
     alias: {
       '@shared': path.resolve(__dirname, '../shared'),
       react: resolvePkg('react'),
-      'react-dom': resolvePkg('react-dom')
+      'react-dom': resolvePkg('react-dom'),
+      '@fingerprintjs/fingerprintjs': resolvePkg('@fingerprintjs/fingerprintjs')
     },
     dedupe: ['react', 'react-dom']
   },

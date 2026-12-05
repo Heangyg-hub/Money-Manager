@@ -1,10 +1,13 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { useSecurity } from "@shared/context/SecurityContext";
 import {
   BankHistoryTableSkeleton,
   BankTotalCardSkeleton,
   BankWalletGridSkeleton,
 } from "../components/DataSkeletons";
 import { netPeriodDepositedByCategory } from "../utils/bankEnvelopePeriod";
+import { computeWalletBalances, VAULT_META } from "../utils/expenseAffordability";
+import { convertExpenseAmount } from "../utils/exchangeRateCache";
 
 /* ── helpers ── */
 function fmtAmount(v, symbol = "$") {
@@ -62,6 +65,7 @@ function ConfirmDialog({ message, onConfirm, onCancel }) {
     </div>
   );
 }
+
 
 /* ── Leftover Summary Panel ── */
 function LeftoverPanel({
@@ -328,6 +332,7 @@ function LeftoverPanel({
   );
 }
 
+
 /* ── Return bank savings → current period spending ── */
 function EnvelopeReturnDialog({
   categoryLabel,
@@ -394,6 +399,351 @@ function EnvelopeReturnDialog({
   );
 }
 
+
+const VAULT_LABEL_PRESETS = ["Opening balance", "Bonus", "Gift", "Life reserve"];
+
+function VaultAddSheet({
+  currency = "USD",
+  symbol = "$",
+  buyRate = 4000,
+  sellRate = 4000,
+  busy = false,
+  onClose,
+  onSubmit,
+}) {
+  const [label, setLabel] = useState("Opening balance");
+  const [amount, setAmount] = useState("");
+  const [inputCurrency, setInputCurrency] = useState(currency);
+  const [date, setDate] = useState(todayISO());
+  const [note, setNote] = useState("");
+
+  const { convertedAmount, appliedRate, appliedRateType } = convertExpenseAmount({
+    amount,
+    fromCurrency: inputCurrency,
+    toCurrency: currency,
+    buyRate,
+    sellRate,
+  });
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    onSubmit({
+      label: label.trim() || "Life Vault deposit",
+      rawAmount: Number(amount),
+      convertedAmount,
+      inputCurrency,
+      date,
+      note: note.trim(),
+    });
+  }
+
+  return (
+    <div
+      className="vault-sheet-overlay"
+      onClick={(e) => e.target === e.currentTarget && !busy && onClose()}
+    >
+      <form className="vault-sheet" onSubmit={handleSubmit} role="dialog" aria-modal="true">
+        <div className="vault-sheet-handle" aria-hidden="true" />
+        <div className="vault-sheet-head">
+          <div>
+            <h3 className="vault-sheet-title">🔒 Add to Life Vault</h3>
+            <p className="vault-sheet-sub">
+              Locked overall money — cannot be spent until transferred to a wallet.
+            </p>
+          </div>
+          <button type="button" className="vault-sheet-close" onClick={onClose} disabled={busy}>
+            ✕
+          </button>
+        </div>
+
+        <div>
+          <label className="form-label">Source / Label</label>
+          <div className="vault-chip-row" style={{ marginBottom: 8 }}>
+            {VAULT_LABEL_PRESETS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                className={`vault-chip ${label === preset ? "active" : ""}`}
+                onClick={() => setLabel(preset)}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+          <input
+            className="form-input"
+            type="text"
+            placeholder="e.g. Opening balance, Year-end bonus"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            required
+          />
+        </div>
+
+        <div>
+          <label className="form-label">Amount</label>
+          <div style={{ display: "flex", gap: 8 }}>
+            <select
+              className="form-select"
+              style={{ width: 84, padding: "10px 8px", backgroundImage: "none" }}
+              value={inputCurrency}
+              onChange={(e) => setInputCurrency(e.target.value)}
+            >
+              <option value="USD">USD</option>
+              <option value="KHR">KHR</option>
+            </select>
+            <input
+              className="form-input"
+              type="number"
+              min="0.01"
+              step="any"
+              placeholder="0.00"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              autoFocus
+              required
+            />
+          </div>
+          {Number(amount) > 0 && inputCurrency !== currency && (
+            <div className="bank-calc-hint" style={{ marginTop: 6 }}>
+              Adds <strong>{fmtAmount(convertedAmount, symbol)}</strong> to Life Vault (
+              {appliedRateType === "buy" ? "Buy" : "Sell"} rate:{" "}
+              {appliedRate.toLocaleString("en-US", { maximumFractionDigits: 2 })} ៛)
+            </div>
+          )}
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <div>
+            <label className="form-label">Date</label>
+            <input
+              className="form-input"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              required
+            />
+          </div>
+          <div>
+            <label className="form-label">Note (optional)</label>
+            <input
+              className="form-input"
+              type="text"
+              placeholder="Optional note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div style={{ display: "flex", gap: 10, marginTop: 4 }}>
+          <button type="button" className="btn-cancel" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="life-vault-btn life-vault-btn--add"
+            style={{ flex: 1 }}
+            disabled={busy || !(Number(amount) > 0)}
+          >
+            {busy ? "Saving…" : "🔒 Lock in Life Vault"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function VaultMoveSheet({
+  vaultBalance = 0,
+  wallets = [],
+  walletBalances = {},
+  initialTarget = "needs",
+  symbol = "$",
+  busy = false,
+  security,
+  onClose,
+  onSubmit,
+}) {
+  const [toCategory, setToCategory] = useState(
+    ["needs", "wants", "savings"].includes(initialTarget) ? initialTarget : "needs",
+  );
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [pin, setPin] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [verified, setVerified] = useState(() => !security?.enabled);
+
+  const setShare = (ratio) => {
+    const val = Math.max(0, Math.floor(vaultBalance * ratio * 100) / 100);
+    setAmount(val > 0 ? String(val) : "");
+  };
+
+  async function handleBiometricUnlock() {
+    setAuthError("");
+    try {
+      const ok = await security.unlockWithBiometrics();
+      if (ok) setVerified(true);
+      else setAuthError("Biometric verification failed.");
+    } catch {
+      setAuthError("Biometric verification cancelled.");
+    }
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    const numeric = Number(amount);
+    if (!numeric || numeric <= 0) return;
+
+    if (security?.enabled && !verified) {
+      if (!pin.trim()) {
+        setAuthError("Enter your passcode to move money out of Life Vault.");
+        return;
+      }
+      const ok = await security.unlockWithPasscode(pin.trim());
+      if (!ok) {
+        setAuthError("Incorrect passcode.");
+        return;
+      }
+      setVerified(true);
+    }
+
+    onSubmit({
+      toCategory,
+      amount: numeric,
+      note: note.trim(),
+    });
+  }
+
+  return (
+    <div
+      className="vault-sheet-overlay"
+      onClick={(e) => e.target === e.currentTarget && !busy && onClose()}
+    >
+      <form className="vault-sheet" onSubmit={handleSubmit} role="dialog" aria-modal="true">
+        <div className="vault-sheet-handle" aria-hidden="true" />
+        <div className="vault-sheet-head">
+          <div>
+            <h3 className="vault-sheet-title">⇄ Move from Life Vault</h3>
+            <p className="vault-sheet-sub">
+              Vault available: <strong style={{ color: "#fde68a" }}>{fmtAmount(vaultBalance, symbol)}</strong>
+            </p>
+          </div>
+          <button type="button" className="vault-sheet-close" onClick={onClose} disabled={busy}>
+            ✕
+          </button>
+        </div>
+
+        <div>
+          <label className="form-label">Move Into Wallet</label>
+          <div className="vault-wallet-targets">
+            {wallets.map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                className={`vault-wallet-target ${toCategory === w.id ? "selected" : ""}`}
+                onClick={() => setToCategory(w.id)}
+              >
+                <img src={w.iconSrc} alt="" draggable={false} />
+                <span className="vault-wallet-target-name">{w.label}</span>
+                <span className="vault-wallet-target-bal">
+                  {fmtAmount(walletBalances[w.id] || 0, symbol)}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+            <label className="form-label" style={{ margin: 0 }}>Amount ({symbol})</label>
+            <div className="vault-chip-row">
+              <button type="button" className="vault-chip" onClick={() => setShare(0.25)}>25%</button>
+              <button type="button" className="vault-chip" onClick={() => setShare(0.5)}>50%</button>
+              <button type="button" className="vault-chip" onClick={() => setAmount(String(vaultBalance))}>All</button>
+            </div>
+          </div>
+          <input
+            className="form-input"
+            type="number"
+            min="0.01"
+            max={vaultBalance}
+            step="any"
+            placeholder="0.00"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            autoFocus
+            required
+          />
+        </div>
+
+        <div>
+          <label className="form-label">Reason (optional)</label>
+          <input
+            className="form-input"
+            type="text"
+            placeholder="e.g. Cover extra medical / family expense"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </div>
+
+        {security?.enabled && !verified && (
+          <div style={{
+            padding: "12px 14px",
+            borderRadius: 12,
+            background: "rgba(245, 158, 11, 0.08)",
+            border: "1px solid rgba(245, 158, 11, 0.28)",
+          }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+              <label className="form-label" style={{ margin: 0, color: "#fde68a" }}>
+                🔐 Confirm Passcode to Unlock Vault
+              </label>
+              {security.biometricsEnabled && security.biometricsSupported && (
+                <button
+                  type="button"
+                  className="vault-chip"
+                  onClick={handleBiometricUnlock}
+                >
+                  Use Biometrics
+                </button>
+              )}
+            </div>
+            <input
+              className="form-input"
+              type="password"
+              inputMode="numeric"
+              placeholder="Enter passcode"
+              value={pin}
+              onChange={(e) => {
+                setPin(e.target.value);
+                setAuthError("");
+              }}
+            />
+            {authError && (
+              <div style={{ color: "#f87171", fontSize: 12, marginTop: 5 }}>{authError}</div>
+            )}
+          </div>
+        )}
+
+        <div style={{ display: "flex", gap: 10, marginTop: 4 }}>
+          <button type="button" className="btn-cancel" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="life-vault-btn life-vault-btn--add"
+            style={{ flex: 1 }}
+            disabled={busy || !(Number(amount) > 0) || Number(amount) > vaultBalance + 0.0001}
+          >
+            {busy ? "Moving…" : `Move to ${wallets.find((w) => w.id === toCategory)?.label || "Wallet"}`}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 /* ══════════════════════════════════════
    CURRENCY BANK PAGE
 ══════════════════════════════════════ */
@@ -408,15 +758,27 @@ export default function CurrencyBankPage({
   activePeriodLabel = "",
   totalPeriodDays = 0,
   daysLeft = 0,
+  buyRate = 0,
+  sellRate = 0,
+  onEntriesChange = null,
+  initialVaultMoveTarget = null,
+  onConsumedVaultTarget = null,
 }) {
   const WALLET_CATEGORIES = [
     { id: "needs", label: "Needs", iconSrc: "/image/wallet.png" },
     { id: "wants", label: "Wants", iconSrc: "/image/dog.png" },
     { id: "savings", label: "Savings & Debt", iconSrc: "/image/piggy-bank.png" },
   ];
+  const ALL_WALLETS = [
+    { id: VAULT_META.id, label: `🔒 ${VAULT_META.label}` },
+    ...WALLET_CATEGORIES,
+  ];
+  const security = useSecurity();
 
   const symbol = salaryInfo?.symbol || "$";
-  const khrRate = salaryInfo?.khrRate || 0;
+  const khrRate = buyRate || salaryInfo?.khrRate || 0;
+  const effectiveBuy = buyRate > 0 ? buyRate : khrRate > 0 ? khrRate : 4000;
+  const effectiveSell = sellRate > 0 ? sellRate : khrRate > 0 ? khrRate : 4000;
   const showKHR = salaryInfo?.showKHR || false;
   const currency = salaryInfo?.currency || "USD";
 
@@ -426,6 +788,8 @@ export default function CurrencyBankPage({
   const [saving, setSaving] = useState(false);
   const [confirmDel, setConfirmDel] = useState(null);
   const [envelopeReturnCat, setEnvelopeReturnCat] = useState(null);
+  const [vaultAddOpen, setVaultAddOpen] = useState(false);
+  const [vaultMoveTarget, setVaultMoveTarget] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [editVals, setEditVals] = useState({});
   const [bankPage, setBankPage] = useState(1);
@@ -455,7 +819,11 @@ export default function CurrencyBankPage({
     async function load() {
       try {
         const res = await fetch("/api/bank");
-        if (res.ok) setEntries(await res.json());
+        if (res.ok) {
+          const loaded = await res.json();
+          setEntries(loaded);
+          if (onEntriesChange) onEntriesChange(loaded);
+        }
       } catch (err) {
         console.error(err);
       } finally {
@@ -463,7 +831,26 @@ export default function CurrencyBankPage({
       }
     }
     load();
-  }, []);
+  }, [onEntriesChange]);
+
+  // Open Move sheet automatically when arriving from Expense Confirm Vault shortcut
+  useEffect(() => {
+    if (initialVaultMoveTarget) {
+      setVaultMoveTarget(initialVaultMoveTarget);
+      if (onConsumedVaultTarget) onConsumedVaultTarget();
+    }
+  }, [initialVaultMoveTarget, onConsumedVaultTarget]);
+
+  const updateEntries = useCallback(
+    (updater) => {
+      setEntries((prev) => {
+        const next = typeof updater === "function" ? updater(prev) : updater;
+        if (onEntriesChange) onEntriesChange(next);
+        return next;
+      });
+    },
+    [onEntriesChange],
+  );
 
   const detectDepositCategory = useCallback((entry) => {
     if (entry?.walletCategory && entry.walletCategory !== "general")
@@ -481,36 +868,20 @@ export default function CurrencyBankPage({
     walletCategory: e.walletCategory || detectDepositCategory(e),
   }));
 
-  const walletBalances = normalizedEntries.reduce(
-    (acc, entry) => {
-      const txType = entry.transactionType || "deposit";
-      const amount = Number(entry.amount) || 0;
-      const category = entry.walletCategory || "general";
-      if (txType === "deposit") {
-        acc[category] = (acc[category] || 0) + amount;
-      } else if (txType === "withdraw") {
-        acc[category] = (acc[category] || 0) - amount;
-      } else if (txType === "transfer") {
-        const fromCategory = entry.fromCategory || "general";
-        const toCategory = entry.toCategory || "general";
-        acc[fromCategory] = (acc[fromCategory] || 0) - amount;
-        acc[toCategory] = (acc[toCategory] || 0) + amount;
-      }
-      return acc;
-    },
-    { needs: 0, wants: 0, savings: 0, general: 0 },
-  );
-
-  const safeWalletBalances = Object.fromEntries(
-    Object.entries(walletBalances).map(([key, value]) => [
-      key,
-      Math.max(0, value),
-    ]),
-  );
-  const totalDeposited = Object.values(safeWalletBalances).reduce(
-    (sum, amount) => sum + amount,
-    0,
-  );
+  const safeWalletBalances = computeWalletBalances(normalizedEntries);
+  const vaultBalance = Math.max(0, safeWalletBalances.general || 0);
+  const spendableTotal =
+    Math.max(0, safeWalletBalances.needs || 0) +
+    Math.max(0, safeWalletBalances.wants || 0) +
+    Math.max(0, safeWalletBalances.savings || 0);
+  const totalDeposited = vaultBalance + spendableTotal;
+  const monthlyNeedsBudget = isBimonthly
+    ? (allocated?.needs || 0) * 2
+    : allocated?.needs || 0;
+  const vaultMonthsCovered =
+    monthlyNeedsBudget > 0 && vaultBalance > 0
+      ? vaultBalance / monthlyNeedsBudget
+      : 0;
   const currentPeriodLabel = (activePeriodLabel || "").trim();
 
   const periodEntries = currentPeriodLabel
@@ -673,7 +1044,7 @@ export default function CurrencyBankPage({
         if (!res.ok) throw new Error(`Failed to deposit ${label} leftover`);
         savedEntries.push(await res.json());
       }
-      setEntries((prev) => [...savedEntries, ...prev]);
+      updateEntries((prev) => [...savedEntries, ...prev]);
       setTab("overview");
       const total = savedEntries.reduce(
         (sum, e) => sum + (Number(e.amount) || 0),
@@ -714,11 +1085,13 @@ export default function CurrencyBankPage({
       return;
     }
     setSaving(true);
-    let finalAmount = Number(form.amount);
-    const rate = khrRate > 0 ? khrRate : 4000;
-    if (form.inputCurrency === "KHR" && currency === "USD") finalAmount /= rate;
-    else if (form.inputCurrency === "USD" && currency === "KHR")
-      finalAmount *= rate;
+    const { convertedAmount: finalAmount } = convertExpenseAmount({
+      amount: form.amount,
+      fromCurrency: form.inputCurrency,
+      toCurrency: currency,
+      buyRate: effectiveBuy,
+      sellRate: effectiveSell,
+    });
 
     try {
       const normalizedCategory = form.walletCategory || "general";
@@ -762,11 +1135,88 @@ export default function CurrencyBankPage({
       });
       if (!res.ok) throw new Error("Failed to deposit");
       const saved = await res.json();
-      setEntries((prev) => [saved, ...prev]);
+      updateEntries((prev) => [saved, ...prev]);
       setForm({ ...blankForm, inputCurrency: currency });
       setTab("overview");
       push(
         `✅ Deposited ${fmtAmount(saved.amount, symbol)} into your Currency Bank!`,
+        "success",
+      );
+    } catch (err) {
+      push(err.message, "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleVaultAdd({ label, rawAmount, convertedAmount, inputCurrency, date, note }) {
+    if (!rawAmount || rawAmount <= 0) return;
+    setSaving(true);
+    try {
+      const payload = {
+        id: Date.now(),
+        label,
+        amount: convertedAmount,
+        transactionType: "deposit",
+        walletCategory: "general",
+        originalAmount: rawAmount,
+        originalCurrency: inputCurrency,
+        note,
+        date,
+        periodLabel: "",
+      };
+      const res = await fetch("/api/bank", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to add to Life Vault");
+      updateEntries((prev) => [data, ...prev]);
+      setVaultAddOpen(false);
+      push(`🔒 Locked ${fmtAmount(data.amount, symbol)} in your Life Vault!`, "success");
+    } catch (err) {
+      push(err.message, "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleVaultMove({ toCategory, amount, note }) {
+    if (!amount || amount <= 0) return;
+    if (amount > vaultBalance + 0.0001) {
+      push("Amount exceeds your Life Vault balance.", "error");
+      return;
+    }
+    const targetLabel =
+      WALLET_CATEGORIES.find((w) => w.id === toCategory)?.label || toCategory;
+    setSaving(true);
+    try {
+      const payload = {
+        id: Date.now(),
+        label: `Transfer Life Vault → ${targetLabel}`,
+        amount,
+        transactionType: "transfer",
+        walletCategory: "general",
+        fromCategory: "general",
+        toCategory,
+        originalAmount: amount,
+        originalCurrency: currency,
+        note: note || `Unlocked from Life Vault to ${targetLabel}`,
+        date: todayISO(),
+        periodLabel: currentPeriodLabel,
+      };
+      const res = await fetch("/api/bank", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to move funds");
+      updateEntries((prev) => [data, ...prev]);
+      setVaultMoveTarget(null);
+      push(
+        `Moved ${fmtAmount(amount, symbol)} to ${targetLabel} wallet. Tap + on ${targetLabel} to spend it this period.`,
         "success",
       );
     } catch (err) {
@@ -821,7 +1271,7 @@ export default function CurrencyBankPage({
       });
       if (!res.ok) throw new Error("Failed to transfer funds");
       const saved = await res.json();
-      setEntries((prev) => [saved, ...prev]);
+      updateEntries((prev) => [saved, ...prev]);
       setTransferForm({
         fromCategory: "general",
         toCategory: "savings",
@@ -878,7 +1328,7 @@ export default function CurrencyBankPage({
       });
       if (!res.ok) throw new Error("Failed to record return");
       const saved = await res.json();
-      setEntries((prev) => [saved, ...prev]);
+      updateEntries((prev) => [saved, ...prev]);
       setEnvelopeReturnCat(null);
       push(
         `Added ${fmtAmount(saved.amount, symbol)} back to your ${catLabel} period pool.`,
@@ -898,7 +1348,7 @@ export default function CurrencyBankPage({
         method: "DELETE",
       });
       if (!res.ok) throw new Error("Failed to withdraw");
-      setEntries((prev) => prev.filter((e) => e.id !== confirmDel.id));
+      updateEntries((prev) => prev.filter((e) => e.id !== confirmDel.id));
       push(`Withdrew "${confirmDel.label}" from your bank.`, "info");
       setConfirmDel(null);
     } catch (err) {
@@ -950,7 +1400,7 @@ export default function CurrencyBankPage({
       });
       if (!res.ok) throw new Error("Failed to update");
       const updated = await res.json();
-      setEntries((prev) =>
+      updateEntries((prev) =>
         prev.map((e) => (e.id === id ? { ...e, ...updated } : e)),
       );
       setEditingId(null);
@@ -962,6 +1412,28 @@ export default function CurrencyBankPage({
 
   /* mobile segmented view state */
   const [mobileSection, setMobileSection] = useState("balance");
+  const [activeBalanceCard, setActiveBalanceCard] = useState("general");
+  const balanceCardOrder = ["general", "needs", "wants", "savings"];
+  const touchStartX = useRef(null);
+
+  const handleCardTouchStart = (e) => {
+    touchStartX.current = e.touches?.[0]?.clientX ?? null;
+  };
+
+  const handleCardTouchEnd = (e) => {
+    if (touchStartX.current === null) return;
+    const endX = e.changedTouches?.[0]?.clientX;
+    if (typeof endX !== "number") return;
+    const delta = endX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(delta) < 42) return;
+    const idx = balanceCardOrder.indexOf(activeBalanceCard);
+    if (delta < 0 && idx < balanceCardOrder.length - 1) {
+      setActiveBalanceCard(balanceCardOrder[idx + 1]);
+    } else if (delta > 0 && idx > 0) {
+      setActiveBalanceCard(balanceCardOrder[idx - 1]);
+    }
+  };
 
   /* sparkline */
   const last6 = [...normalizedEntries]
@@ -973,6 +1445,7 @@ export default function CurrencyBankPage({
   /* mobile hero donut segments */
   const effectiveKhrRate = khrRate > 0 ? khrRate : 4000;
   const donutSegments = [
+    { id: "general", value: vaultBalance, color: VAULT_META.color },
     { id: "needs", value: Math.max(0, safeWalletBalances.needs || 0), color: "var(--color-needs)" },
     { id: "wants", value: Math.max(0, safeWalletBalances.wants || 0), color: "var(--color-wants)" },
     { id: "savings", value: Math.max(0, safeWalletBalances.savings || 0), color: "var(--color-savings)" },
@@ -1010,6 +1483,30 @@ export default function CurrencyBankPage({
           busy={saving}
           onClose={() => !saving && setEnvelopeReturnCat(null)}
           onConfirm={submitEnvelopeReturn}
+        />
+      )}
+      {vaultAddOpen && (
+        <VaultAddSheet
+          currency={currency}
+          symbol={symbol}
+          buyRate={effectiveBuy}
+          sellRate={effectiveSell}
+          busy={saving}
+          onClose={() => !saving && setVaultAddOpen(false)}
+          onSubmit={handleVaultAdd}
+        />
+      )}
+      {vaultMoveTarget && (
+        <VaultMoveSheet
+          vaultBalance={vaultBalance}
+          wallets={WALLET_CATEGORIES}
+          walletBalances={safeWalletBalances}
+          initialTarget={vaultMoveTarget}
+          symbol={symbol}
+          busy={saving}
+          security={security}
+          onClose={() => !saving && setVaultMoveTarget(null)}
+          onSubmit={handleVaultMove}
         />
       )}
 
@@ -1140,6 +1637,14 @@ export default function CurrencyBankPage({
               {currency === "KHR" ? "USD" : "KHR"}
             </span>
           </div>
+          <div className="bank-hero-split-pills">
+            <span className="bank-hero-mini-tag">
+              Spendable: <strong>{loading ? "…" : fmtAmount(spendableTotal, symbol)}</strong>
+            </span>
+            <span className="bank-hero-mini-tag bank-hero-mini-tag--vault">
+              🔒 Locked: <strong>{loading ? "…" : fmtAmount(vaultBalance, symbol)}</strong>
+            </span>
+          </div>
         </div>
       </div>
 
@@ -1150,12 +1655,94 @@ export default function CurrencyBankPage({
         {loading ? (
           <BankWalletGridSkeleton />
         ) : (
-          <div className="paycheck-plan-grid" style={{ marginBottom: 16 }}>
+          <div
+            className="bank-balance-deck"
+            onTouchStart={handleCardTouchStart}
+            onTouchEnd={handleCardTouchEnd}
+          >
+            {/* MOBILE 4-PILL CARD SWITCHER (< 640px) */}
+            <div className="bank-card-switcher" role="tablist" aria-label="Select wallet card">
+              {[
+                { id: "general", label: "🔒 Vault", bal: vaultBalance, tone: "vault" },
+                { id: "needs", label: "Needs", bal: Math.max(0, safeWalletBalances.needs || 0), tone: "needs" },
+                { id: "wants", label: "Wants", bal: Math.max(0, safeWalletBalances.wants || 0), tone: "wants" },
+                { id: "savings", label: "Savings", bal: Math.max(0, safeWalletBalances.savings || 0), tone: "savings" },
+              ].map((pill) => {
+                const isActive = activeBalanceCard === pill.id;
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    className={`bank-card-pill bank-card-pill--${pill.tone}${isActive ? " is-active" : ""}`}
+                    onClick={() => setActiveBalanceCard(pill.id)}
+                  >
+                    <span className="bank-card-pill-name">{pill.label}</span>
+                    <span className="bank-card-pill-amt">{fmtAmount(pill.bal, symbol)}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* LIFE VAULT CARD (LOCKED OVERALL RESERVE) */}
+            <div
+              className="life-vault-card"
+              data-card-active={activeBalanceCard === "general" ? "true" : "false"}
+            >
+              <div className="life-vault-top">
+                <span className="life-vault-badge">
+                  🔒 {VAULT_META.label} · Locked
+                </span>
+                <span className="life-vault-shield" aria-hidden="true">🛡️</span>
+              </div>
+
+              <div className="life-vault-body">
+                <div className="life-vault-amount">
+                  {fmtAmount(vaultBalance, symbol)}
+                </div>
+                {khrRate > 0 && currency !== "KHR" && (
+                  <div className="life-vault-khr">
+                    ≈ {fmtKHR(vaultBalance, effectiveKhrRate)}
+                  </div>
+                )}
+                <div className="life-vault-sub">
+                  {vaultMonthsCovered >= 0.1 ? (
+                    <>
+                      Covers <strong>~{vaultMonthsCovered.toFixed(1)} mo</strong> of Needs · Cannot be spent directly
+                    </>
+                  ) : (
+                    "Always kept safe — move to a wallet first before spending"
+                  )}
+                </div>
+              </div>
+
+              <div className="life-vault-actions">
+                <button
+                  type="button"
+                  className="life-vault-btn life-vault-btn--add"
+                  onClick={() => setVaultAddOpen(true)}
+                >
+                  + Add Money
+                </button>
+                <button
+                  type="button"
+                  className="life-vault-btn life-vault-btn--move"
+                  disabled={vaultBalance <= 0}
+                  onClick={() => setVaultMoveTarget("needs")}
+                >
+                  ⇄ Move to Wallet
+                </button>
+              </div>
+            </div>
+
+            <div className="paycheck-plan-grid" style={{ marginBottom: 16 }}>
             {WALLET_CATEGORIES.map((cat) => {
               const bal = Math.max(0, safeWalletBalances[cat.id] || 0);
               return (
                 <div
                   key={cat.id}
+                  data-card-active={activeBalanceCard === cat.id ? "true" : "false"}
                   className={`paycheck-bucket ${cat.id === "needs" ? "needs" : cat.id === "wants" ? "wants" : "savings"}`}
                 >
                   <div className="paycheck-bucket-top">
@@ -1200,6 +1787,7 @@ export default function CurrencyBankPage({
                 </div>
               );
             })}
+            </div>
           </div>
         )}
       </div>
@@ -1310,7 +1898,7 @@ export default function CurrencyBankPage({
                   setForm((f) => ({ ...f, walletCategory: e.target.value }))
                 }
               >
-                {WALLET_CATEGORIES.map((cat) => (
+                {ALL_WALLETS.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.label}
                   </option>
@@ -1474,7 +2062,7 @@ export default function CurrencyBankPage({
                   }))
                 }
               >
-                {WALLET_CATEGORIES.map((cat) => (
+                {ALL_WALLETS.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.label} (
                     {fmtAmount(
@@ -1498,7 +2086,7 @@ export default function CurrencyBankPage({
                   setTransferForm((v) => ({ ...v, toCategory: e.target.value }))
                 }
               >
-                {WALLET_CATEGORIES.map((cat) => (
+                {ALL_WALLETS.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.label}
                   </option>
@@ -1664,9 +2252,11 @@ export default function CurrencyBankPage({
                         {entry.transactionType || "deposit"}
                       </td>
                       <td style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                        {WALLET_CATEGORIES.find(
-                          (c) => c.id === (entry.walletCategory || "general"),
-                        )?.label || "General"}
+                        {entry.transactionType === "transfer"
+                          ? `${ALL_WALLETS.find((c) => c.id === (entry.fromCategory || "general"))?.label || "Life Vault"} → ${ALL_WALLETS.find((c) => c.id === (entry.toCategory || "general"))?.label || "Life Vault"}`
+                          : ALL_WALLETS.find(
+                              (c) => c.id === (entry.walletCategory || "general"),
+                            )?.label || "🔒 Life Vault"}
                       </td>
                       <td style={{ fontSize: 12, color: "var(--text-muted)" }}>
                         {editingId === entry.id ? (
@@ -1808,3 +2398,4 @@ export default function CurrencyBankPage({
     </div>
   );
 }
+

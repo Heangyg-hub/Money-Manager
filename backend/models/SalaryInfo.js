@@ -8,7 +8,9 @@ const SalaryInfoSchema = new mongoose.Schema({
     payrollType: { type: String, default: 'monthly' },
     showKHR: { type: Boolean, default: false },
     // Smart dual-rate system (live API rate vs stable custom rate)
-    customKhrRate: { type: Number, default: 0 },   // user's stable business rate e.g. 4100
+    customKhrRate: { type: Number, default: 0 },   // legacy/fallback stable business rate e.g. 4100
+    customBuyRate: { type: Number, default: 0 },   // bank Buy rate (USD -> KHR), used when paying KHR from USD
+    customSellRate: { type: Number, default: 0 },  // bank Sell rate (KHR -> USD), used when paying USD from KHR
     useCustomRate: { type: Boolean, default: false }, // true = use custom, false = use live API
     // Period specificity
     month: { type: Number }, // 0-based

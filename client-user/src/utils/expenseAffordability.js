@@ -18,6 +18,13 @@ export const BUDGET_BUCKET_META = {
   },
 };
 
+export const VAULT_META = {
+  id: "general",
+  label: "Life Vault",
+  accent: "vault",
+  color: "#f59e0b",
+};
+
 /** Envelope leftover after spend and bank deposits (matches dashboard BudgetCard). */
 export function envelopeLeftover(allocated, spent, depositedThisPeriod = 0) {
   const budgetDelta = allocated - spent;
@@ -25,26 +32,33 @@ export function envelopeLeftover(allocated, spent, depositedThisPeriod = 0) {
   return budgetDelta - Math.max(0, depositedThisPeriod || 0);
 }
 
+/**
+ * Single source of truth for Currency Bank wallet balances (Needs, Wants, Savings, and Life Vault `general`).
+ */
 export function computeWalletBalances(entries) {
-  const acc = { needs: 0, wants: 0, savings: 0 };
+  const acc = { needs: 0, wants: 0, savings: 0, general: 0 };
   if (!Array.isArray(entries)) return acc;
 
   for (const entry of entries) {
     const txType = entry.transactionType || "deposit";
     const amount = Number(entry.amount) || 0;
-    const category =
+
+    if (txType === "transfer") {
+      const from = entry.fromCategory || "general";
+      const to = entry.toCategory || "general";
+      if (from in acc) acc[from] -= amount;
+      if (to in acc) acc[to] += amount;
+      continue;
+    }
+
+    const rawCat =
       entry.walletCategory || detectBankWalletCategoryLegacyHome(entry);
-    if (!["needs", "wants", "savings"].includes(category)) continue;
+    const category = rawCat in acc ? rawCat : "general";
 
     if (txType === "deposit") {
       acc[category] += amount;
     } else if (txType === "withdraw") {
       acc[category] -= amount;
-    } else if (txType === "transfer") {
-      const from = entry.fromCategory || "general";
-      const to = entry.toCategory || "general";
-      if (from in acc) acc[from] -= amount;
-      if (to in acc) acc[to] += amount;
     }
   }
 
@@ -116,6 +130,8 @@ export function analyzeExpenseAffordability({
 
   const suggestions = buildSameBucketSuggestions(type, shortfall, walletBalances);
   const sameWalletBalance = Number(walletBalances[type]) || 0;
+  const vaultBalance = Number(walletBalances.general) || 0;
+  const hasVaultHint = suggestions.length === 0 && vaultBalance > 0.001;
 
   const fundingHeadlines = {
     needs: "Use your Needs wallet",
@@ -126,6 +142,8 @@ export function analyzeExpenseAffordability({
   let fundingSubline;
   if (suggestions.length > 0) {
     fundingSubline = `Only your ${meta.label} Currency Bank wallet applies to this expense.`;
+  } else if (hasVaultHint) {
+    fundingSubline = `Your ${meta.label} wallet is empty, but your Life Vault has locked funds. Move money to ${meta.label} first.`;
   } else if (sameWalletBalance <= 0.001) {
     fundingSubline = `Your ${meta.label} wallet is empty. Deposit leftover into ${meta.label} on Currency Bank, or lower this expense.`;
   } else {
@@ -142,6 +160,8 @@ export function analyzeExpenseAffordability({
     shortfall,
     suggestions,
     sameWalletBalance,
+    vaultBalance,
+    hasVaultHint,
     fundingHeadline: fundingHeadlines[type] || `Use your ${meta.label} wallet`,
     fundingSubline,
     blockReason: `Not enough ${meta.label} budget left for this expense. Return funds in Currency Bank or lower the amount, then try again.`,

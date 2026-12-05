@@ -42,10 +42,12 @@ import {
   detectBankWalletCategoryLegacyHome,
 } from "../utils/bankEnvelopePeriod";
 import {
+  convertExpenseAmount,
   fetchLiveKhrRate,
   formatRateAge,
   getCachedLiveRate,
   getOfflineKhrRate,
+  resolveExchangeRates,
 } from "../utils/exchangeRateCache";
 import { APP_LOGO } from "@shared/constants/branding";
 import {
@@ -54,6 +56,7 @@ import {
   resolveBudgetPeriodView,
 } from "../utils/payPeriod";
 import SpendingPredictions from "../components/SpendingPredictions";
+import ExchangeRatesView from "../components/ExchangeRatesView";
 import {
   analyzeExpenseAffordability,
   computeWalletBalances,
@@ -269,9 +272,18 @@ function ExpenseConfirmDialog({
     originalCurrency,
     budgetAmount,
     needsConversion,
+    appliedRate,
+    appliedRateType,
     budgetBucket,
     budgetBucketLabel,
   } = preview;
+  const shownRate = appliedRate || exchangeRate;
+  const rateTypeTag =
+    appliedRateType === "buy"
+      ? "Buy (USD → KHR)"
+      : appliedRateType === "sell"
+        ? "Sell (KHR → USD)"
+        : null;
 
   const showFundingWarning =
     fundingCheck && !fundingCheck.affordable && fundingCheck.shortfall > 0;
@@ -330,10 +342,12 @@ function ExpenseConfirmDialog({
 
           <div className="expense-confirm-details">
             <div className="expense-confirm-row">
-              <span className="expense-confirm-row-label">Exchange rate</span>
+              <span className="expense-confirm-row-label">
+                {rateTypeTag ? `Exchange rate · ${rateTypeTag}` : "Exchange rate"}
+              </span>
               <span className="expense-confirm-row-value">
                 1 {salaryCurrency === "KHR" ? "USD" : salaryCurrency} ={" "}
-                {exchangeRate.toLocaleString("en-US", {
+                {shownRate.toLocaleString("en-US", {
                   maximumFractionDigits: 2,
                 })}{" "}
                 ៛
@@ -437,6 +451,12 @@ function ExpenseConfirmDialog({
                     ))}
                   </ul>
                 </>
+              ) : fundingCheck.hasVaultHint ? (
+                <p className="expense-funding-warning-hint">
+                  🔒 Your Life Vault has{" "}
+                  <strong>{fmtAmount(fundingCheck.vaultBalance, symbol)}</strong>. Move
+                  money to <strong>{fundingCheck.expenseTypeLabel}</strong> first.
+                </p>
               ) : (
                 <p className="expense-funding-warning-hint">
                   {fundingCheck.fundingSubline} Lower this amount or wait for the
@@ -447,10 +467,12 @@ function ExpenseConfirmDialog({
                 <button
                   type="button"
                   className="btn-expense-go-bank"
-                  onClick={onGoToBank}
+                  onClick={() => onGoToBank(fundingCheck.hasVaultHint ? fundingCheck.expenseType : null)}
                   disabled={confirming}
                 >
-                  Open {fundingCheck.expenseTypeLabel} in Currency Bank
+                  {fundingCheck.hasVaultHint
+                    ? `Move from Life Vault → ${fundingCheck.expenseTypeLabel}`
+                    : `Open ${fundingCheck.expenseTypeLabel} in Currency Bank`}
                 </button>
               )}
               <p className="expense-funding-blocked-note">
@@ -706,6 +728,8 @@ export default function HomePage() {
     payrollType: "monthly",
     showKHR: false,
     customKhrRate: 0,
+    customBuyRate: 0,
+    customSellRate: 0,
     useCustomRate: false,
   });
   const [expenses, setExpenses] = useState([]);
@@ -736,30 +760,68 @@ export default function HomePage() {
     localStorage.setItem("hideSalary", hideSalary);
   }, [hideSalary]);
 
-  const [liveKhrRate, setLiveKhrRate] = useState(0);
+  const [liveRates, setLiveRates] = useState({ rate: 0, buyRate: 0, sellRate: 0 });
+  const [globalExchangeRate, setGlobalExchangeRate] = useState(null);
   const [liveRateFetchedAt, setLiveRateFetchedAt] = useState(null);
   const [liveRateValidDate, setLiveRateValidDate] = useState(null);
   const [rateRefreshing, setRateRefreshing] = useState(false);
+
+  // Load admin-managed global exchange rate settings
+  const fetchGlobalExchangeRate = useCallback(async () => {
+    try {
+      const res = await fetch("/api/exchange-rate");
+      if (res.ok) {
+        const data = await res.json();
+        setGlobalExchangeRate({
+          useCustomRate: Boolean(data.useCustomRate),
+          customBuyRate: Number(data.customBuyRate) || 0,
+          customSellRate: Number(data.customSellRate) || 0,
+          updatedAt: data.updatedAt || null,
+        });
+      }
+    } catch (err) {
+      console.error("Failed to fetch global exchange rate", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchGlobalExchangeRate();
+  }, [fetchGlobalExchangeRate]);
+
+  useEffect(() => {
+    if (activeView === "exchange") {
+      fetchGlobalExchangeRate();
+    }
+  }, [activeView, fetchGlobalExchangeRate]);
 
   // Hydrate live rate from cache (no API call)
   useEffect(() => {
     if (!salaryInfo.currency || salaryInfo.currency === "KHR") return;
     const cached = getCachedLiveRate(salaryInfo.currency);
     if (cached?.rate) {
-      setLiveKhrRate(cached.rate);
+      setLiveRates({
+        rate: cached.rate,
+        buyRate: cached.buyRate ?? cached.rate,
+        sellRate: cached.sellRate ?? cached.rate,
+      });
       setLiveRateFetchedAt(cached.fetchedAt);
       setLiveRateValidDate(cached.validDate ?? null);
     } else {
-      setLiveKhrRate(getOfflineKhrRate(salaryInfo.currency));
+      const offline = getOfflineKhrRate(salaryInfo.currency);
+      setLiveRates({ rate: offline, buyRate: offline, sellRate: offline });
       setLiveRateFetchedAt(null);
       setLiveRateValidDate(null);
     }
   }, [salaryInfo.currency]);
 
   // Auto-fetch live rate only when using API rate and cache is stale
+  const useCustomFromAdmin = globalExchangeRate
+    ? Boolean(globalExchangeRate.useCustomRate)
+    : Boolean(salaryInfo.useCustomRate);
+
   useEffect(() => {
     if (!salaryInfo.currency || salaryInfo.currency === "KHR") return;
-    if (salaryInfo.useCustomRate) return;
+    if (useCustomFromAdmin) return;
 
     const cached = getCachedLiveRate(salaryInfo.currency);
     if (cached?.rate && cached.fetchedAt && Date.now() - cached.fetchedAt < 24 * 60 * 60 * 1000) {
@@ -769,16 +831,21 @@ export default function HomePage() {
     let cancelled = false;
     (async () => {
       try {
-        const { rate, fetchedAt, validDate } = await fetchLiveKhrRate(salaryInfo.currency);
+        const { rate, buyRate, sellRate, fetchedAt, validDate } = await fetchLiveKhrRate(salaryInfo.currency);
         if (!cancelled && rate) {
-          setLiveKhrRate(rate);
+          setLiveRates({
+            rate,
+            buyRate: buyRate ?? rate,
+            sellRate: sellRate ?? rate,
+          });
           setLiveRateFetchedAt(fetchedAt);
           setLiveRateValidDate(validDate ?? null);
         }
       } catch (err) {
         console.error("Failed to fetch live KHR rate", err);
         if (!cancelled) {
-          setLiveKhrRate(getOfflineKhrRate(salaryInfo.currency));
+          const offline = getOfflineKhrRate(salaryInfo.currency);
+          setLiveRates({ rate: offline, buyRate: offline, sellRate: offline });
         }
       }
     })();
@@ -786,12 +853,18 @@ export default function HomePage() {
     return () => {
       cancelled = true;
     };
-  }, [salaryInfo.currency, salaryInfo.useCustomRate]);
+  }, [salaryInfo.currency, useCustomFromAdmin]);
 
-  // Smart dual-rate: if useCustomRate is on AND a custom rate is set, use it; otherwise use live API
-  const effectiveKhrRate = salaryInfo.useCustomRate && salaryInfo.customKhrRate > 0
-    ? salaryInfo.customKhrRate
-    : liveKhrRate > 0 ? liveKhrRate : 4000;
+  // Smart dual-rate with bank Buy (USD->KHR) and Sell (KHR->USD), controlled by admin
+  const resolvedRates = resolveExchangeRates({
+    adminSetting: globalExchangeRate,
+    salaryInfo,
+    liveRates,
+  });
+  const effectiveBuyRate = resolvedRates.buyRate;
+  const effectiveSellRate = resolvedRates.sellRate;
+  const effectiveKhrRate = resolvedRates.displayRate;
+  const isCustomRateActive = resolvedRates.isCustomActive;
 
   /* form state */
   const [form, setForm] = useState({
@@ -803,6 +876,7 @@ export default function HomePage() {
   });
   const [adding, setAdding] = useState(false);
   const [pendingExpenseConfirm, setPendingExpenseConfirm] = useState(null);
+  const [pendingVaultMoveTarget, setPendingVaultMoveTarget] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const { notifs, push } = useNotifications();
@@ -811,9 +885,13 @@ export default function HomePage() {
     if (!salaryInfo.currency || salaryInfo.currency === "KHR") return;
     setRateRefreshing(true);
     try {
-      const { rate, fetchedAt, validDate, fromCache } = await fetchLiveKhrRate(salaryInfo.currency, { force: true });
+      const { rate, buyRate, sellRate, fetchedAt, validDate, fromCache } = await fetchLiveKhrRate(salaryInfo.currency, { force: true });
       if (rate && !fromCache) {
-        setLiveKhrRate(rate);
+        setLiveRates({
+          rate,
+          buyRate: buyRate ?? rate,
+          sellRate: sellRate ?? rate,
+        });
         setLiveRateFetchedAt(fetchedAt);
         setLiveRateValidDate(validDate ?? null);
         push("Live rate updated", "success");
@@ -846,6 +924,8 @@ export default function HomePage() {
             payrollType: pType,
             showKHR: salaryData.showKHR || false,
             customKhrRate: salaryData.customKhrRate || 0,
+            customBuyRate: salaryData.customBuyRate || 0,
+            customSellRate: salaryData.customSellRate || 0,
             useCustomRate: salaryData.useCustomRate || false,
           });
           setForm((f) => ({ ...f, currency: salaryData.currency || "USD" }));
@@ -1267,14 +1347,17 @@ export default function HomePage() {
 
   function buildExpensePayload(formData) {
     const cat = CATEGORIES.find((c) => c.id === formData.category);
-    let finalAmount = Number(formData.amount);
-    const effectiveRate = effectiveKhrRate;
-
-    if (formData.currency === "KHR" && salaryInfo.currency === "USD") {
-      finalAmount = finalAmount / effectiveRate;
-    } else if (formData.currency === "USD" && salaryInfo.currency === "KHR") {
-      finalAmount = finalAmount * effectiveRate;
-    }
+    const {
+      convertedAmount: finalAmount,
+      appliedRate,
+      appliedRateType,
+    } = convertExpenseAmount({
+      amount: formData.amount,
+      fromCurrency: formData.currency,
+      toCurrency: salaryInfo.currency,
+      buyRate: effectiveBuyRate,
+      sellRate: effectiveSellRate,
+    });
 
     const expDate = new Date(formData.date + "T00:00:00");
     let expMonth = expDate.getMonth();
@@ -1319,6 +1402,8 @@ export default function HomePage() {
         originalCurrency: newExp.originalCurrency,
         budgetAmount: finalAmount,
         needsConversion,
+        appliedRate,
+        appliedRateType,
         budgetBucket: newExp.type,
         budgetBucketLabel: BUDGET_BUCKET_META[newExp.type]?.label || newExp.type,
       },
@@ -1344,8 +1429,11 @@ export default function HomePage() {
     setPendingExpenseConfirm({ newExp, preview, fundingCheck });
   }
 
-  function goToCurrencyBankFromConfirm() {
+  function goToCurrencyBankFromConfirm(vaultTarget = null) {
     setPendingExpenseConfirm(null);
+    if (typeof vaultTarget === "string" && vaultTarget) {
+      setPendingVaultMoveTarget(vaultTarget);
+    }
     setActiveView("bank");
   }
 
@@ -1447,14 +1535,13 @@ export default function HomePage() {
   async function saveEdit(id) {
     const cat = CATEGORIES.find((c) => c.id === editValues.category);
 
-    let finalAmount = Number(editValues.amount);
-    const effectiveRate = effectiveKhrRate;
-
-    if (editValues.currency === "KHR" && salaryInfo.currency === "USD") {
-      finalAmount = finalAmount / effectiveRate;
-    } else if (editValues.currency === "USD" && salaryInfo.currency === "KHR") {
-      finalAmount = finalAmount * effectiveRate;
-    }
+    const { convertedAmount: finalAmount } = convertExpenseAmount({
+      amount: editValues.amount,
+      fromCurrency: editValues.currency,
+      toCurrency: salaryInfo.currency,
+      buyRate: effectiveBuyRate,
+      sellRate: effectiveSellRate,
+    });
 
     // Calculate period info for the backend reports
     const expDate = new Date(editValues.date + "T00:00:00");
@@ -1802,8 +1889,8 @@ export default function HomePage() {
             fundingCheck={pendingExpenseConfirm.fundingCheck}
             exchangeRate={effectiveKhrRate}
             rateSourceLabel={
-              salaryInfo.useCustomRate && salaryInfo.customKhrRate > 0
-                ? "Custom business rate"
+              isCustomRateActive
+                ? "Custom bank rate"
                 : "Live API rate"
             }
             symbol={symbol}
@@ -2191,216 +2278,18 @@ export default function HomePage() {
         {/* EXCHANGE RATE VIEW */}
         {activeView === "exchange" && (
           <div className="dashboard-view">
-            <div className="header">
-              <div className="header-inner">
-                <div className="header-brand">
-                  <h1 className="header-title">💱 Exchange Rate</h1>
-                  <p className="header-subtitle">Smart dual-rate system — live forex vs your stable business rate</p>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={handleRefreshLiveRate}
-                  disabled={rateRefreshing}
-                  style={{ whiteSpace: "nowrap", alignSelf: "center" }}
-                >
-                  {rateRefreshing ? "Refreshing…" : "↻ Refresh live rate"}
-                </button>
-              </div>
-            </div>
-
-            <div style={{ padding: "24px" }}>
-              {salaryInfo.currency !== "KHR" ? (
-                <div style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-                  gap: "24px",
-                  alignItems: "start"
-                }}>
-
-                  {/* LEFT COLUMN — Rates */}
-                  <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-
-                    {/* Active Rate Hero */}
-                    <div style={{
-                      background: "var(--bg-card)", padding: "32px", borderRadius: "16px",
-                      border: `1px solid ${salaryInfo.useCustomRate ? "rgba(245,158,11,0.4)" : "var(--border)"}`,
-                      display: "flex", flexDirection: "column", alignItems: "center", gap: "12px",
-                      boxShadow: "0 8px 24px rgba(0,0,0,0.1)"
-                    }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                        <span style={{ width: "8px", height: "8px", background: salaryInfo.useCustomRate ? "#f59e0b" : "#10b981", borderRadius: "50%", display: "inline-block" }}></span>
-                        <span style={{ color: salaryInfo.useCustomRate ? "#f59e0b" : "#10b981", fontWeight: 600, fontSize: "0.85em", textTransform: "uppercase", letterSpacing: "1px" }}>
-                          {salaryInfo.useCustomRate ? "Custom Business Rate (Active)" : "Live API Rate (Active)"}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: "2.5em", fontWeight: 700, color: "var(--text)", textAlign: "center", display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: "8px" }}>
-                        <span>1 {salaryInfo.currency} =</span>
-                        <span style={{ color: salaryInfo.useCustomRate ? "#f59e0b" : "var(--primary)" }}>
-                          {effectiveKhrRate.toLocaleString()} ៛
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Side-by-side rate comparison */}
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-                      <div style={{
-                        padding: "16px", borderRadius: "12px",
-                        border: `2px solid ${!salaryInfo.useCustomRate ? "#10b981" : "var(--border)"}`,
-                        background: !salaryInfo.useCustomRate ? "rgba(16,185,129,0.07)" : "var(--bg-card)",
-                      }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "8px" }}>
-                          <span style={{ width: "6px", height: "6px", background: "#10b981", borderRadius: "50%", display: "inline-block" }}></span>
-                          <span style={{ fontSize: "0.78em", color: "#10b981", fontWeight: 700, textTransform: "uppercase" }}>Live API</span>
-                          {!salaryInfo.useCustomRate && <span style={{ marginLeft: "auto", fontSize: "0.7em", background: "#10b981", color: "#fff", borderRadius: "6px", padding: "1px 7px", fontWeight: 700 }}>ACTIVE</span>}
-                        </div>
-                        <div style={{ fontSize: "1.35em", fontWeight: 700, color: "var(--text)" }}>
-                          {liveKhrRate > 0 ? liveKhrRate.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "..."} <span style={{ fontSize: "0.55em", color: "var(--text-muted)" }}>KHR</span>
-                        </div>
-                        <div style={{ fontSize: "0.78em", color: "var(--text-muted)", marginTop: "4px" }}>
-                          {salaryInfo.useCustomRate ? "Cached — refresh to compare" : "Cambodia MEF official rate"}
-                          {liveRateFetchedAt && (
-                            <span style={{ display: "block", marginTop: "2px" }}>
-                              Updated {formatRateAge(liveRateFetchedAt)}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div style={{
-                        padding: "16px", borderRadius: "12px",
-                        border: `2px solid ${salaryInfo.useCustomRate ? "#f59e0b" : "var(--border)"}`,
-                        background: salaryInfo.useCustomRate ? "rgba(245,158,11,0.07)" : "var(--bg-card)",
-                      }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "8px" }}>
-                          <span style={{ width: "6px", height: "6px", background: "#f59e0b", borderRadius: "50%", display: "inline-block" }}></span>
-                          <span style={{ fontSize: "0.78em", color: "#f59e0b", fontWeight: 700, textTransform: "uppercase" }}>Custom</span>
-                          {salaryInfo.useCustomRate && <span style={{ marginLeft: "auto", fontSize: "0.7em", background: "#f59e0b", color: "#fff", borderRadius: "6px", padding: "1px 7px", fontWeight: 700 }}>ACTIVE</span>}
-                        </div>
-                        <div style={{ fontSize: "1.35em", fontWeight: 700, color: "var(--text)" }}>
-                          {salaryInfo.customKhrRate > 0 ? Number(salaryInfo.customKhrRate).toLocaleString() : "—"} <span style={{ fontSize: "0.55em", color: "var(--text-muted)" }}>KHR</span>
-                        </div>
-                        <div style={{ fontSize: "0.78em", color: "var(--text-muted)", marginTop: "4px" }}>Stable business rate</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* RIGHT COLUMN — Settings + Quota */}
-                  <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-
-                    {/* Settings Panel */}
-                    <div style={{ background: "var(--bg-card)", borderRadius: "12px", border: "1px solid var(--border)", overflow: "hidden" }}>
-
-                      {/* Use Custom toggle */}
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border)" }}>
-                        <div>
-                          <div style={{ fontWeight: 600, color: "var(--text)", fontSize: "0.95em" }}>Use Custom Business Rate</div>
-                          <div style={{ fontSize: "0.82em", color: "var(--text-muted)", marginTop: "2px" }}>Override live rate with your own stable rate</div>
-                        </div>
-                        <button
-                          type="button"
-                          className={`toggle-switch ${salaryInfo.useCustomRate ? "on" : ""}`}
-                          onClick={async () => {
-                            const updated = { ...salaryInfo, useCustomRate: !salaryInfo.useCustomRate };
-                            setSalaryInfo(updated);
-                            await fetch("/api/salary", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...updated, month, year }) });
-                            push(`Now using ${!salaryInfo.useCustomRate ? "custom business" : "live API"} rate`, "success");
-                          }}
-                        >
-                          <span className="toggle-knob" />
-                        </button>
-                      </div>
-
-                      {/* Custom rate input */}
-                      <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)" }}>
-                        <div style={{ fontWeight: 600, color: "var(--text)", fontSize: "0.95em", marginBottom: "10px" }}>Set Custom Rate</div>
-                        <div style={{ display: "flex", alignItems: "center", background: "var(--bg)", border: "1px solid var(--border)", borderRadius: "8px", padding: "0 12px", gap: "8px" }}>
-                          <span style={{ fontSize: "0.9em", color: "var(--text-muted)", whiteSpace: "nowrap" }}>1 {salaryInfo.currency} =</span>
-                          <input
-                            id="custom-khr-rate-input"
-                            type="number"
-                            min="0"
-                            step="1"
-                            placeholder={liveKhrRate > 0 ? Math.round(liveKhrRate).toString() : "4000"}
-                            defaultValue={salaryInfo.customKhrRate > 0 ? salaryInfo.customKhrRate : ""}
-                            key={salaryInfo.customKhrRate}
-                            style={{ flex: 1, background: "transparent", border: "none", outline: "none", color: "var(--text)", fontSize: "1em", padding: "10px 0" }}
-                            onBlur={async (e) => {
-                              const val = parseFloat(e.target.value);
-                              if (!val || val <= 0) return;
-                              const updated = { ...salaryInfo, customKhrRate: val };
-                              setSalaryInfo(updated);
-                              await fetch("/api/salary", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...updated, month, year }) });
-                              push(`Custom rate saved: ${val.toLocaleString()} ៛`, "success");
-                            }}
-                          />
-                          <span style={{ color: "var(--text-muted)" }}>៛</span>
-                        </div>
-                        {liveKhrRate > 0 && salaryInfo.customKhrRate > 0 && (
-                          <div style={{ marginTop: "8px", fontSize: "0.82em", color: "var(--text-muted)" }}>
-                            vs live rate: <span style={{ color: salaryInfo.customKhrRate > liveKhrRate ? "#f59e0b" : "#10b981", fontWeight: 600 }}>
-                              {salaryInfo.customKhrRate > liveKhrRate ? "+" : ""}{(salaryInfo.customKhrRate - liveKhrRate).toFixed(2)} ៛
-                            </span>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Show KHR on dashboard */}
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px" }}>
-                        <div>
-                          <div style={{ fontWeight: 600, color: "var(--text)", fontSize: "0.95em" }}>🇰🇭 Show KHR on Dashboard</div>
-                          <div style={{ fontSize: "0.82em", color: "var(--text-muted)", marginTop: "2px" }}>Display ៛ values next to {salaryInfo.currency} amounts</div>
-                        </div>
-                        <button
-                          type="button"
-                          id="btn-toggle-khr"
-                          className={`toggle-switch ${salaryInfo.showKHR ? "on" : ""}`}
-                          onClick={handleToggleKHR}
-                          aria-label="Toggle KHR display"
-                        >
-                          <span className="toggle-knob" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Official Rate Source — Cambodia MEF */}
-                    <div style={{
-                      background: "rgba(16, 185, 129, 0.05)",
-                      border: "1px solid rgba(16, 185, 129, 0.2)",
-                      borderRadius: "12px", padding: "16px 20px",
-                      display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px"
-                    }}>
-                      <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                        <div style={{ fontSize: "0.8em", color: "var(--text-muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                          Official Rate Source
-                        </div>
-                        <div style={{ fontSize: "1.05em", fontWeight: 700, color: "var(--text)" }}>
-                          Cambodia MEF (data.mef.gov.kh)
-                        </div>
-                        <div style={{ fontSize: "0.78em", color: "var(--text-muted)" }}>
-                          {liveRateFetchedAt
-                            ? `Checked ${formatRateAge(liveRateFetchedAt)}`
-                            : "Public real-time exchange rate API"}
-                        </div>
-                      </div>
-                      {liveRateValidDate && (
-                        <div style={{ textAlign: "right" }}>
-                          <div style={{ fontSize: "0.78em", color: "var(--text-muted)" }}>Valid date</div>
-                          <div style={{ fontSize: "1.05em", fontWeight: 700, color: "var(--primary)" }}>{liveRateValidDate}</div>
-                        </div>
-                      )}
-                    </div>
-
-                  </div>
-                </div>
-              ) : (
-                <div className="empty-state">
-                  <div className="empty-state-icon">🇰🇭</div>
-                  <div className="empty-state-title">Base Currency is KHR</div>
-                  <div className="empty-state-sub">Your primary salary currency is already set to Khmer Riel. No conversion needed.</div>
-                </div>
-              )}
-            </div>
+            <ExchangeRatesView
+              salaryCurrency={salaryInfo.currency}
+              effectiveBuyRate={effectiveBuyRate}
+              effectiveSellRate={effectiveSellRate}
+              isCustomRateActive={isCustomRateActive}
+              liveRateFetchedAt={liveRateFetchedAt}
+              globalUpdatedAt={globalExchangeRate?.updatedAt}
+              rateRefreshing={rateRefreshing}
+              onRefreshLiveRate={handleRefreshLiveRate}
+              showKHR={salaryInfo.showKHR}
+              onToggleKHR={handleToggleKHR}
+            />
           </div>
         )}
 
@@ -3072,7 +2961,7 @@ export default function HomePage() {
         {/* CURRENCY BANK VIEW */}
         {activeView === "bank" && (
           <CurrencyBankPage
-            salaryInfo={salaryInfo}
+            salaryInfo={{ ...salaryInfo, khrRate: effectiveKhrRate }}
             salary={salary}
             allocated={allocated}
             spent={spent}
@@ -3086,6 +2975,11 @@ export default function HomePage() {
             }
             totalPeriodDays={totalPeriodDays}
             daysLeft={daysLeft}
+            buyRate={effectiveBuyRate}
+            sellRate={effectiveSellRate}
+            onEntriesChange={setBankEntries}
+            initialVaultMoveTarget={pendingVaultMoveTarget}
+            onConsumedVaultTarget={() => setPendingVaultMoveTarget(null)}
           />
         )}
 

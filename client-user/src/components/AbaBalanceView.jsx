@@ -36,9 +36,22 @@ export default function AbaBalanceView({
   ];
 
   const activeBucketMeta = BUCKETS.find((b) => b.key === selectedBucket) || null;
+  const activeAllocated = activeBucketMeta
+    ? allocated?.[activeBucketMeta.key] || 0
+    : salary;
+  const activeSpent = activeBucketMeta
+    ? spent?.[activeBucketMeta.key] || 0
+    : totalSpent;
   const activeBalance = activeBucketMeta
-    ? Math.max(0, (allocated?.[activeBucketMeta.key] || 0) - (spent?.[activeBucketMeta.key] || 0))
+    ? Math.max(0, activeAllocated - activeSpent)
     : remaining;
+  const activeDailyBudget = activeBucketMeta
+    ? remaining > 0
+      ? (dailyBudget / remaining) * activeBalance
+      : totalPeriodDays > 0
+        ? activeBalance / totalPeriodDays
+        : 0
+    : dailyBudget;
 
   const usdVal = isBaseKHR ? activeBalance / rate : activeBalance;
   const khrVal = isBaseKHR ? activeBalance : activeBalance * rate;
@@ -215,7 +228,7 @@ export default function AbaBalanceView({
               <line x1="12" y1="20" x2="12" y2="4" />
               <line x1="6" y1="20" x2="6" y2="14" />
             </svg>
-            <span>Analytics</span>
+            <span>{activeBucketMeta ? `Analytics · ${activeBucketMeta.label}` : 'Analytics'}</span>
           </span>
           <svg
             className="aba-bal-chevron"
@@ -252,6 +265,8 @@ export default function AbaBalanceView({
             baseCurrency={baseCurrency}
             khrRate={khrRate}
             loading={loading}
+            selectedBucket={selectedBucket}
+            onClearBucket={() => setSelectedBucket(null)}
           />
         </div>
       </div>
@@ -261,16 +276,16 @@ export default function AbaBalanceView({
         <div className="aba-bal-collapse-inner">
           <div className="aba-bal-summary-strip">
             <div className="aba-bal-mini-card">
-              <span>Salary</span>
-              <strong>{hideSalary ? '••••' : fmtPrimary(salary)}</strong>
+              <span>{activeBucketMeta ? `${activeBucketMeta.label} Budget` : 'Salary'}</span>
+              <strong>{hideSalary ? '••••' : fmtPrimary(activeAllocated)}</strong>
             </div>
             <div className="aba-bal-mini-card">
               <span>Spent</span>
-              <strong>{fmtPrimary(totalSpent)}</strong>
+              <strong>{fmtPrimary(activeSpent)}</strong>
             </div>
             <div className="aba-bal-mini-card">
               <span>Daily</span>
-              <strong>{hideSalary ? '••••' : fmtPrimary(dailyBudget)}</strong>
+              <strong>{hideSalary ? '••••' : fmtPrimary(activeDailyBudget)}</strong>
             </div>
           </div>
 

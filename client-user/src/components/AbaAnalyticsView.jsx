@@ -26,6 +26,8 @@ export default function AbaAnalyticsView({
   baseCurrency = 'USD',
   khrRate = 4000,
   loading = false,
+  selectedBucket = null,
+  onClearBucket = null,
 }) {
   const [displayCurrency, setDisplayCurrency] = useState(baseCurrency);
   const { theme } = useTheme();
@@ -62,6 +64,29 @@ export default function AbaAnalyticsView({
     setDisplayCurrency((prev) => (prev === 'USD' ? 'KHR' : 'USD'));
   };
 
+  const selectedMeta = selectedBucket ? TYPE_META[selectedBucket] || null : null;
+  const scopedBudget = selectedMeta ? allocated?.[selectedBucket] || 0 : salary;
+  const scopedSpent = selectedMeta ? spent?.[selectedBucket] || 0 : totalSpent;
+  const scopedRemaining = selectedMeta
+    ? Math.max(0, scopedBudget - scopedSpent)
+    : remaining;
+
+  const scopedActiveExpenses = useMemo(() => {
+    if (!selectedMeta) return activeExpenses || [];
+    return (activeExpenses || []).filter((exp) => {
+      const expType = exp.type || CAT_BY_ID[exp.category]?.type || 'needs';
+      return expType === selectedBucket;
+    });
+  }, [activeExpenses, selectedBucket, selectedMeta]);
+
+  const scopedAllExpenses = useMemo(() => {
+    if (!selectedMeta) return expenses || [];
+    return (expenses || []).filter((exp) => {
+      const expType = exp.type || CAT_BY_ID[exp.category]?.type || 'needs';
+      return expType === selectedBucket;
+    });
+  }, [expenses, selectedBucket, selectedMeta]);
+
   // Donut geometry
   const size = 196;
   const r = 76;
@@ -72,14 +97,18 @@ export default function AbaAnalyticsView({
   const needsStroke = totalSpent > 0 ? (spent.needs / totalSpent) * circumference : 0;
   const wantsStroke = totalSpent > 0 ? (spent.wants / totalSpent) * circumference : 0;
   const savingsStroke = totalSpent > 0 ? (spent.savings / totalSpent) * circumference : 0;
+  const scopedStroke =
+    selectedMeta && scopedBudget > 0
+      ? Math.min(1, scopedSpent / scopedBudget) * circumference
+      : 0;
 
-  const spentPct = salary > 0 ? Math.min(100, (totalSpent / salary) * 100) : 0;
-  const leftoverPct = salary > 0 ? Math.max(0, (remaining / salary) * 100) : 0;
+  const spentPct = scopedBudget > 0 ? Math.min(100, (scopedSpent / scopedBudget) * 100) : 0;
+  const leftoverPct = scopedBudget > 0 ? Math.max(0, (scopedRemaining / scopedBudget) * 100) : 0;
 
-  // Group activeExpenses by category
+  // Group scopedActiveExpenses by category
   const categoryBreakdown = useMemo(() => {
     const map = {};
-    for (const exp of activeExpenses || []) {
+    for (const exp of scopedActiveExpenses) {
       const key = exp.category || exp.type || 'other';
       if (!map[key]) {
         const meta = CAT_BY_ID[key];
@@ -96,7 +125,7 @@ export default function AbaAnalyticsView({
       map[key].amount += Number(exp.amount) || 0;
     }
     return Object.values(map).sort((a, b) => b.amount - a.amount);
-  }, [activeExpenses]);
+  }, [scopedActiveExpenses]);
 
   const maxCatAmount = categoryBreakdown.length > 0 ? categoryBreakdown[0].amount : 0;
 
@@ -110,11 +139,29 @@ export default function AbaAnalyticsView({
 
   return (
     <div className="aba-an-page">
-      {/* Top Bar: Period pill + Currency toggle ($ / ៛) */}
+      {/* Top Bar: Period pill + Optional Wallet filter pill + Currency toggle ($ / ៛) */}
       <div className="aba-an-topbar">
-        <div className="aba-an-period-pill">
-          <span>📅</span>
-          <span>{periodInfo?.label || 'Current Period'}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="aba-an-period-pill">
+            <span>📅</span>
+            <span>{periodInfo?.label || 'Current Period'}</span>
+          </div>
+          {selectedMeta && (
+            <button
+              type="button"
+              className="aba-an-period-pill"
+              onClick={() => onClearBucket && onClearBucket()}
+              title="Show all wallets"
+              style={{
+                borderColor: `${getTypeColor(selectedBucket)}66`,
+                color: getTypeColor(selectedBucket),
+                cursor: 'pointer',
+              }}
+            >
+              <span>{selectedMeta.label}</span>
+              <span style={{ opacity: 0.8 }}>✕</span>
+            </button>
+          )}
         </div>
         <button
           type="button"
@@ -139,44 +186,61 @@ export default function AbaAnalyticsView({
               stroke="rgba(148, 163, 184, 0.16)"
               strokeWidth="22"
             />
-            {totalSpent > 0 && (
-              <>
+            {selectedMeta ? (
+              scopedStroke > 0 && (
                 <circle
                   cx={cx}
                   cy={cy}
                   r={r}
                   fill="none"
-                  stroke="#38bdf8"
+                  stroke={getTypeColor(selectedBucket)}
                   strokeWidth="22"
-                  strokeDasharray={`${needsStroke} ${circumference - needsStroke}`}
+                  strokeDasharray={`${scopedStroke} ${circumference - scopedStroke}`}
                   strokeDashoffset={0}
                 />
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r={r}
-                  fill="none"
-                  stroke="#a855f7"
-                  strokeWidth="22"
-                  strokeDasharray={`${wantsStroke} ${circumference - wantsStroke}`}
-                  strokeDashoffset={-needsStroke}
-                />
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r={r}
-                  fill="none"
-                  stroke="#ec4899"
-                  strokeWidth="22"
-                  strokeDasharray={`${savingsStroke} ${circumference - savingsStroke}`}
-                  strokeDashoffset={-(needsStroke + wantsStroke)}
-                />
-              </>
+              )
+            ) : (
+              totalSpent > 0 && (
+                <>
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r={r}
+                    fill="none"
+                    stroke="#38bdf8"
+                    strokeWidth="22"
+                    strokeDasharray={`${needsStroke} ${circumference - needsStroke}`}
+                    strokeDashoffset={0}
+                  />
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r={r}
+                    fill="none"
+                    stroke="#a855f7"
+                    strokeWidth="22"
+                    strokeDasharray={`${wantsStroke} ${circumference - wantsStroke}`}
+                    strokeDashoffset={-needsStroke}
+                  />
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r={r}
+                    fill="none"
+                    stroke="#ec4899"
+                    strokeWidth="22"
+                    strokeDasharray={`${savingsStroke} ${circumference - savingsStroke}`}
+                    strokeDashoffset={-(needsStroke + wantsStroke)}
+                  />
+                </>
+              )
             )}
           </svg>
           <div className="aba-an-donut-center">
-            <span className="aba-an-donut-kicker">Total Spent</span>
-            <span className="aba-an-donut-total">{fmt(totalSpent)}</span>
+            <span className="aba-an-donut-kicker">
+              {selectedMeta ? `${selectedMeta.label} Spent` : 'Total Spent'}
+            </span>
+            <span className="aba-an-donut-total">{fmt(scopedSpent)}</span>
           </div>
         </div>
       </div>
@@ -186,9 +250,9 @@ export default function AbaAnalyticsView({
         <div className="aba-an-stat-card">
           <div className="aba-an-stat-head">
             <span className="aba-an-arrow-in">↙</span>
-            <span>Budget In</span>
+            <span>{selectedMeta ? `${selectedMeta.label} Budget` : 'Budget In'}</span>
           </div>
-          <div className="aba-an-stat-val">{fmt(salary)}</div>
+          <div className="aba-an-stat-val">{fmt(scopedBudget)}</div>
           <div className="aba-an-stat-sub aba-an-stat-sub--up">
             {leftoverPct.toFixed(1)}% remaining
           </div>
@@ -199,7 +263,7 @@ export default function AbaAnalyticsView({
             <span className="aba-an-arrow-out">↗</span>
             <span>Money Out</span>
           </div>
-          <div className="aba-an-stat-val">{fmt(totalSpent)}</div>
+          <div className="aba-an-stat-val">{fmt(scopedSpent)}</div>
           <div className="aba-an-stat-sub aba-an-stat-sub--down">
             {spentPct.toFixed(1)}% of budget
           </div>
@@ -210,12 +274,12 @@ export default function AbaAnalyticsView({
       <div className="aba-an-card">
         <div className="aba-an-card-title">
           <span className="aba-an-flow-icon">⇄</span>
-          <span>Cashflow</span>
+          <span>{selectedMeta ? `${selectedMeta.label} Cashflow` : 'Cashflow'}</span>
         </div>
         <div className="aba-an-cashflow-body">
           <div className="aba-an-cashflow-left">
             <span className="aba-an-cashflow-lbl">Net Leftover</span>
-            <span className="aba-an-cashflow-val">{fmt(remaining)}</span>
+            <span className="aba-an-cashflow-val">{fmt(scopedRemaining)}</span>
             <span className="aba-an-stat-sub aba-an-stat-sub--up">
               {leftoverPct.toFixed(1)}% left
             </span>
@@ -224,19 +288,19 @@ export default function AbaAnalyticsView({
             <div className="aba-an-bar-row">
               <div className="aba-an-bar-labels">
                 <span>Budget</span>
-                <span>{fmt(salary)}</span>
+                <span>{fmt(scopedBudget)}</span>
               </div>
               <div className="aba-an-bar-track">
                 <div
                   className="aba-an-bar-fill aba-an-bar-fill--in"
-                  style={{ width: salary > 0 ? '100%' : '0%' }}
+                  style={{ width: scopedBudget > 0 ? '100%' : '0%' }}
                 />
               </div>
             </div>
             <div className="aba-an-bar-row">
               <div className="aba-an-bar-labels">
                 <span>Spent</span>
-                <span>{fmt(totalSpent)}</span>
+                <span>{fmt(scopedSpent)}</span>
               </div>
               <div className="aba-an-bar-track">
                 <div
@@ -252,10 +316,12 @@ export default function AbaAnalyticsView({
       {/* 50/30/20 Budget Overview */}
       <div className="aba-an-card">
         <div className="aba-an-card-title">
-          <span>50/30/20 Budget Overview</span>
+          <span>
+            {selectedMeta ? `${selectedMeta.label} Budget Overview` : '50/30/20 Budget Overview'}
+          </span>
         </div>
         <div className="aba-an-cat-list">
-          {(['needs', 'wants', 'savings']).map((key) => {
+          {(selectedMeta ? [selectedBucket] : ['needs', 'wants', 'savings']).map((key) => {
             const meta = TYPE_META[key];
             const bucketColor = getTypeColor(key);
             const alloc = allocated?.[key] || 0;
@@ -303,7 +369,11 @@ export default function AbaAnalyticsView({
           <span>Expense Categories</span>
         </div>
         {categoryBreakdown.length === 0 ? (
-          <div className="aba-an-empty">No expenses recorded in this period yet.</div>
+          <div className="aba-an-empty">
+            {selectedMeta
+              ? `No ${selectedMeta.label} expenses recorded in this period yet.`
+              : 'No expenses recorded in this period yet.'}
+          </div>
         ) : (
           <div className="aba-an-cat-list">
             {categoryBreakdown.map((cat) => {
@@ -335,15 +405,15 @@ export default function AbaAnalyticsView({
         )}
       </div>
 
-      {expenses.length > 0 && salary > 0 && (
+      {scopedAllExpenses.length > 0 && scopedBudget > 0 && (
         <SpendingPredictions
-          expenses={expenses}
+          expenses={scopedAllExpenses}
           symbol={isKHR ? '៛' : '$'}
           forecastDays={totalPeriodDays}
           isBimonthly={isBimonthly}
           payrollType={payrollType}
           periodLabel={periodInfo?.label}
-          periodBudget={salary}
+          periodBudget={scopedBudget}
           showKHR={isKHR}
           khrRate={rate}
         />

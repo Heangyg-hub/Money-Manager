@@ -1,10 +1,10 @@
 const express = require('express');
 const router = express.Router();
-const { ExpenseController, SalaryController, CurrencyBankController, GoalController, PeriodSnapshotController, PayrollClaimController, StorageController } = require('../controller/apiController');
+const { ExpenseController, SalaryController, CurrencyBankController, GoalController, PeriodSnapshotController, PayrollClaimController, StorageController, ExchangeRateController } = require('../controller/apiController');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
-const { protect } = require('../middleware/authMiddleware');
+const { protect, adminOnly } = require('../middleware/authMiddleware');
 
 const { put } = require('@vercel/blob');
 
@@ -86,5 +86,9 @@ router.get('/report/trend', protect, PeriodSnapshotController.getTrend);
 
 // storage usage (per user, 512 MB quota)
 router.get('/storage', protect, StorageController.getStorageUsage);
+
+// global exchange rate settings (admin writes, all authenticated users read)
+router.get('/exchange-rate', protect, ExchangeRateController.getExchangeRateSetting);
+router.put('/exchange-rate', protect, adminOnly, ExchangeRateController.updateExchangeRateSetting);
 
 module.exports = router;

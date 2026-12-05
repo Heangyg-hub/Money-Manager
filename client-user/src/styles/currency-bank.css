@@ -962,3 +962,415 @@
   }
 }
 
+
+/* =============================================
+   LIFE VAULT CARD & BOTTOM SHEETS
+   ============================================= */
+
+.bank-hero-split-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.bank-hero-mini-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+}
+
+.bank-hero-mini-tag strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.bank-hero-mini-tag--vault {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.28);
+  color: #fbbf24;
+}
+
+.bank-hero-mini-tag--vault strong {
+  color: #fde68a;
+}
+
+.life-vault-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  padding: 20px 22px;
+  margin-bottom: 16px;
+  background: linear-gradient(
+    145deg,
+    rgba(30, 27, 18, 0.92) 0%,
+    rgba(17, 24, 39, 0.96) 65%,
+    rgba(245, 158, 11, 0.1) 100%
+  );
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(253, 230, 138, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.life-vault-card::before {
+  content: "";
+  position: absolute;
+  top: -40%;
+  right: -15%;
+  width: 220px;
+  height: 220px;
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.18) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.life-vault-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.life-vault-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.life-vault-shield {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  flex-shrink: 0;
+}
+
+.life-vault-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.life-vault-amount {
+  font-size: 30px;
+  font-weight: 800;
+  color: #fef3c7;
+  letter-spacing: -0.8px;
+  line-height: 1.1;
+}
+
+.life-vault-khr {
+  font-size: 13px;
+  font-weight: 600;
+  color: #fbbf24;
+  opacity: 0.9;
+}
+
+.life-vault-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.life-vault-sub strong {
+  color: #fde68a;
+}
+
+.life-vault-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.life-vault-btn {
+  padding: 11px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: transform 0.15s ease, opacity 0.15s ease, background 0.15s ease;
+}
+
+.life-vault-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.life-vault-btn--add {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  border: none;
+  color: #0f172a;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.3);
+}
+
+.life-vault-btn--move {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fde68a;
+}
+
+.life-vault-btn:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+/* Vault Bottom Sheets */
+.vault-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1250;
+  background: rgba(2, 6, 23, 0.74);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 14px;
+}
+
+@media (min-width: 640px) {
+  .vault-sheet-overlay {
+    align-items: center;
+  }
+}
+
+.vault-sheet {
+  width: 100%;
+  max-width: 450px;
+  max-height: 88vh;
+  overflow-y: auto;
+  background: #0f172a;
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  border-radius: 22px;
+  padding: 14px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+}
+
+.vault-sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.35);
+  margin: 0 auto;
+}
+
+.vault-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vault-sheet-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #f8fafc;
+  margin: 0;
+}
+
+.vault-sheet-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 3px 0 0;
+}
+
+.vault-sheet-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vault-chip-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vault-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vault-chip.active,
+.vault-chip:hover {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.14);
+  color: #fde68a;
+}
+
+.vault-wallet-targets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.vault-wallet-target {
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: #f8fafc;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+}
+
+.vault-wallet-target.selected {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.vault-wallet-target img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+
+.vault-wallet-target-name {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.vault-wallet-target-bal {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* =============================================
+   MOBILE SWIPEABLE CARD DECK + PILL SWITCHER
+   ============================================= */
+
+.bank-card-switcher {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .bank-balance-deck {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .bank-card-switcher {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .bank-card-pill {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 8px 4px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.035);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+    min-width: 0;
+  }
+
+  .bank-card-pill-name {
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .bank-card-pill-amt {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .bank-card-pill.is-active {
+    transform: translateY(-1px);
+  }
+
+  .bank-card-pill--vault.is-active {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(245, 158, 11, 0.55);
+    color: #fbbf24;
+  }
+
+  .bank-card-pill--needs.is-active {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.55);
+    color: #38bdf8;
+  }
+
+  .bank-card-pill--wants.is-active {
+    background: rgba(168, 85, 247, 0.16);
+    border-color: rgba(168, 85, 247, 0.55);
+    color: #c084fc;
+  }
+
+  .bank-card-pill--savings.is-active {
+    background: rgba(236, 72, 153, 0.16);
+    border-color: rgba(236, 72, 153, 0.55);
+    color: #f472b6;
+  }
+
+  .bank-balance-deck .life-vault-card {
+    margin-bottom: 0;
+  }
+
+  .bank-balance-deck [data-card-active="false"] {
+    display: none !important;
+  }
+}

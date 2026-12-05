@@ -1,0 +1,337 @@
+import { useMemo, useState } from "react";
+import { EXCHANGE_CURRENCIES } from "../utils/exchangeRateCache";
+
+function CurrencyFlag({ code, size = 36 }) {
+  if (code === "KHR") {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 36 36"
+        style={{ display: "block", borderRadius: "50%", flexShrink: 0 }}
+        aria-hidden="true"
+      >
+        <defs>
+          <clipPath id={`khr-clip-${size}`}>
+            <circle cx="18" cy="18" r="18" />
+          </clipPath>
+        </defs>
+        <g clipPath={`url(#khr-clip-${size})`}>
+          <rect width="36" height="9" y="0" fill="#032EA1" />
+          <rect width="36" height="18" y="9" fill="#E00025" />
+          <rect width="36" height="9" y="27" fill="#032EA1" />
+          {/* Angkor Wat silhouette */}
+          <path
+            d="M9 23.5h18v-1.6h-1.2v-2.4h-1.6v-2.2l-1.1-1.7-1.1 1.7v2.2h-1.1v-3.5l-1.4-2.1-1.5-2.4-1.5 2.4-1.4 2.1v3.5h-1.1v-2.2l-1.1-1.7-1.1 1.7v2.2h-1.6v2.4H9v1.6z"
+            fill="#FFFFFF"
+          />
+        </g>
+        <circle cx="18" cy="18" r="17.5" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
+      </svg>
+    );
+  }
+
+  // Default: USD circular flag
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 36 36"
+      style={{ display: "block", borderRadius: "50%", flexShrink: 0 }}
+      aria-hidden="true"
+    >
+      <defs>
+        <clipPath id={`usd-clip-${size}`}>
+          <circle cx="18" cy="18" r="18" />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#usd-clip-${size})`}>
+        <rect width="36" height="36" fill="#FFFFFF" />
+        {[0, 5.54, 11.08, 16.62, 22.16, 27.7, 33.24].map((y) => (
+          <rect key={y} width="36" height="2.77" y={y} fill="#B22234" />
+        ))}
+        <rect width="18" height="19.4" x="0" y="0" fill="#3C3B6E" />
+        {[
+          [3.5, 3.2], [7.5, 3.2], [11.5, 3.2], [15.2, 3.2],
+          [5.5, 6.2], [9.5, 6.2], [13.5, 6.2],
+          [3.5, 9.2], [7.5, 9.2], [11.5, 9.2], [15.2, 9.2],
+          [5.5, 12.2], [9.5, 12.2], [13.5, 12.2],
+          [3.5, 15.2], [7.5, 15.2], [11.5, 15.2], [15.2, 15.2],
+        ].map(([cx, cy], idx) => (
+          <circle key={idx} cx={cx} cy={cy} r="0.95" fill="#FFFFFF" />
+        ))}
+      </g>
+      <circle cx="18" cy="18" r="17.5" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
+    </svg>
+  );
+}
+
+function formatUpdatedTimestamp(ts) {
+  if (!ts) return null;
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return null;
+  const day = String(d.getDate()).padStart(2, "0");
+  const mon = d.toLocaleString("en-US", { month: "short" }).toUpperCase();
+  const yr = d.getFullYear();
+  const time = d.toLocaleString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+  return `${day} ${mon} ${yr} at ${time}`;
+}
+
+function formatConvertedValue(value) {
+  if (!Number.isFinite(value)) return "0.00";
+  return value.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+export default function ExchangeRatesView({
+  salaryCurrency = "USD",
+  effectiveBuyRate,
+  effectiveSellRate,
+  isCustomRateActive,
+  liveRateFetchedAt,
+  globalUpdatedAt,
+  rateRefreshing,
+  onRefreshLiveRate,
+  showKHR,
+  onToggleKHR,
+}) {
+  const [baseCurrency, setBaseCurrency] = useState(
+    salaryCurrency === "KHR" ? "KHR" : "USD",
+  );
+  const [amountInput, setAmountInput] = useState("1.00");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pendingCurrency, setPendingCurrency] = useState(baseCurrency);
+
+  const numericAmount = useMemo(() => {
+    const parsed = parseFloat(String(amountInput).replace(/,/g, ""));
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+  }, [amountInput]);
+
+  const getUnitRate = (from, to) => {
+    if (from === to) return 1;
+    if (from === "USD" && to === "KHR") return effectiveBuyRate || 4000;
+    return 1 / (effectiveSellRate || 4000);
+  };
+
+  const baseMeta =
+    EXCHANGE_CURRENCIES.find((c) => c.code === baseCurrency) ||
+    EXCHANGE_CURRENCIES[0];
+
+  const targetCurrencies = useMemo(
+    () => EXCHANGE_CURRENCIES.filter((c) => c.code !== baseCurrency),
+    [baseCurrency],
+  );
+
+  const updatedLabel = formatUpdatedTimestamp(
+    isCustomRateActive ? globalUpdatedAt || liveRateFetchedAt : liveRateFetchedAt,
+  );
+
+  const openPicker = () => {
+    setPendingCurrency(baseCurrency);
+    setPickerOpen(true);
+  };
+
+  const confirmPicker = () => {
+    setBaseCurrency(pendingCurrency);
+    setPickerOpen(false);
+  };
+
+  return (
+    <div className="exr-shell">
+      {/* Header */}
+      <div className="exr-top">
+        <div className="exr-title-row">
+          <div>
+            <h2 className="exr-title">Exchange Rates</h2>
+            <div className="exr-updated">
+              <span className="exr-updated-icon" aria-hidden="true">↻</span>
+              <span>
+                {updatedLabel ? `Updated on: ${updatedLabel}` : "Cambodia MEF · Live rates"}
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="exr-refresh-btn"
+            onClick={onRefreshLiveRate}
+            disabled={rateRefreshing}
+            title="Refresh live MEF rate"
+            aria-label="Refresh live MEF rate"
+          >
+            <span className={rateRefreshing ? "exr-spin" : ""}>↻</span>
+          </button>
+        </div>
+
+        {/* Active Buy / Sell summary strip */}
+        <div className="exr-spread-bar">
+          <span
+            className={`exr-source-pill ${isCustomRateActive ? "custom" : "live"}`}
+          >
+            <span className="exr-dot" />
+            {isCustomRateActive ? "Custom Bank" : "Live MEF"}
+          </span>
+          <div className="exr-buysell-inline">
+            <span>
+              Buy <strong>{effectiveBuyRate.toLocaleString(undefined, { maximumFractionDigits: 2 })} ៛</strong>
+            </span>
+            <span className="exr-divider">·</span>
+            <span>
+              Sell <strong>{effectiveSellRate.toLocaleString(undefined, { maximumFractionDigits: 2 })} ៛</strong>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* ABA-style Blue Base Currency Converter Pill */}
+      <div className="exr-base-pill">
+        <button
+          type="button"
+          className="exr-base-selector"
+          onClick={openPicker}
+          aria-label="Choose base currency"
+        >
+          <CurrencyFlag code={baseMeta.code} size={38} />
+          <span className="exr-base-text">
+            <span className="exr-base-code">
+              {baseMeta.code} <span className="exr-chevron">▾</span>
+            </span>
+            <span className="exr-base-name">{baseMeta.name}</span>
+          </span>
+        </button>
+
+        <div className="exr-amount-wrap">
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="any"
+            className="exr-amount-input"
+            value={amountInput}
+            onChange={(e) => setAmountInput(e.target.value)}
+            aria-label={`Amount in ${baseMeta.code}`}
+          />
+          <span className="exr-amount-code">{baseMeta.code}</span>
+        </div>
+      </div>
+
+      {/* ABA-style Currency Rates List Card (USD <-> KHR only) */}
+      <div className="exr-list-card">
+        {targetCurrencies.map((curr) => {
+          const unitRate = getUnitRate(baseCurrency, curr.code);
+          const converted = numericAmount * unitRate;
+          const isUsdToKhr = baseCurrency === "USD" && curr.code === "KHR";
+
+          return (
+            <button
+              key={curr.code}
+              type="button"
+              className="exr-row"
+              onClick={() => setBaseCurrency(curr.code)}
+              title={`Switch base currency to ${curr.code}`}
+            >
+              <div className="exr-row-left">
+                <CurrencyFlag code={curr.code} size={38} />
+                <div className="exr-row-names">
+                  <span className="exr-row-code">{curr.code}</span>
+                  <span className="exr-row-sub">{curr.name}</span>
+                </div>
+              </div>
+
+              <div className="exr-row-right">
+                <div className="exr-row-val">
+                  {formatConvertedValue(converted)}{" "}
+                  <span className="exr-row-val-code">{curr.code}</span>
+                </div>
+                <div className="exr-row-unit">
+                  {isUsdToKhr
+                    ? `1 USD = ${effectiveBuyRate.toLocaleString("en-US", { maximumFractionDigits: 2 })} KHR (Buy)`
+                    : `${effectiveSellRate.toLocaleString("en-US", { maximumFractionDigits: 2 })} KHR = 1 USD (Sell)`}
+                </div>
+              </div>
+
+              <span className="exr-row-handle" aria-hidden="true">=</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Personal Display Preference (Show KHR) */}
+      <div className="exr-pref-card">
+        <div className="exr-pref-row">
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <CurrencyFlag code="KHR" size={24} />
+            <div>
+              <div className="exr-pref-title">Show KHR on Dashboard</div>
+              <div className="exr-pref-sub">
+                Display ៛ values next to {salaryCurrency} amounts
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            id="btn-toggle-khr"
+            className={`toggle-switch ${showKHR ? "on" : ""}`}
+            onClick={onToggleKHR}
+            aria-label="Toggle KHR display"
+          >
+            <span className="toggle-knob" />
+          </button>
+        </div>
+        <div className="exr-pref-footnote">
+          Rates are managed by your administrator · View only
+        </div>
+      </div>
+
+      {/* ABA-style Currency Picker Bottom Sheet */}
+      {pickerOpen && (
+        <div
+          className="exr-sheet-overlay"
+          onClick={(e) => e.target === e.currentTarget && setPickerOpen(false)}
+        >
+          <div className="exr-sheet" role="dialog" aria-modal="true" aria-label="Select Currency">
+            <div className="exr-sheet-handle" aria-hidden="true" />
+            <div className="exr-sheet-title">Select Base Currency</div>
+
+            <div className="exr-sheet-list">
+              {EXCHANGE_CURRENCIES.map((curr) => {
+                const selected = pendingCurrency === curr.code;
+                return (
+                  <button
+                    key={curr.code}
+                    type="button"
+                    className={`exr-sheet-row ${selected ? "selected" : ""}`}
+                    onClick={() => setPendingCurrency(curr.code)}
+                  >
+                    <CurrencyFlag code={curr.code} size={36} />
+                    <span className="exr-sheet-names">
+                      <span className="exr-sheet-pair">
+                        {curr.code === "KHR" ? "KHR/USD" : "USD/KHR"}
+                      </span>
+                      <span className="exr-sheet-sub">{curr.name}</span>
+                    </span>
+                    {selected && <span className="exr-sheet-check">✓</span>}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              className="exr-sheet-done"
+              onClick={confirmPicker}
+            >
+              DONE
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
