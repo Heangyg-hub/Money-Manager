@@ -927,6 +927,7 @@ export default function HomePage() {
 
   const {
     paySound,
+    khmerVoiceAvailable,
     togglePaySound,
     togglePaySoundQr,
     setVoiceType: setPaySoundVoiceType,
@@ -2545,6 +2546,7 @@ export default function HomePage() {
               motionPermission={motionPermission}
               paySound={paySound}
               paySoundVoiceOptions={PAY_SOUND_VOICES}
+              khmerVoiceAvailable={khmerVoiceAvailable}
               onTogglePaySound={togglePaySound}
               onTogglePaySoundQr={togglePaySoundQr}
               onChangePaySoundVoice={setPaySoundVoiceType}

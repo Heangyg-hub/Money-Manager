@@ -73,37 +73,51 @@ function playPaymentChime() {
   }
 }
 
-function pickSpeechVoice(voiceType) {
+function hasKhmerVoice() {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return false;
+  const voices = window.speechSynthesis.getVoices() || [];
+  return voices.some((v) => /^km/i.test(v.lang) || /khmer|cambodia/i.test(v.name));
+}
+
+function pickSpeechVoice(voiceType, useKhmer = false) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
   const voices = window.speechSynthesis.getVoices() || [];
   if (!voices.length) return null;
 
-  const english = voices.filter((v) => /^en/i.test(v.lang));
-  const pool = english.length ? english : voices;
+  const khmerVoices = voices.filter(
+    (v) => /^km/i.test(v.lang) || /khmer|cambodia/i.test(v.name),
+  );
+  const englishVoices = voices.filter((v) => /^en/i.test(v.lang));
+  const pool =
+    useKhmer && khmerVoices.length
+      ? khmerVoices
+      : englishVoices.length
+        ? englishVoices
+        : voices;
 
   if (voiceType === "female") {
     return (
-      pool.find((v) => /female|samantha|victoria|karen|zira|aria|jenny|google us english/i.test(v.name)) ||
+      pool.find((v) => /female|samantha|victoria|karen|zira|aria|jenny|bopha|google us english/i.test(v.name)) ||
       pool[0]
     );
   }
   if (voiceType === "male") {
     return (
-      pool.find((v) => /male|daniel|alex|david|mark|guy|george|google uk english male/i.test(v.name)) ||
+      pool.find((v) => /male|daniel|alex|david|mark|guy|george|sokha|google uk english male/i.test(v.name)) ||
       pool[pool.length - 1]
     );
   }
   return pool[0];
 }
 
-function speakText(text, voiceType) {
+function speakText(text, voiceType, useKhmer = false) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
   try {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    const chosen = pickSpeechVoice(voiceType);
+    const chosen = pickSpeechVoice(voiceType, useKhmer);
     if (chosen) utterance.voice = chosen;
-    utterance.lang = chosen?.lang || "en-US";
+    utterance.lang = useKhmer ? chosen?.lang || "km-KH" : chosen?.lang || "en-US";
     utterance.rate = 1.0;
     utterance.pitch = voiceType === "female" ? 1.12 : voiceType === "male" ? 0.9 : 1.0;
     utterance.volume = 1.0;
@@ -113,18 +127,21 @@ function speakText(text, voiceType) {
   }
 }
 
-function formatSpokenAmount(amount, symbol) {
+function formatSpokenAmount(amount, symbol, isKhmer = false) {
   const num = Number(amount);
   if (!Number.isFinite(num) || num <= 0) return "";
   if (symbol === "៛" || symbol === "KHR") {
-    return `${Math.round(num).toLocaleString("en-US")} riels`;
+    return isKhmer
+      ? `${Math.round(num)} រៀល`
+      : `${Math.round(num).toLocaleString("en-US")} riels`;
   }
   const fixed = Number.isInteger(num) ? String(num) : num.toFixed(2);
-  return `${fixed} dollars`;
+  return isKhmer ? `${fixed} ដុល្លារ` : `${fixed} dollars`;
 }
 
 export function usePaySound({ userId }) {
   const [settings, setSettings] = useState(() => loadPaySoundSettings(userId));
+  const [khmerVoiceAvailable, setKhmerVoiceAvailable] = useState(() => hasKhmerVoice());
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
@@ -132,14 +149,17 @@ export function usePaySound({ userId }) {
     setSettings(loadPaySoundSettings(userId));
   }, [userId]);
 
-  // Warm up speechSynthesis voices list
+  // Warm up speechSynthesis voices list and detect Khmer (km-KH) support
   useEffect(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return undefined;
-    window.speechSynthesis.getVoices();
-    const onVoices = () => window.speechSynthesis.getVoices();
-    window.speechSynthesis.addEventListener?.("voiceschanged", onVoices);
+    const syncVoices = () => {
+      window.speechSynthesis.getVoices();
+      setKhmerVoiceAvailable(hasKhmerVoice());
+    };
+    syncVoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", syncVoices);
     return () => {
-      window.speechSynthesis.removeEventListener?.("voiceschanged", onVoices);
+      window.speechSynthesis.removeEventListener?.("voiceschanged", syncVoices);
     };
   }, []);
 
@@ -182,30 +202,46 @@ export function usePaySound({ userId }) {
     if (!cur.enabled) return;
     if (isQr && !cur.qrEnabled) return;
 
-    const spokenAmt = formatSpokenAmount(amount, symbol);
+    const useKhmer = hasKhmerVoice();
+    const spokenAmt = formatSpokenAmount(amount, symbol, useKhmer);
     const cleanLabel = String(label || "").replace(/^QR from\s+/i, "").trim();
-    const message = spokenAmt
-      ? cleanLabel
-        ? `Received ${spokenAmt} from ${cleanLabel}.`
-        : `Payment received. ${spokenAmt} added to Life Vault.`
-      : "Payment received.";
+
+    let message;
+    if (useKhmer) {
+      message = spokenAmt
+        ? cleanLabel
+          ? `បានទទួលប្រាក់ ${spokenAmt} ពី ${cleanLabel}`
+          : `បានទទួលប្រាក់ ${spokenAmt} ចូលទៅក្នុង Life Vault`
+        : "បានទទួលប្រាក់រួចរាល់";
+    } else {
+      message = spokenAmt
+        ? cleanLabel
+          ? `Received ${spokenAmt} from ${cleanLabel}.`
+          : `Payment received. ${spokenAmt} added to Life Vault.`
+        : "Payment received.";
+    }
 
     playPaymentChime();
     setTimeout(() => {
-      speakText(message, cur.voiceType);
+      speakText(message, cur.voiceType, useKhmer);
     }, 240);
   }, []);
 
   const testPaySound = useCallback(() => {
     const cur = settingsRef.current;
+    const useKhmer = hasKhmerVoice();
+    const message = useKhmer
+      ? "ប្រព័ន្ធសំឡេង PaySound ដំណើរការ។ បានទទួលប្រាក់ ១០ ដុល្លារ។"
+      : "PaySound is active. You received 10 dollars.";
     playPaymentChime();
     setTimeout(() => {
-      speakText("PaySound is active. You received 10 dollars.", cur.voiceType);
+      speakText(message, cur.voiceType, useKhmer);
     }, 240);
   }, []);
 
   return {
     paySound: settings,
+    khmerVoiceAvailable,
     paySoundSupported:
       typeof window !== "undefined" && "speechSynthesis" in window,
     togglePaySound,

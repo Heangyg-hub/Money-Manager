@@ -32,6 +32,7 @@ export default function ProfileModal({
   motionPermission = 'granted',
   paySound = null,
   paySoundVoiceOptions = [],
+  khmerVoiceAvailable = false,
   onTogglePaySound,
   onTogglePaySoundQr,
   onChangePaySoundVoice,
@@ -1051,6 +1052,7 @@ export default function ProfileModal({
               onClose={() => setPaySoundVoiceOpen(false)}
               voiceType={paySound.voiceType}
               options={paySoundVoiceOptions}
+              khmerVoiceAvailable={khmerVoiceAvailable}
               onSelect={onChangePaySoundVoice}
               onTest={onTestPaySound}
             />,
@@ -1573,7 +1575,14 @@ function ShakeActionSheet({
   );
 }
 
-function PaySoundVoiceSheet({ onClose, voiceType, options, onSelect, onTest }) {
+function PaySoundVoiceSheet({
+  onClose,
+  voiceType,
+  options,
+  khmerVoiceAvailable,
+  onSelect,
+  onTest,
+}) {
   return (
     <div
       className="appearance-overlay"
@@ -1620,7 +1629,13 @@ function PaySoundVoiceSheet({ onClose, voiceType, options, onSelect, onTest }) {
         </div>
 
         <div className="shake-sheet-footer">
-          <span />
+          {!khmerVoiceAvailable ? (
+            <span className="shake-perm-hint">
+              Khmer (km-KH) voice is not installed on this device — using English fallback.
+            </span>
+          ) : (
+            <span />
+          )}
           {typeof onTest === 'function' && (
             <button type="button" className="shake-test-btn" onClick={onTest}>
               Test Voice
