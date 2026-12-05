@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import jsQR from "jsqr";
+import { useTheme } from "@shared/context/ThemeContext";
 import { convertExpenseAmount } from "../utils/exchangeRateCache";
 
 function parseMmKhqr(rawText) {
@@ -48,7 +49,10 @@ export default function QrCodeModal({
   sellRate = 4000,
   onTransferSuccess,
 }) {
+  const { theme } = useTheme();
+  const isChristmas = theme === "christmas";
   const [mode, setMode] = useState("my-qr"); // 'my-qr' | 'scan'
+  const [qrActionStatus, setQrActionStatus] = useState("");
   const [amountInput, setAmountInput] = useState("");
   const [currency, setCurrency] = useState(defaultCurrency || "USD");
   const [qrDataUrl, setQrDataUrl] = useState("");
@@ -383,7 +387,125 @@ export default function QrCodeModal({
     }
   };
 
-  if (!open) return null;
+  const buildQrCardBlob = useCallback(async () => {
+    if (!qrDataUrl) return null;
+    const img = new Image();
+    img.src = qrDataUrl;
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+    });
+
+    const w = 640;
+    const h = 820;
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d");
+
+    // Card background
+    ctx.fillStyle = isChristmas ? "#131c2e" : "#ffffff";
+    ctx.fillRect(0, 0, w, h);
+
+    // Top red KHQR banner
+    ctx.fillStyle = isChristmas ? "#dc2626" : "#e11d2e";
+    ctx.fillRect(0, 0, w, 118);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 40px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("KHQR", w / 2, 74);
+
+    // Account & Amount
+    ctx.textAlign = "left";
+    ctx.fillStyle = isChristmas ? "#f8fafc" : "#0f172a";
+    ctx.font = "800 28px system-ui, -apple-system, sans-serif";
+    ctx.fillText((displayName || username || "USER").toUpperCase(), 48, 178);
+
+    ctx.font = "800 42px system-ui, -apple-system, sans-serif";
+    const amtLabel =
+      currency === "KHR"
+        ? `${numericAmount > 0 ? Math.round(numericAmount).toLocaleString("en-US") : "0"} ៛`
+        : `$ ${numericAmount > 0 ? numericAmount : "0"}`;
+    ctx.fillText(amtLabel, 48, 232);
+
+    // White QR container
+    const qrSize = 420;
+    const qrX = (w - qrSize) / 2;
+    const qrY = 278;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(qrX - 24, qrY - 24, qrSize + 48, qrSize + 48);
+    if (isChristmas) {
+      ctx.strokeStyle = "#eab308";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(qrX - 24, qrY - 24, qrSize + 48, qrSize + 48);
+    }
+    ctx.drawImage(img, qrX, qrY, qrSize, qrSize);
+
+    // Center currency emblem
+    ctx.beginPath();
+    ctx.arc(w / 2, qrY + qrSize / 2, 34, 0, Math.PI * 2);
+    ctx.fillStyle = isChristmas ? "#dc2626" : "#e11d2e";
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "900 32px system-ui, -apple-system, sans-serif";
+    ctx.fillText(currency === "KHR" ? "៛" : "$", w / 2, qrY + qrSize / 2 + 2);
+
+    // Footer note
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = isChristmas ? "#94a3b8" : "#64748b";
+    ctx.font = "600 20px system-ui, -apple-system, sans-serif";
+    ctx.fillText("Works with any MMKHQR banking app", w / 2, 774);
+
+    return new Promise((resolve) => c.toBlob(resolve, "image/png"));
+  }, [currency, displayName, isChristmas, numericAmount, qrDataUrl, username]);
+
+  const handleSaveQrImage = useCallback(async () => {
+    try {
+      const blob = await buildQrCardBlob();
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `mmkhqr-${(username || "user").toLowerCase()}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setQrActionStatus("Saved image!");
+      setTimeout(() => setQrActionStatus(""), 2200);
+    } catch {
+      setQrActionStatus("Could not save image.");
+      setTimeout(() => setQrActionStatus(""), 2200);
+    }
+  }, [buildQrCardBlob, username]);
+
+  const handleShareQr = useCallback(async () => {
+    try {
+      const blob = await buildQrCardBlob();
+      const shareText = `Pay ${(displayName || username || "USER").toUpperCase()} (@${username || "user"}) via MMKHQR`;
+      if (blob && typeof navigator !== "undefined" && navigator.share) {
+        const file = new File([blob], `mmkhqr-${(username || "user").toLowerCase()}.png`, {
+          type: "image/png",
+        });
+        if (navigator.canShare?.({ files: [file] })) {
+          await navigator.share({ title: "My MMKHQR", text: shareText, files: [file] });
+          return;
+        }
+        await navigator.share({ title: "My MMKHQR", text: shareText });
+        return;
+      }
+      await navigator.clipboard?.writeText(qrPayload);
+      setQrActionStatus("Copied QR payload!");
+      setTimeout(() => setQrActionStatus(""), 2200);
+    } catch {
+      // Ignore user-cancelled share sheet
+    }
+  }, [buildQrCardBlob, displayName, qrPayload, username]);
 
   const handleSwitchMyQrCurrency = (nextCcy) => {
     if (nextCcy === currency) return;
@@ -397,6 +519,8 @@ export default function QrCodeModal({
     }
     setCurrency(nextCcy);
   };
+
+  if (!open) return null;
 
   const isFullscreenScan = mode === "scan" && !scannedRecipient;
 
@@ -559,33 +683,6 @@ export default function QrCodeModal({
           </button>
 
           <div className="khqr-modal-stack">
-            {/* Mode Switcher: only shown on My QR view, hidden on Send Money confirm */}
-            {mode === "my-qr" && (
-              <div className="khqr-mode-tabs" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === "my-qr"}
-                  className={`khqr-mode-tab ${mode === "my-qr" ? "active" : ""}`}
-                  onClick={() => setMode("my-qr")}
-                >
-                  My QR
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === "scan"}
-                  className={`khqr-mode-tab ${mode === "scan" ? "active" : ""}`}
-                  onClick={() => {
-                    setScannedRecipient(null);
-                    setMode("scan");
-                  }}
-                >
-                  Scan &amp; Pay
-                </button>
-              </div>
-            )}
-
             {mode === "my-qr" ? (
               <>
                 <div className="khqr-header">
@@ -593,10 +690,46 @@ export default function QrCodeModal({
                   <p className="khqr-subtitle">
                     Use this QR code to receive money from others
                   </p>
+                  {isChristmas && (
+                    <div className="khqr-xmas-edition-pill">
+                      <span aria-hidden="true">❄️</span>
+                      <span>Christmas edition</span>
+                    </div>
+                  )}
                 </div>
 
-                <div className="khqr-card">
-                  <div className="khqr-banner">
+                <div className={`khqr-card${isChristmas ? " khqr-card--xmas" : ""}`}>
+                  <div className={`khqr-banner${isChristmas ? " khqr-banner--xmas" : ""}`}>
+                    {isChristmas && (
+                      <svg
+                        className="khqr-xmas-lights"
+                        viewBox="0 0 320 34"
+                        preserveAspectRatio="none"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M0 4 Q20 18 40 4 T80 4 T120 4 T160 4 T200 4 T240 4 T280 4 T320 4"
+                          fill="none"
+                          stroke="#7f1d1d"
+                          strokeWidth="1.8"
+                        />
+                        {[
+                          { cx: 20, fill: "#fbbf24" },
+                          { cx: 60, fill: "#10b981" },
+                          { cx: 100, fill: "#ffffff" },
+                          { cx: 140, fill: "#fbbf24" },
+                          { cx: 180, fill: "#10b981" },
+                          { cx: 220, fill: "#ffffff" },
+                          { cx: 260, fill: "#fbbf24" },
+                          { cx: 300, fill: "#10b981" },
+                        ].map((b) => (
+                          <g key={b.cx}>
+                            <rect x={b.cx - 2} y="9" width="4" height="3" rx="0.8" fill="#450a0a" />
+                            <ellipse cx={b.cx} cy="16" rx="3.8" ry="5.2" fill={b.fill} />
+                          </g>
+                        ))}
+                      </svg>
+                    )}
                     <span className="khqr-logo-text">KHQR</span>
                   </div>
 
@@ -656,7 +789,23 @@ export default function QrCodeModal({
                   <div className="khqr-dashed-divider" />
 
                   <div className="khqr-qr-wrap">
-                    <div className="khqr-qr-box">
+                    <div className={`khqr-qr-box${isChristmas ? " khqr-qr-box--xmas" : ""}`}>
+                      {isChristmas && (
+                        <>
+                          <svg className="khqr-holly khqr-holly--tl" viewBox="0 0 36 36" aria-hidden="true">
+                            <path d="M6 18c2-7 8-11 14-10-1 6-6 11-14 10z" fill="#15803d" />
+                            <path d="M18 6c7 2 11 8 10 14-6-1-11-6-10-14z" fill="#16a34a" />
+                            <circle cx="15" cy="14" r="2.8" fill="#ef4444" />
+                            <circle cx="19" cy="17" r="2.4" fill="#dc2626" />
+                          </svg>
+                          <svg className="khqr-holly khqr-holly--br" viewBox="0 0 36 36" aria-hidden="true">
+                            <path d="M6 18c2-7 8-11 14-10-1 6-6 11-14 10z" fill="#15803d" />
+                            <path d="M18 6c7 2 11 8 10 14-6-1-11-6-10-14z" fill="#16a34a" />
+                            <circle cx="15" cy="14" r="2.8" fill="#ef4444" />
+                            <circle cx="19" cy="17" r="2.4" fill="#dc2626" />
+                          </svg>
+                        </>
+                      )}
                       {qrDataUrl ? (
                         <img
                           src={qrDataUrl}
@@ -667,12 +816,60 @@ export default function QrCodeModal({
                       ) : (
                         <div className="khqr-qr-loading">Generating…</div>
                       )}
-                      <div className="khqr-center-emblem" aria-hidden="true">
+                      <div className={`khqr-center-emblem${isChristmas ? " khqr-center-emblem--xmas" : ""}`} aria-hidden="true">
+                        {isChristmas && (
+                          <svg className="khqr-santa-hat" viewBox="0 0 34 22" aria-hidden="true">
+                            <path d="M5 18 C7 5, 22 2, 28 11 L24 18 Z" fill="#dc2626" />
+                            <circle cx="29" cy="11" r="3.2" fill="#ffffff" />
+                            <rect x="3" y="16" width="23" height="5" rx="2.5" fill="#ffffff" />
+                          </svg>
+                        )}
                         <span>{currency === "KHR" ? "៛" : "$"}</span>
                       </div>
                     </div>
                   </div>
+                  {isChristmas && (
+                    <div className="khqr-xmas-card-note">Works with any MMKHQR banking app</div>
+                  )}
                 </div>
+
+                <div className="khqr-action-btns">
+                  <button
+                    type="button"
+                    className="khqr-action-btn"
+                    onClick={handleSaveQrImage}
+                    disabled={!qrDataUrl}
+                  >
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="7 10 12 15 17 10" />
+                      <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    <span>Save image</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="khqr-action-btn"
+                    onClick={handleShareQr}
+                    disabled={!qrDataUrl}
+                  >
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                      <polyline points="16 6 12 2 8 6" />
+                      <line x1="12" y1="2" x2="12" y2="15" />
+                    </svg>
+                    <span>Share</span>
+                  </button>
+                </div>
+                {qrActionStatus && (
+                  <div className="khqr-action-status" role="status">
+                    {qrActionStatus}
+                  </div>
+                )}
+
+                {isChristmas && (
+                  <div className="khqr-xmas-footer">❄️ Happy holidays ❄️</div>
+                )}
               </>
             ) : (
               <form className="khqr-transfer-card" onSubmit={handleConfirmTransfer}>

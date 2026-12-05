@@ -1,0 +1,416 @@
+/* =============================================
+   ABA / AC HOME LAYOUT (MOBILE, TABLET & DESKTOP)
+   ============================================= */
+
+.sidebar-shell,
+.app-sidebar {
+  display: none;
+}
+
+.main-content {
+  padding-bottom: 32px;
+}
+
+.mobile-subpage-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.mobile-subpage-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-family: var(--font-family);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mobile-subpage-back span:first-child {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.mobile-subpage-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+@media (min-width: 1024px) {
+  .main-content {
+    padding: 28px 40px 40px;
+  }
+
+  .main-content > .dashboard-view,
+  .main-content > .expenses-view,
+  .main-content > .mobile-subpage-bar,
+  .main-content > .aba-an-page,
+  .main-content > .aba-bal-page {
+    max-width: 960px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+.header--dashboard-desktop,
+.dashboard-view .summary-bar,
+.dashboard-overview-desktop {
+  display: none;
+}
+
+.aba-mobile-home {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0 0 18px;
+  width: 100%;
+  max-width: none;
+}
+
+  .aba-mobile-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .aba-mobile-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .aba-mobile-greeting {
+    min-width: 0;
+  }
+
+  .aba-mobile-hello {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .aba-mobile-period {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+    margin-top: 1px;
+  }
+
+  .aba-mobile-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .aba-mobile-top-actions .payroll-notif-trigger {
+    border-radius: 50%;
+  }
+
+  .aba-icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    cursor: pointer;
+  }
+
+  /* Signature ABA / AC Hero Card */
+  .aba-hero-card {
+    position: relative;
+    overflow: hidden;
+    background: var(--hero-gradient);
+    border: 1px solid var(--hero-border);
+    border-radius: 20px;
+    padding: 18px;
+    box-shadow: var(--hero-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .aba-hero-card--clickable {
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+
+  .aba-hero-card--clickable:active {
+    transform: scale(0.985);
+    border-color: rgba(56, 189, 248, 0.55);
+  }
+
+  .aba-hero-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .aba-hero-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.78);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+  }
+
+  .aba-hero-badge {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+  }
+
+  .aba-hero-amount {
+    font-size: 28px;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.15;
+    letter-spacing: -0.5px;
+  }
+
+  .aba-hero-khr {
+    font-size: 13px;
+    font-weight: 600;
+    color: #fde68a;
+  }
+
+  .aba-hero-empty {
+    font-size: 13px;
+    font-weight: 600;
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px dashed rgba(255, 255, 255, 0.35);
+    border-radius: 10px;
+    padding: 10px 12px;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    margin: 2px 0;
+  }
+
+  .aba-hero-metrics {
+    margin-top: 8px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .aba-hero-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .aba-hero-metric-lbl {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: rgba(255, 255, 255, 0.65);
+  }
+
+  .aba-hero-metric-val {
+    font-size: 13px;
+    font-weight: 700;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ABA-style Analytics Trigger below Hero Card */
+  .aba-analytics-trigger {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    padding: 9px 14px 7px;
+    background: linear-gradient(180deg, rgba(14, 90, 116, 0.28) 0%, rgba(11, 59, 89, 0.16) 100%);
+    border: 1px solid rgba(56, 189, 248, 0.24);
+    border-radius: 14px;
+    color: var(--text-primary);
+    font-family: var(--font-family);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  }
+
+  .aba-analytics-trigger:active {
+    transform: scale(0.98);
+    border-color: #38bdf8;
+    background: rgba(14, 90, 116, 0.38);
+  }
+
+  .aba-analytics-trigger-inner {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .aba-analytics-chevron {
+    opacity: 0.8;
+  }
+
+  /* Quick Services 3x2 Grid */
+  .aba-services-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .aba-service-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 14px 8px;
+    background: var(--tile-bg);
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+    color: var(--text-primary);
+    font-family: var(--font-family);
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+
+  .aba-service-tile:active {
+    transform: scale(0.96);
+    border-color: #38bdf8;
+  }
+
+  .aba-service-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    line-height: 1;
+  }
+
+  .aba-svc-svg {
+    width: 42px;
+    height: 42px;
+    display: block;
+    animation: svcFloat 3.2s ease-in-out infinite;
+  }
+
+  .aba-service-tile:nth-child(2) .aba-svc-svg { animation-delay: 0.25s; }
+  .aba-service-tile:nth-child(3) .aba-svc-svg { animation-delay: 0.5s; }
+  .aba-service-tile:nth-child(4) .aba-svc-svg { animation-delay: 0.75s; }
+  .aba-service-tile:nth-child(5) .aba-svc-svg { animation-delay: 1s; }
+  .aba-service-tile:nth-child(6) .aba-svc-svg { animation-delay: 1.25s; }
+
+  .aba-svc-svg .eye {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: svcBlink 4.2s ease-in-out infinite;
+  }
+
+  .aba-svc-arrows-spin {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: svcSpin 8s linear infinite;
+  }
+
+  .aba-service-tile.pop .aba-svc-svg {
+    animation: svcPop 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .aba-service-tile.pop .aba-svc-arrows-spin {
+    animation: svcSpin 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes svcFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-2.5px); }
+  }
+
+  @keyframes svcBlink {
+    0%, 44%, 48%, 94%, 98%, 100% { transform: scaleY(1); }
+    46%, 96% { transform: scaleY(0.12); }
+  }
+
+  @keyframes svcPop {
+    0% { transform: scale(1); }
+    25% { transform: scale(1.22) rotate(-6deg); }
+    50% { transform: scale(0.94) rotate(5deg); }
+    75% { transform: scale(1.08) rotate(-2deg); }
+    100% { transform: scale(1) rotate(0deg); }
+  }
+
+  @keyframes svcSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .aba-svc-svg,
+    .aba-svc-svg .eye,
+    .aba-svc-arrows-spin,
+    .aba-service-tile.pop .aba-svc-svg,
+    .aba-service-tile.pop .aba-svc-arrows-spin {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+
+  .aba-service-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+@media (min-width: 1024px) {
+  .aba-mobile-home {
+    gap: 20px;
+  }
+
+  .aba-services-grid {
+    gap: 14px;
+  }
+
+  .aba-service-tile {
+    padding: 18px 12px;
+  }
+
+  .aba-service-tile:hover {
+    transform: translateY(-2px);
+    border-color: rgba(56, 189, 248, 0.38);
+  }
+}
+

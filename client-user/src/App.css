@@ -1,6 +1,10 @@
 /* Modular stylesheet entry for client-user (preserves exact cascade order) */
 @import "./styles/layout-header.css";
 @import "./styles/dashboard-cards.css";
+@import "./styles/aba-home.css";
+@import "./styles/aba-analytics.css";
+@import "./styles/aba-balance.css";
+@import "./styles/qr-khqr.css";
 @import "./styles/expenses.css";
 @import "./styles/responsive-grids.css";
 @import "./styles/salary-paycheck.css";
