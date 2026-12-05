@@ -1,4 +1,5 @@
 const CurrencyBank = require('../models/CurrencyBank');
+const User = require('../models/User');
 
 function detectCategoryFallback(entry) {
     if (entry?.walletCategory && entry.walletCategory !== 'general') {
@@ -142,6 +143,109 @@ const CurrencyBankController = {
             res.json({ success: true });
         } catch (err) {
             res.status(500).json({ error: err.message });
+        }
+    },
+
+    // POST — peer-to-peer QR transfer between two users
+    async p2pTransfer(req, res) {
+        try {
+            const {
+                recipientUsername,
+                amount,
+                originalAmount,
+                originalCurrency = 'USD',
+                sourceWallet = 'general',
+                note = '',
+                date,
+            } = req.body;
+
+            const numericAmount = Number(amount);
+            if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+                return res.status(400).json({ error: 'Transfer amount must be greater than 0.' });
+            }
+
+            const cleanUsername = String(recipientUsername || '').trim().toLowerCase();
+            if (!cleanUsername) {
+                return res.status(400).json({ error: 'Recipient username is required.' });
+            }
+
+            const allowedWallets = ['general', 'needs', 'wants', 'savings'];
+            const fromWallet = allowedWallets.includes(sourceWallet) ? sourceWallet : 'general';
+
+            const [sender, recipient] = await Promise.all([
+                User.findById(req.user.id).select('username displayName'),
+                User.findOne({ username: cleanUsername, isActive: { $ne: false } }).select('_id username displayName'),
+            ]);
+
+            if (!recipient) {
+                return res.status(404).json({ error: `Account "${cleanUsername}" not found or inactive.` });
+            }
+            if (String(recipient._id) === String(req.user.id)) {
+                return res.status(400).json({ error: 'You cannot transfer to your own QR code.' });
+            }
+
+            // Verify sender has enough funds in the chosen wallet
+            const senderEntries = await CurrencyBank.find({ userId: req.user.id });
+            const senderBalances = computeServerWalletBalances(senderEntries);
+            const available = senderBalances[fromWallet] || 0;
+            if (numericAmount > available + 0.0001) {
+                return res.status(400).json({
+                    error: `Not enough balance in ${WALLET_LABELS[fromWallet] || fromWallet} wallet (available: $${available.toFixed(2)}).`,
+                });
+            }
+
+            const now = Date.now();
+            const isoDate = date || new Date().toISOString().slice(0, 10);
+            const recipientName = recipient.displayName || recipient.username;
+            const senderName = sender?.displayName || sender?.username || req.user.username || 'User';
+            const cleanNote = String(note || '').trim();
+
+            const sentEntry = new CurrencyBank({
+                userId: req.user.id,
+                id: now,
+                label: `QR Transfer → ${recipientName}`,
+                amount: numericAmount,
+                transactionType: 'withdraw',
+                walletCategory: fromWallet,
+                originalAmount: Number(originalAmount) || numericAmount,
+                originalCurrency,
+                note: cleanNote || `Sent to @${recipient.username} via QR`,
+                date: isoDate,
+                periodLabel: '',
+            });
+
+            const receivedEntry = new CurrencyBank({
+                userId: recipient._id,
+                id: now + 1,
+                label: `QR Received ← ${senderName}`,
+                amount: numericAmount,
+                transactionType: 'deposit',
+                walletCategory: 'general', // Lands safely in recipient's Life Vault
+                originalAmount: Number(originalAmount) || numericAmount,
+                originalCurrency,
+                note: cleanNote || `Received from @${sender?.username || 'user'} via QR`,
+                date: isoDate,
+                periodLabel: '',
+            });
+
+            await sentEntry.save();
+            try {
+                await receivedEntry.save();
+            } catch (err) {
+                // Rollback sender debit if credit fails
+                await CurrencyBank.deleteOne({ _id: sentEntry._id });
+                throw err;
+            }
+
+            res.status(201).json({
+                sentEntry,
+                recipient: {
+                    username: recipient.username,
+                    displayName: recipientName,
+                },
+            });
+        } catch (err) {
+            res.status(400).json({ error: err.message });
         }
     },
 };

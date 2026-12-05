@@ -1910,6 +1910,19 @@ export default function HomePage() {
           displayName={user?.displayName || user?.username || "User"}
           username={user?.username || "user"}
           defaultCurrency={salaryInfo.currency || "USD"}
+          symbol={symbol}
+          walletBalances={walletBalances}
+          buyRate={effectiveBuyRate}
+          sellRate={effectiveSellRate}
+          onTransferSuccess={(sentEntry, recipient, amountSent) => {
+            if (sentEntry) {
+              setBankEntries((prev) => [sentEntry, ...prev]);
+            }
+            push(
+              `Sent ${fmtAmount(amountSent, symbol)} to ${recipient?.displayName || recipient?.username || "recipient"}!`,
+              "success",
+            );
+          }}
         />
 
         {/* MOBILE SUB-PAGE BACK BAR (< 1024px) */}

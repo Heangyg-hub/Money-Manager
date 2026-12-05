@@ -69,6 +69,7 @@ router.post('/payroll/claim', protect, PayrollClaimController.claimSalary);
 //currency bank
 router.get('/bank', protect, CurrencyBankController.getEntries);
 router.post('/bank', protect, CurrencyBankController.addEntry);
+router.post('/bank/p2p-transfer', protect, CurrencyBankController.p2pTransfer);
 router.put('/bank/:id', protect, CurrencyBankController.updateEntry);
 router.delete('/bank/:id', protect, CurrencyBankController.deleteEntry);
 
