@@ -2620,3 +2620,259 @@
     transform: perspective(950px) rotateY(0deg) scale(1);
   }
 }
+
+.khqr-inline-amount {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  cursor: text;
+}
+
+.khqr-inline-sym {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.khqr-inline-input {
+  width: 100%;
+  min-width: 48px;
+  background: transparent;
+  border: none;
+  border-bottom: 1.5px dashed rgba(255, 255, 255, 0.22);
+  outline: none;
+  color: #ffffff;
+  font-size: 1.7rem;
+  font-weight: 800;
+  padding: 0 2px 2px;
+  line-height: 1.15;
+}
+
+.khqr-inline-input:focus {
+  border-bottom-color: #e11d2e;
+}
+
+.khqr-inline-input::placeholder {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* QR Notification Badge & Transfer History Modal */
+.aba-qr-hist-btn {
+  position: relative;
+}
+
+.aba-qr-unread-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #e11d2e;
+  border: 2px solid #0b1322;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.qrhist-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1410;
+  background: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 14px;
+}
+
+@media (min-width: 640px) {
+  .qrhist-overlay {
+    align-items: center;
+  }
+}
+
+.qrhist-sheet {
+  width: 100%;
+  max-width: 440px;
+  max-height: 82vh;
+  background: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 22px;
+  padding: 12px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+.qrhist-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.35);
+  margin: 0 auto;
+}
+
+.qrhist-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.qrhist-title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.qrhist-sub {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: #94a3b8;
+}
+
+.qrhist-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.qrhist-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.qrhist-tab {
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.qrhist-tab.active {
+  background: rgba(168, 85, 247, 0.25);
+  color: #e9d5ff;
+}
+
+.qrhist-list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qrhist-empty {
+  padding: 36px 16px;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 0.85rem;
+}
+
+.qrhist-empty span {
+  font-size: 28px;
+  display: block;
+  margin-bottom: 6px;
+}
+
+.qrhist-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.qrhist-row.is-unread {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.qrhist-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.qrhist-icon.in {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+}
+
+.qrhist-icon.out {
+  background: rgba(239, 68, 68, 0.14);
+  color: #f87171;
+}
+
+.qrhist-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.qrhist-row-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qrhist-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.qrhist-row-note {
+  font-size: 0.72rem;
+  color: #cbd5e1;
+  margin-top: 2px;
+}
+
+.qrhist-amt {
+  font-size: 0.88rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.qrhist-amt.in {
+  color: #34d399;
+}
+
+.qrhist-amt.out {
+  color: #f87171;
+}

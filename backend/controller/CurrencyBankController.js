@@ -257,6 +257,7 @@ const CurrencyBankController = {
                 note: cleanNote || `Received from @${sender?.username || 'user'} via QR`,
                 date: isoDate,
                 periodLabel: '',
+                seenByRecipient: false,
             });
 
             try {
@@ -277,6 +278,73 @@ const CurrencyBankController = {
             });
         } catch (err) {
             res.status(400).json({ error: err.message });
+        }
+    },
+
+    // GET — QR received/sent history + unread received notifications
+    async getQrNotifications(req, res) {
+        try {
+            const [bankItems, expenseItems] = await Promise.all([
+                CurrencyBank.find({
+                    userId: req.user.id,
+                    label: { $regex: /^QR (Received|Transfer)/i },
+                }).sort({ createdAt: -1 }).limit(50),
+                Expense.find({
+                    userId: req.user.id,
+                    category: 'qr-transfer',
+                }).sort({ createdAt: -1 }).limit(50),
+            ]);
+
+            const normalized = [
+                ...bankItems.map((b) => ({
+                    id: b.id,
+                    direction: /^QR Received/i.test(b.label) ? 'received' : 'sent',
+                    label: b.label,
+                    amount: b.amount,
+                    originalAmount: b.originalAmount,
+                    originalCurrency: b.originalCurrency || 'USD',
+                    walletCategory: b.walletCategory || 'general',
+                    note: b.note || '',
+                    date: b.date,
+                    createdAt: b.createdAt,
+                    seen: b.seenByRecipient !== false,
+                })),
+                ...expenseItems.map((e) => ({
+                    id: e.id,
+                    direction: 'sent',
+                    label: e.desc,
+                    amount: e.amount,
+                    originalAmount: e.originalAmount,
+                    originalCurrency: e.originalCurrency || 'USD',
+                    walletCategory: e.type || 'needs',
+                    note: '',
+                    date: e.date,
+                    createdAt: e.createdAt,
+                    seen: true,
+                })),
+            ].sort((a, b) => new Date(b.createdAt || b.date) - new Date(a.createdAt || a.date));
+
+            const unreadItems = normalized.filter((i) => i.direction === 'received' && !i.seen);
+            res.json({
+                unreadCount: unreadItems.length,
+                unreadItems,
+                items: normalized,
+            });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    },
+
+    // POST — mark QR received notifications as seen
+    async markQrNotificationsSeen(req, res) {
+        try {
+            await CurrencyBank.updateMany(
+                { userId: req.user.id, seenByRecipient: false },
+                { $set: { seenByRecipient: true } }
+            );
+            res.json({ success: true });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
         }
     },
 };

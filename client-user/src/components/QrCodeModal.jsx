@@ -50,7 +50,6 @@ export default function QrCodeModal({
   const [mode, setMode] = useState("my-qr"); // 'my-qr' | 'scan'
   const [amountInput, setAmountInput] = useState("");
   const [currency, setCurrency] = useState(defaultCurrency || "USD");
-  const [editingAmount, setEditingAmount] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState("");
 
   // Scan & Transfer state
@@ -383,18 +382,6 @@ export default function QrCodeModal({
 
   if (!open) return null;
 
-  const formattedAmount =
-    numericAmount > 0
-      ? currency === "KHR"
-        ? `${Math.round(numericAmount).toLocaleString("en-US")} ៛`
-        : `$${numericAmount.toLocaleString("en-US", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          })}`
-      : currency === "KHR"
-        ? "0 ៛"
-        : "$0";
-
   const handleSwitchMyQrCurrency = (nextCcy) => {
     if (nextCcy === currency) return;
     if (numericAmount > 0) {
@@ -633,7 +620,24 @@ export default function QrCodeModal({
                       </div>
                     </div>
                     <div className="khqr-amount-row">
-                      <span className="khqr-amount-val">{formattedAmount}</span>
+                      <label className="khqr-inline-amount" aria-label="Receive amount">
+                        {currency === "USD" && (
+                          <span className="khqr-inline-sym">$</span>
+                        )}
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          inputMode="decimal"
+                          className="khqr-inline-input"
+                          placeholder="0"
+                          value={amountInput}
+                          onChange={(e) => setAmountInput(e.target.value)}
+                        />
+                        {currency === "KHR" && (
+                          <span className="khqr-inline-sym">៛</span>
+                        )}
+                      </label>
                       {numericAmount > 0 && (
                         <button
                           type="button"
@@ -666,48 +670,6 @@ export default function QrCodeModal({
                     </div>
                   </div>
                 </div>
-
-                {editingAmount ? (
-                  <form
-                    className="khqr-amount-editor"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      setEditingAmount(false);
-                    }}
-                  >
-                    <select
-                      className="khqr-ccy-select"
-                      value={currency}
-                      onChange={(e) => setCurrency(e.target.value)}
-                    >
-                      <option value="USD">USD</option>
-                      <option value="KHR">KHR</option>
-                    </select>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      inputMode="decimal"
-                      className="khqr-amt-input"
-                      placeholder={currency === "KHR" ? "e.g. 40000" : "e.g. 10.00"}
-                      value={amountInput}
-                      onChange={(e) => setAmountInput(e.target.value)}
-                      autoFocus
-                    />
-                    <button type="submit" className="khqr-amt-done">
-                      Done
-                    </button>
-                  </form>
-                ) : (
-                  <button
-                    type="button"
-                    className="khqr-enter-amt-btn"
-                    onClick={() => setEditingAmount(true)}
-                  >
-                    <span className="khqr-plus-circle">+</span>
-                    <span>{numericAmount > 0 ? "CHANGE AMOUNT" : "ENTER AMOUNT"}</span>
-                  </button>
-                )}
               </>
             ) : (
               <form className="khqr-transfer-card" onSubmit={handleConfirmTransfer}>

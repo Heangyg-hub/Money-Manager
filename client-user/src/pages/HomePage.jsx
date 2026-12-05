@@ -58,6 +58,7 @@ import {
 import SpendingPredictions from "../components/SpendingPredictions";
 import ExchangeRatesView from "../components/ExchangeRatesView";
 import QrCodeModal from "../components/QrCodeModal";
+import QrNotificationsModal from "../components/QrNotificationsModal";
 import {
   analyzeExpenseAffordability,
   computeWalletBalances,
@@ -879,6 +880,9 @@ export default function HomePage() {
   const [pendingExpenseConfirm, setPendingExpenseConfirm] = useState(null);
   const [pendingVaultMoveTarget, setPendingVaultMoveTarget] = useState(null);
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [qrHistoryOpen, setQrHistoryOpen] = useState(false);
+  const [qrNotifData, setQrNotifData] = useState({ unreadCount: 0, items: [] });
+  const announcedQrIdsRef = useRef(new Set());
   const [loading, setLoading] = useState(true);
 
   const { notifs, push } = useNotifications();
@@ -1022,6 +1026,65 @@ export default function HomePage() {
 
   /* derived — budget uses last claimed period until new paycheck is claimed */
   const symbol = salaryInfo.symbol || "$";
+
+  // Poll QR received notifications + history so incoming payments notify live
+  const fetchQrNotifications = useCallback(async () => {
+    try {
+      const res = await fetch("/api/bank/qr-notifications");
+      if (!res.ok) return;
+      const data = await res.json();
+      setQrNotifData({
+        unreadCount: Number(data.unreadCount) || 0,
+        items: Array.isArray(data.items) ? data.items : [],
+      });
+
+      const unread = Array.isArray(data.unreadItems) ? data.unreadItems : [];
+      const fresh = unread.filter((item) => !announcedQrIdsRef.current.has(item.id));
+      if (fresh.length > 0) {
+        fresh.forEach((item) => {
+          announcedQrIdsRef.current.add(item.id);
+          push(
+            `💸 ${item.label}: +${fmtAmount(item.amount, symbol)} added to Life Vault!`,
+            "success",
+          );
+        });
+        const bankRes = await fetch("/api/bank");
+        if (bankRes.ok) {
+          const bankData = await bankRes.json();
+          if (Array.isArray(bankData)) setBankEntries(bankData);
+        }
+      }
+    } catch {
+      // Ignore background poll errors
+    }
+  }, [push, symbol]);
+
+  useEffect(() => {
+    fetchQrNotifications();
+    const timer = setInterval(fetchQrNotifications, 15000);
+    const onFocus = () => fetchQrNotifications();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [fetchQrNotifications]);
+
+  const handleOpenQrHistory = async () => {
+    setQrHistoryOpen(true);
+    await fetchQrNotifications();
+    if (qrNotifData.unreadCount > 0) {
+      try {
+        await fetch("/api/bank/qr-notifications/mark-seen", { method: "POST" });
+        setQrNotifData((prev) => ({
+          unreadCount: 0,
+          items: prev.items.map((i) => ({ ...i, seen: true })),
+        }));
+      } catch {
+        // Ignore mark-seen errors
+      }
+    }
+  };
   const monthlySalary = Number(salaryInfo.salary) || 0;
   const isBimonthly = salaryInfo.payrollType === "bimonthly";
 
@@ -1931,11 +1994,19 @@ export default function HomePage() {
             if (data?.sentExpense) {
               setExpenses((prev) => [data.sentExpense, ...prev]);
             }
+            fetchQrNotifications();
             push(
               `Sent ${fmtAmount(amountSent, symbol)} to ${data?.recipient?.displayName || data?.recipient?.username || "recipient"}!`,
               "success",
             );
           }}
+        />
+
+        <QrNotificationsModal
+          open={qrHistoryOpen}
+          onClose={() => setQrHistoryOpen(false)}
+          items={qrNotifData.items}
+          symbol={symbol}
         />
 
         {/* MOBILE SUB-PAGE BACK BAR (< 1024px) */}
@@ -1994,6 +2065,23 @@ export default function HomePage() {
               </div>
               {activeView === "dashboard" && (
                 <div className="header-controls">
+                  <button
+                    type="button"
+                    className="aba-icon-btn aba-qr-trigger-btn aba-qr-hist-btn"
+                    onClick={handleOpenQrHistory}
+                    title="QR Transfer History"
+                    aria-label="QR Transfer History"
+                  >
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                    </svg>
+                    {qrNotifData.unreadCount > 0 && (
+                      <span className="aba-qr-unread-badge">
+                        {qrNotifData.unreadCount > 9 ? "9+" : qrNotifData.unreadCount}
+                      </span>
+                    )}
+                  </button>
                   <button
                     type="button"
                     className="aba-icon-btn aba-qr-trigger-btn"
@@ -2069,6 +2157,23 @@ export default function HomePage() {
                   </div>
                 </button>
                 <div className="aba-mobile-top-actions">
+                  <button
+                    type="button"
+                    className="aba-icon-btn aba-qr-trigger-btn aba-qr-hist-btn"
+                    onClick={handleOpenQrHistory}
+                    title="QR Transfer History"
+                    aria-label="QR Transfer History"
+                  >
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                    </svg>
+                    {qrNotifData.unreadCount > 0 && (
+                      <span className="aba-qr-unread-badge">
+                        {qrNotifData.unreadCount > 9 ? "9+" : qrNotifData.unreadCount}
+                      </span>
+                    )}
+                  </button>
                   <button
                     type="button"
                     className="aba-icon-btn aba-qr-trigger-btn"

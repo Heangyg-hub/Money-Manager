@@ -70,6 +70,8 @@ router.post('/payroll/claim', protect, PayrollClaimController.claimSalary);
 router.get('/bank', protect, CurrencyBankController.getEntries);
 router.post('/bank', protect, CurrencyBankController.addEntry);
 router.post('/bank/p2p-transfer', protect, CurrencyBankController.p2pTransfer);
+router.get('/bank/qr-notifications', protect, CurrencyBankController.getQrNotifications);
+router.post('/bank/qr-notifications/mark-seen', protect, CurrencyBankController.markQrNotificationsSeen);
 router.put('/bank/:id', protect, CurrencyBankController.updateEntry);
 router.delete('/bank/:id', protect, CurrencyBankController.deleteEntry);
 
