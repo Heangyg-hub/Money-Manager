@@ -57,6 +57,7 @@ import {
 } from "../utils/payPeriod";
 import SpendingPredictions from "../components/SpendingPredictions";
 import ExchangeRatesView from "../components/ExchangeRatesView";
+import QrCodeModal from "../components/QrCodeModal";
 import {
   analyzeExpenseAffordability,
   computeWalletBalances,
@@ -877,6 +878,7 @@ export default function HomePage() {
   const [adding, setAdding] = useState(false);
   const [pendingExpenseConfirm, setPendingExpenseConfirm] = useState(null);
   const [pendingVaultMoveTarget, setPendingVaultMoveTarget] = useState(null);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const { notifs, push } = useNotifications();
@@ -1902,6 +1904,14 @@ export default function HomePage() {
           />
         )}
 
+        <QrCodeModal
+          open={qrModalOpen}
+          onClose={() => setQrModalOpen(false)}
+          displayName={user?.displayName || user?.username || "User"}
+          username={user?.username || "user"}
+          defaultCurrency={salaryInfo.currency || "USD"}
+        />
+
         {/* MOBILE SUB-PAGE BACK BAR (< 1024px) */}
         {activeView !== "dashboard" && (
           <div className="mobile-subpage-bar">
@@ -1956,24 +1966,40 @@ export default function HomePage() {
                     : "Manage your transactions and monitor your spending limits"}
                 </p>
               </div>
-              {activeView === "dashboard" && !loading && salary > 0 && (
+              {activeView === "dashboard" && (
                 <div className="header-controls">
-                  <ClaimSalaryButton
-                    payrollType={salaryInfo.payrollType}
-                    viewYear={budgetYear}
-                    viewMonth={budgetMonth}
-                    viewBimonthlyPeriod={budgetBimonthly}
-                    push={push}
-                    onClaimed={async (data) => {
-                      const ap = data.activePeriod;
-                      if (ap) {
-                        setYear(ap.year);
-                        setMonth(ap.month);
-                        if (ap.bimonthlyPeriod) setBimonthlyPeriod(ap.bimonthlyPeriod);
-                      }
-                      await refreshPayrollGate();
-                    }}
-                  />
+                  <button
+                    type="button"
+                    className="aba-icon-btn aba-qr-trigger-btn"
+                    onClick={() => setQrModalOpen(true)}
+                    title="My QR Code"
+                    aria-label="Open My QR Code"
+                  >
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="3" y="3" width="7" height="7" rx="1" />
+                      <rect x="14" y="3" width="7" height="7" rx="1" />
+                      <rect x="3" y="14" width="7" height="7" rx="1" />
+                      <path d="M14 14h3v3h-3zM20 14v3M14 20h6v-3" />
+                    </svg>
+                  </button>
+                  {!loading && salary > 0 && (
+                    <ClaimSalaryButton
+                      payrollType={salaryInfo.payrollType}
+                      viewYear={budgetYear}
+                      viewMonth={budgetMonth}
+                      viewBimonthlyPeriod={budgetBimonthly}
+                      push={push}
+                      onClaimed={async (data) => {
+                        const ap = data.activePeriod;
+                        if (ap) {
+                          setYear(ap.year);
+                          setMonth(ap.month);
+                          if (ap.bimonthlyPeriod) setBimonthlyPeriod(ap.bimonthlyPeriod);
+                        }
+                        await refreshPayrollGate();
+                      }}
+                    />
+                  )}
                 </div>
               )}
             </div>
@@ -2017,6 +2043,20 @@ export default function HomePage() {
                   </div>
                 </button>
                 <div className="aba-mobile-top-actions">
+                  <button
+                    type="button"
+                    className="aba-icon-btn aba-qr-trigger-btn"
+                    onClick={() => setQrModalOpen(true)}
+                    title="My QR Code"
+                    aria-label="Open My QR Code"
+                  >
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="3" y="3" width="7" height="7" rx="1" />
+                      <rect x="14" y="3" width="7" height="7" rx="1" />
+                      <rect x="3" y="14" width="7" height="7" rx="1" />
+                      <path d="M14 14h3v3h-3zM20 14v3M14 20h6v-3" />
+                    </svg>
+                  </button>
                   <button
                     type="button"
                     className="aba-icon-btn"
