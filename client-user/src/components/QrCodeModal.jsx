@@ -54,6 +54,8 @@ export default function QrCodeModal({
   // Scan & Transfer state
   const [scannedRecipient, setScannedRecipient] = useState(null);
   const [scanDetected, setScanDetected] = useState(false);
+  const [detectedQrUrl, setDetectedQrUrl] = useState("");
+  const [detectedQrCcy, setDetectedQrCcy] = useState("USD");
   const [scanError, setScanError] = useState("");
   const [cameraActive, setCameraActive] = useState(false);
   const [flashOn, setFlashOn] = useState(false);
@@ -100,6 +102,7 @@ export default function QrCodeModal({
       setMode("my-qr");
       setScannedRecipient(null);
       setScanDetected(false);
+      setDetectedQrUrl("");
       setScanError("");
       setShowManualInput(false);
       setManualUser("");
@@ -157,13 +160,22 @@ export default function QrCodeModal({
       }
       stopCamera();
       setScanError("");
+      setDetectedQrCcy(parsed.currency || "USD");
       setScanDetected(true);
       setSendCurrency(parsed.currency || defaultCurrency || "USD");
       setSendAmount(parsed.amount > 0 ? String(parsed.amount) : "");
+      QRCode.toDataURL(rawText, {
+        width: 320,
+        margin: 1,
+        errorCorrectionLevel: "H",
+        color: { dark: "#0b111a", light: "#ffffff" },
+      })
+        .then((url) => setDetectedQrUrl(url))
+        .catch(() => setDetectedQrUrl(""));
       setTimeout(() => {
         setScanDetected(false);
         setScannedRecipient(parsed);
-      }, 420);
+      }, 650);
       return true;
     },
     [username, defaultCurrency, stopCamera],
@@ -438,9 +450,16 @@ export default function QrCodeModal({
                 <div className="aba-scan-laser" aria-hidden="true" />
               )}
               {scanDetected && (
-                <div className="aba-scan-detected-badge">
-                  <span className="aba-scan-check">✓</span>
-                  <span>QR Detected</span>
+                <div className="aba-scan-3d-stage">
+                  <div className="aba-scan-3d-card">
+                    {detectedQrUrl ? (
+                      <img src={detectedQrUrl} alt="" className="aba-scan-3d-img" draggable={false} />
+                    ) : null}
+                    <div className="khqr-center-emblem" aria-hidden="true">
+                      <span>{detectedQrCcy === "KHR" ? "៛" : "$"}</span>
+                    </div>
+                    <div className="aba-scan-3d-check">✓</div>
+                  </div>
                 </div>
               )}
               {!cameraActive && !scanDetected && (
@@ -738,7 +757,6 @@ export default function QrCodeModal({
                     <label className="khqr-field-label">Pay From Wallet</label>
                     <div className="khqr-wallet-grid">
                       {WALLET_OPTIONS.map((w) => {
-                        const bal = Number(walletBalances[w.id] || 0);
                         const selected = sourceWallet === w.id;
                         return (
                           <button
@@ -748,9 +766,6 @@ export default function QrCodeModal({
                             onClick={() => setSourceWallet(w.id)}
                           >
                             <span>{w.label}</span>
-                            <strong>
-                              {bal.toLocaleString("en-US", { maximumFractionDigits: 2 })} {symbol}
-                            </strong>
                           </button>
                         );
                       })}
