@@ -884,7 +884,16 @@ export default function HomePage() {
   const [qrModalMode, setQrModalMode] = useState("my-qr");
   const [qrHistoryOpen, setQrHistoryOpen] = useState(false);
   const [qrNotifData, setQrNotifData] = useState({ unreadCount: 0, items: [] });
-  const announcedQrIdsRef = useRef(new Set());
+  const qrAnnouncedKey = `mm_announced_qr_ids:${user?.id || user?._id || user?.username || "anon"}`;
+  const announcedQrIdsRef = useRef(null);
+  if (announcedQrIdsRef.current === null) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(qrAnnouncedKey) || "[]");
+      announcedQrIdsRef.current = new Set(Array.isArray(saved) ? saved : []);
+    } catch {
+      announcedQrIdsRef.current = new Set();
+    }
+  }
   const [loading, setLoading] = useState(true);
 
   const { notifs, push } = useNotifications();
@@ -1098,6 +1107,12 @@ export default function HomePage() {
             "success",
           );
         });
+        try {
+          const recentIds = Array.from(announcedQrIdsRef.current).slice(-100);
+          localStorage.setItem(qrAnnouncedKey, JSON.stringify(recentIds));
+        } catch {
+          // Ignore storage quota errors
+        }
         const latestQr = fresh[0];
         if (latestQr) {
           speakPaymentAlert({
@@ -1116,7 +1131,7 @@ export default function HomePage() {
     } catch {
       // Ignore background poll errors
     }
-  }, [push, speakPaymentAlert, symbol]);
+  }, [push, qrAnnouncedKey, speakPaymentAlert, symbol]);
 
   useEffect(() => {
     fetchQrNotifications();
