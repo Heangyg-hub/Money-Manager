@@ -41,6 +41,8 @@ export default function QrCodeModal({
   defaultCurrency = "USD",
   symbol = "$",
   walletBalances = {},
+  periodAvailable = {},
+  periodMeta = {},
   buyRate = 4000,
   sellRate = 4000,
   onTransferSuccess,
@@ -332,7 +334,11 @@ export default function QrCodeModal({
     sellRate,
   });
 
-  const selectedWalletBalance = Number(walletBalances[sourceWallet] || 0);
+  const selectedWalletBalance =
+    sourceWallet === "general"
+      ? Number(walletBalances.general || 0)
+      : Number(walletBalances[sourceWallet] || 0) +
+        Math.max(0, Number(periodAvailable[sourceWallet] || 0));
   const canConfirmTransfer =
     scannedRecipient &&
     convertedSendAmount > 0 &&
@@ -356,12 +362,16 @@ export default function QrCodeModal({
           sourceWallet,
           note: sendNote.trim(),
           date: new Date().toISOString().slice(0, 10),
+          allowPeriodSpend: sourceWallet !== "general",
+          periodMonth: periodMeta?.month,
+          periodYear: periodMeta?.year,
+          periodLabel: periodMeta?.periodLabel || "",
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Transfer failed");
       if (onTransferSuccess) {
-        onTransferSuccess(data.sentEntry, data.recipient, convertedSendAmount);
+        onTransferSuccess(data, convertedSendAmount);
       }
       onClose();
     } catch (err) {

@@ -1,4 +1,5 @@
 const CurrencyBank = require('../models/CurrencyBank');
+const Expense = require('../models/Expense');
 const User = require('../models/User');
 
 function detectCategoryFallback(entry) {
@@ -157,6 +158,10 @@ const CurrencyBankController = {
                 sourceWallet = 'general',
                 note = '',
                 date,
+                allowPeriodSpend = false,
+                periodMonth,
+                periodYear,
+                periodLabel = '',
             } = req.body;
 
             const numericAmount = Number(amount);
@@ -184,35 +189,61 @@ const CurrencyBankController = {
                 return res.status(400).json({ error: 'You cannot transfer to your own QR code.' });
             }
 
-            // Verify sender has enough funds in the chosen wallet
             const senderEntries = await CurrencyBank.find({ userId: req.user.id });
             const senderBalances = computeServerWalletBalances(senderEntries);
-            const available = senderBalances[fromWallet] || 0;
-            if (numericAmount > available + 0.0001) {
+            const bankAvailable = senderBalances[fromWallet] || 0;
+            const useBankWallet = bankAvailable + 0.0001 >= numericAmount;
+
+            if (!useBankWallet && (fromWallet === 'general' || !allowPeriodSpend)) {
                 return res.status(400).json({
-                    error: `Not enough balance in ${WALLET_LABELS[fromWallet] || fromWallet} wallet (available: $${available.toFixed(2)}).`,
+                    error: `Not enough balance in ${WALLET_LABELS[fromWallet] || fromWallet} wallet (available: $${bankAvailable.toFixed(2)}).`,
                 });
             }
 
             const now = Date.now();
             const isoDate = date || new Date().toISOString().slice(0, 10);
+            const parsedDate = new Date(`${isoDate}T00:00:00`);
             const recipientName = recipient.displayName || recipient.username;
             const senderName = sender?.displayName || sender?.username || req.user.username || 'User';
             const cleanNote = String(note || '').trim();
 
-            const sentEntry = new CurrencyBank({
-                userId: req.user.id,
-                id: now,
-                label: `QR Transfer → ${recipientName}`,
-                amount: numericAmount,
-                transactionType: 'withdraw',
-                walletCategory: fromWallet,
-                originalAmount: Number(originalAmount) || numericAmount,
-                originalCurrency,
-                note: cleanNote || `Sent to @${recipient.username} via QR`,
-                date: isoDate,
-                periodLabel: '',
-            });
+            let sentEntry = null;
+            let sentExpense = null;
+
+            if (useBankWallet) {
+                sentEntry = new CurrencyBank({
+                    userId: req.user.id,
+                    id: now,
+                    label: `QR Transfer → ${recipientName}`,
+                    amount: numericAmount,
+                    transactionType: 'withdraw',
+                    walletCategory: fromWallet,
+                    originalAmount: Number(originalAmount) || numericAmount,
+                    originalCurrency,
+                    note: cleanNote || `Sent to @${recipient.username} via QR`,
+                    date: isoDate,
+                    periodLabel: '',
+                });
+                await sentEntry.save();
+            } else {
+                sentExpense = new Expense({
+                    userId: req.user.id,
+                    id: now,
+                    desc: cleanNote ? `QR → ${recipientName}: ${cleanNote}` : `QR Transfer → ${recipientName}`,
+                    amount: numericAmount,
+                    originalAmount: Number(originalAmount) || numericAmount,
+                    originalCurrency,
+                    category: 'qr-transfer',
+                    categoryLabel: 'QR Transfer',
+                    categoryIcon: '📲',
+                    type: fromWallet,
+                    date: isoDate,
+                    month: Number.isInteger(periodMonth) ? periodMonth : parsedDate.getMonth(),
+                    year: Number.isInteger(periodYear) ? periodYear : parsedDate.getFullYear(),
+                    periodLabel: periodLabel || '',
+                });
+                await sentExpense.save();
+            }
 
             const receivedEntry = new CurrencyBank({
                 userId: recipient._id,
@@ -228,17 +259,17 @@ const CurrencyBankController = {
                 periodLabel: '',
             });
 
-            await sentEntry.save();
             try {
                 await receivedEntry.save();
             } catch (err) {
-                // Rollback sender debit if credit fails
-                await CurrencyBank.deleteOne({ _id: sentEntry._id });
+                if (sentEntry) await CurrencyBank.deleteOne({ _id: sentEntry._id });
+                if (sentExpense) await Expense.deleteOne({ _id: sentExpense._id });
                 throw err;
             }
 
             res.status(201).json({
                 sentEntry,
+                sentExpense,
                 recipient: {
                     username: recipient.username,
                     displayName: recipientName,

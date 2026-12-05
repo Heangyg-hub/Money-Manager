@@ -1912,14 +1912,27 @@ export default function HomePage() {
           defaultCurrency={salaryInfo.currency || "USD"}
           symbol={symbol}
           walletBalances={walletBalances}
+          periodAvailable={{
+            needs: Math.max(0, envelopeLeftover(allocated.needs || 0, spent.needs || 0, periodDeposits.needs || 0)),
+            wants: Math.max(0, envelopeLeftover(allocated.wants || 0, spent.wants || 0, periodDeposits.wants || 0)),
+            savings: Math.max(0, envelopeLeftover(allocated.savings || 0, spent.savings || 0, periodDeposits.savings || 0)),
+          }}
+          periodMeta={{
+            month: budgetMonth,
+            year: budgetYear,
+            periodLabel,
+          }}
           buyRate={effectiveBuyRate}
           sellRate={effectiveSellRate}
-          onTransferSuccess={(sentEntry, recipient, amountSent) => {
-            if (sentEntry) {
-              setBankEntries((prev) => [sentEntry, ...prev]);
+          onTransferSuccess={(data, amountSent) => {
+            if (data?.sentEntry) {
+              setBankEntries((prev) => [data.sentEntry, ...prev]);
+            }
+            if (data?.sentExpense) {
+              setExpenses((prev) => [data.sentExpense, ...prev]);
             }
             push(
-              `Sent ${fmtAmount(amountSent, symbol)} to ${recipient?.displayName || recipient?.username || "recipient"}!`,
+              `Sent ${fmtAmount(amountSent, symbol)} to ${data?.recipient?.displayName || data?.recipient?.username || "recipient"}!`,
               "success",
             );
           }}
