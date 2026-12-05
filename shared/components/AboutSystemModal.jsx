@@ -15,11 +15,11 @@ const CORE_FEATURES = [
   {
     id: 'qr-bank',
     icon: '💳',
-    title: 'Dual-Currency Bank & QR',
-    badge: 'USD / KHR & QR',
+    title: 'Dual-Currency Bank, QR & PaySound',
+    badge: 'USD / KHR & Voice',
     tone: 'rose',
     description:
-      'Manage Life Vault & savings transfers, convert USD/KHR with live exchange rates, and send or receive instant MMKHQR payments.',
+      'Manage Life Vault & savings transfers, convert USD/KHR with live rates, send/receive MMKHQR payments, and hear instant PaySound voice alerts.',
   },
   {
     id: 'analytics',

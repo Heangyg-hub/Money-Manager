@@ -30,6 +30,12 @@ export default function ProfileModal({
   onChangeShakeAction,
   onTestShakeAction,
   motionPermission = 'granted',
+  paySound = null,
+  paySoundVoiceOptions = [],
+  onTogglePaySound,
+  onTogglePaySoundQr,
+  onChangePaySoundVoice,
+  onTestPaySound,
 }) {
   const {
     theme,
@@ -57,6 +63,7 @@ export default function ProfileModal({
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [securityOpen, setSecurityOpen] = useState(false);
   const [shakeOpen, setShakeOpen] = useState(false);
+  const [paySoundVoiceOpen, setPaySoundVoiceOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [passcodeMode, setPasscodeMode] = useState(null);
   const [securityNotice, setSecurityNotice] = useState('');
@@ -608,6 +615,117 @@ export default function ProfileModal({
               </div>
             )}
 
+            {paySound && typeof onTogglePaySound === 'function' && (
+              <div className="profile-group-block">
+                <div className="profile-group-label paysound-label-row">
+                  <span>PAY-SOUND</span>
+                  <span className="paysound-beta-badge">Beta</span>
+                </div>
+                <div className="profile-list-card paysound-card">
+                  <div className="paysound-info-banner">
+                    <span className="paysound-info-icon" aria-hidden="true">i</span>
+                    <span>
+                      PaySound will be disabled when your phone is on{' '}
+                      <strong>Do Not Disturb</strong> or <strong>Power Saving Mode</strong>.
+                    </span>
+                  </div>
+
+                  <div className="profile-list-row profile-list-row--static profile-sec-row">
+                    <span className="profile-sec-left">
+                      <span className="paysound-icon-plain" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M12 18v3" />
+                          <path d="M8 21h8" />
+                          <rect x="9" y="3" width="6" height="11" rx="3" />
+                          <path d="M5 10a7 7 0 0 0 14 0" />
+                        </svg>
+                      </span>
+                      <span className="profile-sec-meta">
+                        <span className="profile-sec-title">Enable PaySound</span>
+                        <span className="profile-sec-sub">
+                          Stay informed about received payments with instant voice alerts.
+                        </span>
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(paySound.enabled)}
+                      aria-label="Enable PaySound"
+                      className={`appearance-snow-switch paysound-switch ${paySound.enabled ? 'is-on' : ''}`}
+                      onClick={onTogglePaySound}
+                    >
+                      <span className="appearance-snow-knob" />
+                    </button>
+                  </div>
+
+                  <div
+                    className={`profile-list-row profile-list-row--static profile-sec-row ${
+                      !paySound.enabled ? 'paysound-row-disabled' : ''
+                    }`}
+                  >
+                    <span className="profile-sec-left">
+                      <span className="paysound-icon-plain" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="6" y="3" width="12" height="18" rx="2.5" />
+                          <circle cx="12" cy="17" r="0.9" fill="currentColor" />
+                        </svg>
+                      </span>
+                      <span className="profile-sec-meta">
+                        <span className="profile-sec-title">PaySound for MMKHQR</span>
+                        <span className="profile-sec-sub">
+                          Get voice notifications for incoming transactions to your accounts linked with MMKHQR.
+                        </span>
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(paySound.qrEnabled)}
+                      aria-label="PaySound for MMKHQR"
+                      disabled={!paySound.enabled}
+                      className={`appearance-snow-switch paysound-switch ${paySound.qrEnabled ? 'is-on' : ''}`}
+                      onClick={onTogglePaySoundQr}
+                    >
+                      <span className="appearance-snow-knob" />
+                    </button>
+                  </div>
+
+                  {paySoundVoiceOptions.length > 0 && (
+                    <button
+                      type="button"
+                      className={`profile-list-row profile-sec-row ${
+                        !paySound.enabled ? 'paysound-row-disabled' : ''
+                      }`}
+                      disabled={!paySound.enabled}
+                      onClick={() => setPaySoundVoiceOpen(true)}
+                    >
+                      <span className="profile-sec-left">
+                        <span className="paysound-icon-plain" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M11 5L6 9H3v6h3l5 4V5z" />
+                            <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+                            <path d="M18.5 6a8.5 8.5 0 0 1 0 12" />
+                          </svg>
+                        </span>
+                        <span className="profile-sec-meta">
+                          <span className="profile-sec-title">Voice Type</span>
+                          <span className="profile-sec-sub">Select the voice type.</span>
+                        </span>
+                      </span>
+                      <span className="profile-list-row-value">
+                        <span>
+                          {paySoundVoiceOptions.find((v) => v.id === paySound.voiceType)?.label ||
+                            'Auto (Default)'}
+                        </span>
+                        <span className="profile-list-chevron">›</span>
+                      </span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
             {typeof onLogout === 'function' && (
               <div className="profile-logout-section">
                 <button
@@ -705,6 +823,117 @@ export default function ProfileModal({
                 <div className="profile-settings-divider" />
                 <div className="profile-settings-heading">Budget &amp; Salary Settings</div>
                 {renderSettings({ closeModal: onClose })}
+              </div>
+            )}
+
+            {paySound && typeof onTogglePaySound === 'function' && (
+              <div className="profile-group-block">
+                <div className="profile-group-label paysound-label-row">
+                  <span>PAY-SOUND</span>
+                  <span className="paysound-beta-badge">Beta</span>
+                </div>
+                <div className="profile-list-card paysound-card">
+                  <div className="paysound-info-banner">
+                    <span className="paysound-info-icon" aria-hidden="true">i</span>
+                    <span>
+                      PaySound will be disabled when your phone is on{' '}
+                      <strong>Do Not Disturb</strong> or <strong>Power Saving Mode</strong>.
+                    </span>
+                  </div>
+
+                  <div className="profile-list-row profile-list-row--static profile-sec-row">
+                    <span className="profile-sec-left">
+                      <span className="paysound-icon-plain" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M12 18v3" />
+                          <path d="M8 21h8" />
+                          <rect x="9" y="3" width="6" height="11" rx="3" />
+                          <path d="M5 10a7 7 0 0 0 14 0" />
+                        </svg>
+                      </span>
+                      <span className="profile-sec-meta">
+                        <span className="profile-sec-title">Enable PaySound</span>
+                        <span className="profile-sec-sub">
+                          Stay informed about received payments with instant voice alerts.
+                        </span>
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(paySound.enabled)}
+                      aria-label="Enable PaySound"
+                      className={`appearance-snow-switch paysound-switch ${paySound.enabled ? 'is-on' : ''}`}
+                      onClick={onTogglePaySound}
+                    >
+                      <span className="appearance-snow-knob" />
+                    </button>
+                  </div>
+
+                  <div
+                    className={`profile-list-row profile-list-row--static profile-sec-row ${
+                      !paySound.enabled ? 'paysound-row-disabled' : ''
+                    }`}
+                  >
+                    <span className="profile-sec-left">
+                      <span className="paysound-icon-plain" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="6" y="3" width="12" height="18" rx="2.5" />
+                          <circle cx="12" cy="17" r="0.9" fill="currentColor" />
+                        </svg>
+                      </span>
+                      <span className="profile-sec-meta">
+                        <span className="profile-sec-title">PaySound for MMKHQR</span>
+                        <span className="profile-sec-sub">
+                          Get voice notifications for incoming transactions to your accounts linked with MMKHQR.
+                        </span>
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(paySound.qrEnabled)}
+                      aria-label="PaySound for MMKHQR"
+                      disabled={!paySound.enabled}
+                      className={`appearance-snow-switch paysound-switch ${paySound.qrEnabled ? 'is-on' : ''}`}
+                      onClick={onTogglePaySoundQr}
+                    >
+                      <span className="appearance-snow-knob" />
+                    </button>
+                  </div>
+
+                  {paySoundVoiceOptions.length > 0 && (
+                    <button
+                      type="button"
+                      className={`profile-list-row profile-sec-row ${
+                        !paySound.enabled ? 'paysound-row-disabled' : ''
+                      }`}
+                      disabled={!paySound.enabled}
+                      onClick={() => setPaySoundVoiceOpen(true)}
+                    >
+                      <span className="profile-sec-left">
+                        <span className="paysound-icon-plain" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M11 5L6 9H3v6h3l5 4V5z" />
+                            <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+                            <path d="M18.5 6a8.5 8.5 0 0 1 0 12" />
+                          </svg>
+                        </span>
+                        <span className="profile-sec-meta">
+                          <span className="profile-sec-title">Voice Type</span>
+                          <span className="profile-sec-sub">Select the voice type.</span>
+                        </span>
+                      </span>
+                      <span className="profile-list-row-value">
+                        <span>
+                          {paySoundVoiceOptions.find((v) => v.id === paySound.voiceType)?.label ||
+                            'Auto (Default)'}
+                        </span>
+                        <span className="profile-list-chevron">›</span>
+                      </span>
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -815,6 +1044,18 @@ export default function ProfileModal({
             document.body,
           )}
         <AboutSystemModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+        {paySoundVoiceOpen &&
+          paySound &&
+          createPortal(
+            <PaySoundVoiceSheet
+              onClose={() => setPaySoundVoiceOpen(false)}
+              voiceType={paySound.voiceType}
+              options={paySoundVoiceOptions}
+              onSelect={onChangePaySoundVoice}
+              onTest={onTestPaySound}
+            />,
+            document.body,
+          )}
       </>
     );
   }
@@ -1324,6 +1565,65 @@ function ShakeActionSheet({
               }}
             >
               Test Shake
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PaySoundVoiceSheet({ onClose, voiceType, options, onSelect, onTest }) {
+  return (
+    <div
+      className="appearance-overlay"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="appearance-sheet shake-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label="PaySound Voice Type"
+      >
+        <div className="appearance-handle-zone">
+          <div className="appearance-handle" aria-hidden="true" />
+        </div>
+
+        <div className="shake-sheet-hero">
+          <h3 className="shake-sheet-title">Voice Type</h3>
+          <p className="shake-sheet-sub">
+            Choose the voice used when announcing incoming payments:
+          </p>
+        </div>
+
+        <div className="shake-action-list" role="radiogroup" aria-label="PaySound voice options">
+          {options.map((opt) => {
+            const selected = opt.id === voiceType;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                className={`shake-action-row ${selected ? 'is-selected' : ''}`}
+                onClick={() => onSelect?.(opt.id)}
+              >
+                <span>{opt.label}</span>
+                <span className={`shake-radio ${selected ? 'is-selected' : ''}`} aria-hidden="true">
+                  {selected && <span className="shake-radio-dot" />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="shake-sheet-footer">
+          <span />
+          {typeof onTest === 'function' && (
+            <button type="button" className="shake-test-btn" onClick={onTest}>
+              Test Voice
             </button>
           )}
         </div>

@@ -59,6 +59,7 @@ import ExchangeRatesView from "../components/ExchangeRatesView";
 import QrCodeModal from "../components/QrCodeModal";
 import QrNotificationsModal from "../components/QrNotificationsModal";
 import { SHAKE_ACTIONS, useShakeAction } from "../utils/useShakeAction";
+import { PAY_SOUND_VOICES, usePaySound } from "../utils/usePaySound";
 import {
   analyzeExpenseAffordability,
   computeWalletBalances,
@@ -924,6 +925,17 @@ export default function HomePage() {
     onTrigger: triggerShakeFeature,
   });
 
+  const {
+    paySound,
+    togglePaySound,
+    togglePaySoundQr,
+    setVoiceType: setPaySoundVoiceType,
+    speakPaymentAlert,
+    testPaySound,
+  } = usePaySound({
+    userId: user?.id || user?._id || user?.username,
+  });
+
   const handleRefreshLiveRate = useCallback(async () => {
     if (!salaryInfo.currency || salaryInfo.currency === "KHR") return;
     setRateRefreshing(true);
@@ -1085,6 +1097,15 @@ export default function HomePage() {
             "success",
           );
         });
+        const latestQr = fresh[0];
+        if (latestQr) {
+          speakPaymentAlert({
+            amount: latestQr.amount,
+            symbol,
+            label: latestQr.label,
+            isQr: true,
+          });
+        }
         const bankRes = await fetch("/api/bank");
         if (bankRes.ok) {
           const bankData = await bankRes.json();
@@ -1094,7 +1115,7 @@ export default function HomePage() {
     } catch {
       // Ignore background poll errors
     }
-  }, [push, symbol]);
+  }, [push, speakPaymentAlert, symbol]);
 
   useEffect(() => {
     fetchQrNotifications();
@@ -2522,6 +2543,12 @@ export default function HomePage() {
               onChangeShakeAction={setShakeAction}
               onTestShakeAction={() => triggerShakeFeature(shakeAction)}
               motionPermission={motionPermission}
+              paySound={paySound}
+              paySoundVoiceOptions={PAY_SOUND_VOICES}
+              onTogglePaySound={togglePaySound}
+              onTogglePaySoundQr={togglePaySoundQr}
+              onChangePaySoundVoice={setPaySoundVoiceType}
+              onTestPaySound={testPaySound}
               budgetSummary={{
                 periodLabel:
                   periodInfo?.label ||
