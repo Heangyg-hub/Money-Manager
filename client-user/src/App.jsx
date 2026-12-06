@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import './App.css';
 import './styles/theme-christmas.css';
 import { AuthProvider, useAuth } from '@shared/context/AuthContext';
@@ -11,6 +12,30 @@ import HomePage from './pages/HomePage';
 function AppInner() {
   const { user, loading } = useAuth();
   const { locked } = useSecurity();
+
+  useEffect(() => {
+    if (loading || typeof window === 'undefined') return undefined;
+    const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+
+    if (!user) {
+      localStorage.removeItem('activeView');
+      if (currentPath !== '/login') {
+        window.history.replaceState(null, '', '/login');
+      }
+      const guardPopState = () => {
+        if (window.location.pathname !== '/login') {
+          window.history.replaceState(null, '', '/login');
+        }
+      };
+      window.addEventListener('popstate', guardPopState);
+      return () => window.removeEventListener('popstate', guardPopState);
+    }
+
+    if (currentPath === '/login') {
+      window.history.replaceState(null, '', '/');
+    }
+    return undefined;
+  }, [user, loading]);
 
   if (loading) {
     return (

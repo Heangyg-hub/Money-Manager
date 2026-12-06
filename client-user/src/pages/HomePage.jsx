@@ -106,6 +106,7 @@ const PATH_TO_VIEW = Object.fromEntries(
 function resolveInitialView() {
   if (typeof window !== "undefined") {
     const cleanPath = window.location.pathname.replace(/\/+$/, "") || "/";
+    if (cleanPath === "/login") return "dashboard";
     if (PATH_TO_VIEW[cleanPath]) return PATH_TO_VIEW[cleanPath];
   }
   const saved = localStorage.getItem("activeView");
