@@ -13,6 +13,20 @@ exports.getExchangeRateSetting = async (req, res) => {
                 updatedBy: null,
                 updatedAt: null,
             };
+        } else if (
+            (!setting.banks || setting.banks.length === 0) &&
+            (setting.customBuyRate > 0 || setting.customSellRate > 0)
+        ) {
+            setting.banks = [
+                {
+                    name: 'Default Bank',
+                    buyRate: Number(setting.customBuyRate) || 0,
+                    sellRate: Number(setting.customSellRate) || 0,
+                    isActive: true,
+                    isDefault: true,
+                },
+            ];
+            await setting.save();
         }
         res.json(setting);
     } catch (err) {
