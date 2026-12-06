@@ -1029,7 +1029,7 @@ export default function CurrencyBankPage({
           label: `${label} leftover${periodTag ? ` — ${periodTag}` : ""}`,
           amount,
           transactionType: "deposit",
-          walletCategory: id,
+          walletCategory: "general",
           originalAmount: amount,
           originalCurrency: currency,
           note: `Unspent ${label} budget`,
@@ -1051,7 +1051,7 @@ export default function CurrencyBankPage({
         0,
       );
       push(
-        `✅ Deposited ${fmtAmount(total, symbol)} into your Currency Bank (${toDeposit.map((c) => c.label).join(" · ")})!`,
+        `✅ Deposited ${fmtAmount(total, symbol)} into your Life Vault (${toDeposit.map((c) => c.label).join(" · ")})!`,
         "success",
       );
     } catch (err) {
@@ -1064,7 +1064,6 @@ export default function CurrencyBankPage({
   /* quick-deposit pre-fill from leftover panel */
   function handleQuickDeposit(cat, leftover) {
     const periodTag = currentPeriodLabel;
-    const detectedCategory = cat?.id || "general";
     setForm({
       label: `${cat.label} leftover${periodTag ? " — " + periodTag : ""}`,
       amount: String(Number(leftover).toFixed(2)),
@@ -1072,7 +1071,7 @@ export default function CurrencyBankPage({
       note: `Unspent ${cat.label} budget`,
       date: todayISO(),
       periodLabel: periodTag,
-      walletCategory: detectedCategory,
+      walletCategory: "general",
     });
     setTab("deposit");
   }
@@ -1095,19 +1094,24 @@ export default function CurrencyBankPage({
 
     try {
       const normalizedCategory = form.walletCategory || "general";
+      const detectedPeriodCat = detectDepositCategory({
+        label: form.label,
+        note: form.note,
+        walletCategory: normalizedCategory,
+      });
       const isCurrentPeriodDeposit = Boolean(
         isBimonthly &&
         currentPeriodLabel &&
         form.periodLabel?.trim() === currentPeriodLabel &&
-        ["needs", "wants", "savings"].includes(normalizedCategory),
+        ["needs", "wants", "savings"].includes(detectedPeriodCat),
       );
       if (isCurrentPeriodDeposit) {
         const available = Number(
-          currentPeriodAvailableByCategory[normalizedCategory] || 0,
+          currentPeriodAvailableByCategory[detectedPeriodCat] || 0,
         );
         if (finalAmount > available + 0.0001) {
           push(
-            `Only ${fmtAmount(available, symbol)} is available to deposit for ${normalizedCategory} this period.`,
+            `Only ${fmtAmount(available, symbol)} is available to deposit for ${detectedPeriodCat} this period.`,
             "error",
           );
           setSaving(false);
@@ -1412,7 +1416,7 @@ export default function CurrencyBankPage({
 
   /* mobile segmented view state */
   const [mobileSection, setMobileSection] = useState("balance");
-  const [walletScope, setWalletScope] = useState("monthly"); // 'monthly' | 'vault'
+  const [walletScope] = useState("vault"); // Life Vault only
   const [activeBalanceCard, setActiveBalanceCard] = useState("needs");
   const balanceCardOrder = ["needs", "wants", "savings"];
   const touchStartX = useRef(null);
@@ -1699,30 +1703,13 @@ export default function CurrencyBankPage({
         className="bank-mobile-section"
         data-mobile-active={mobileSection === "balance" ? "true" : "false"}
       >
-        {/* Separate Scope Switcher: Monthly Wallets vs Personal Life Vault */}
+        {/* Life Vault Balance Header */}
         <div className="bank-scope-tabs" role="tablist" aria-label="Wallet scope">
           <button
             type="button"
             role="tab"
-            aria-selected={walletScope === "monthly"}
-            className={`bank-scope-tab${walletScope === "monthly" ? " is-active" : ""}`}
-            onClick={() => setWalletScope("monthly")}
-          >
-            <span className="bank-scope-tab-lbl">
-              <svg viewBox="0 0 24 18" width="15" height="12" aria-hidden="true">
-                <rect x="1" y="1" width="22" height="16" rx="3" fill="currentColor" opacity="0.22" stroke="currentColor" strokeWidth="1.8" />
-                <line x1="1" y1="6" x2="23" y2="6" stroke="currentColor" strokeWidth="1.8" />
-                <rect x="4" y="10" width="4" height="2.6" rx="0.8" fill="currentColor" />
-              </svg>
-              <span>Monthly Wallets</span>
-            </span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={walletScope === "vault"}
-            className={`bank-scope-tab bank-scope-tab--vault${walletScope === "vault" ? " is-active" : ""}`}
-            onClick={() => setWalletScope("vault")}
+            aria-selected="true"
+            className="bank-scope-tab bank-scope-tab--vault is-active"
           >
             <span className="bank-scope-tab-lbl">
               <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
@@ -1734,92 +1721,6 @@ export default function CurrencyBankPage({
             </span>
           </button>
         </div>
-
-        {loading ? (
-          <BankWalletGridSkeleton />
-        ) : walletScope === "vault" ? null : (
-          <div
-            className="bank-balance-deck"
-            onTouchStart={handleCardTouchStart}
-            onTouchEnd={handleCardTouchEnd}
-          >
-            {/* MOBILE 3-PILL MONTHLY WALLET SWITCHER (< 640px) */}
-            <div className="bank-card-switcher" role="tablist" aria-label="Select monthly wallet">
-              {[
-                { id: "needs", label: "Needs", bal: Math.max(0, safeWalletBalances.needs || 0), tone: "needs" },
-                { id: "wants", label: "Wants", bal: Math.max(0, safeWalletBalances.wants || 0), tone: "wants" },
-                { id: "savings", label: "Savings", bal: Math.max(0, safeWalletBalances.savings || 0), tone: "savings" },
-              ].map((pill) => {
-                const isActive = activeBalanceCard === pill.id;
-                return (
-                  <button
-                    key={pill.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    className={`bank-card-pill bank-card-pill--${pill.tone}${isActive ? " is-active" : ""}`}
-                    onClick={() => setActiveBalanceCard(pill.id)}
-                  >
-                    <span className="bank-card-pill-name">{pill.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="paycheck-plan-grid" style={{ marginBottom: 16 }}>
-            {WALLET_CATEGORIES.map((cat) => {
-              const bal = Math.max(0, safeWalletBalances[cat.id] || 0);
-              return (
-                <div
-                  key={cat.id}
-                  data-card-active={activeBalanceCard === cat.id ? "true" : "false"}
-                  className={`paycheck-bucket ${cat.id === "needs" ? "needs" : cat.id === "wants" ? "wants" : "savings"}`}
-                >
-                  <div className="paycheck-bucket-top">
-                    <div className="paycheck-bucket-head-text">
-                      <span className="paycheck-bucket-title">{cat.label}</span>
-                      <span className="paycheck-bucket-target">Wallet</span>
-                    </div>
-                    <span className="paycheck-bucket-emoji">
-                      {cat.iconSrc ? (
-                        <img
-                          src={cat.iconSrc}
-                          alt=""
-                          className="paycheck-bucket-icon-img"
-                          draggable={false}
-                        />
-                      ) : null}
-                    </span>
-                  </div>
-                  <div className="paycheck-bucket-bottom">
-                    <div className="paycheck-bucket-amount-col">
-                      <span className="bank-mobile-avail-tag">Available</span>
-                      <div className="paycheck-bucket-amount">
-                        {fmtAmount(bal, symbol)}
-                      </div>
-                      {showKHR && khrRate > 0 && (
-                        <div className="paycheck-bucket-khr paycheck-bucket-khr--wallet">
-                          {fmtKHR(bal, khrRate)}
-                        </div>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      className="paycheck-bucket-add-btn"
-                      aria-label={`Add from bank to Current Period Leftover — ${cat.label}`}
-                      title="Add from bank to Current Period Leftover"
-                      disabled={loading || bal <= 0}
-                      onClick={() => setEnvelopeReturnCat(cat)}
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-            </div>
-          </div>
-        )}
       </div>
 
       {/* LEFTOVER SUMMARY PANEL */}
