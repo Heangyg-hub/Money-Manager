@@ -10,9 +10,15 @@
   "icons": [
     {
       "src": "/Logo_system/accounting.png",
-      "sizes": "128x128",
+      "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/Logo_system/accounting.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }
