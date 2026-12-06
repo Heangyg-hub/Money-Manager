@@ -3,7 +3,7 @@
    ============================================= */
 @media (max-width: 1023px) and (min-width: 640px) {
   .main-content {
-    padding: 24px 24px 90px;
+    padding: calc(24px + env(safe-area-inset-top, 0px)) 24px calc(32px + env(safe-area-inset-bottom, 0px));
   }
 
   /* Budget cards: 2 columns on tablet */
@@ -105,8 +105,7 @@
 @media (max-width: 639px) {
   /* Main content: full-width, padding for bottom nav */
   .main-content {
-    padding: 16px 16px 90px;
-    /* bottom padding clears the nav bar */
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(32px + env(safe-area-inset-bottom, 0px));
     width: 100%;
   }
 
