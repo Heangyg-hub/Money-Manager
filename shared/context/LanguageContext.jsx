@@ -88,6 +88,10 @@ const TRANSLATIONS = {
     catNeeds: '👛 Needs (50%)',
     catWants: '🎉 Wants (30%)',
     catSavings: '🏦 Savings & Debt (20%)',
+    todayHistory: "Today's Spending",
+    todaySpentTotal: 'Total Spent Today',
+    noTodayExpenses: 'No expenses logged today yet.',
+    newGoal: 'New Goal',
 
     // My QR
     myQr: 'My QR',
@@ -185,6 +189,10 @@ const TRANSLATIONS = {
     catNeeds: '👛 តម្រូវការចាំបាច់ (៥០%)',
     catWants: '🎉 ចំណង់ចំណូលចិត្ត (៣០%)',
     catSavings: '🏦 សន្សំ & បំណុល (២០%)',
+    todayHistory: 'ប្រវត្តិចំណាយថ្ងៃនេះ',
+    todaySpentTotal: 'ចំណាយសរុបថ្ងៃនេះ',
+    noTodayExpenses: 'មិនទាន់មានការចំណាយសម្រាប់ថ្ងៃនេះទេ។',
+    newGoal: 'គោលដៅថ្មី',
 
     // My QR
     myQr: 'QR របស់ខ្ញុំ',

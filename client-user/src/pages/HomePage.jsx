@@ -86,6 +86,32 @@ function useNotifications() {
 /* ══════════════════════════════════════
    MAIN HOME PAGE
 ══════════════════════════════════════ */
+const VIEW_TO_PATH = {
+  dashboard: "/",
+  expenses: "/expenses",
+  bank: "/accounts",
+  goals: "/goals",
+  history: "/history",
+  formula: "/plan",
+  balance: "/balance",
+  analytics: "/analytics",
+  exchange: "/exchange-rate",
+  profile: "/profile",
+};
+
+const PATH_TO_VIEW = Object.fromEntries(
+  Object.entries(VIEW_TO_PATH).map(([view, path]) => [path, view]),
+);
+
+function resolveInitialView() {
+  if (typeof window !== "undefined") {
+    const cleanPath = window.location.pathname.replace(/\/+$/, "") || "/";
+    if (PATH_TO_VIEW[cleanPath]) return PATH_TO_VIEW[cleanPath];
+  }
+  const saved = localStorage.getItem("activeView");
+  return saved && VIEW_TO_PATH[saved] ? saved : "dashboard";
+}
+
 export default function HomePage() {
   const { user, isAdmin, logout, updateProfile, refreshUser } = useAuth();
   const { theme } = useTheme();
@@ -123,17 +149,37 @@ export default function HomePage() {
   const [expenseDayFilterKey, setExpenseDayFilterKey] = useState(null);
   const [expensePage, setExpensePage] = useState(1);
   const [expensePageSize, setExpensePageSize] = useState(10);
-  const [activeView, setActiveView] = useState(() => {
-    const saved = localStorage.getItem("activeView");
-    return saved && saved !== "admin" ? saved : "dashboard";
-  });
+  const [activeView, setActiveView] = useState(resolveInitialView);
+  const skipPushRef = useRef(false);
   const [hideSalary, setHideSalary] = useState(
     () => localStorage.getItem("hideSalary") === "true",
   );
 
   useEffect(() => {
     localStorage.setItem("activeView", activeView);
+    if (typeof window === "undefined") return;
+    const targetPath = VIEW_TO_PATH[activeView] || "/";
+    const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
+    if (skipPushRef.current) {
+      skipPushRef.current = false;
+      return;
+    }
+    if (currentPath !== targetPath) {
+      window.history.pushState({ view: activeView }, "", targetPath);
+    }
   }, [activeView]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const onPopState = () => {
+      const cleanPath = window.location.pathname.replace(/\/+$/, "") || "/";
+      const nextView = PATH_TO_VIEW[cleanPath] || "dashboard";
+      skipPushRef.current = true;
+      setActiveView(nextView);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   useEffect(() => {
     localStorage.setItem("hideSalary", hideSalary);
@@ -258,6 +304,8 @@ export default function HomePage() {
   const [pendingVaultMoveTarget, setPendingVaultMoveTarget] = useState(null);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [qrModalMode, setQrModalMode] = useState("my-qr");
+  const [goalsAddTick, setGoalsAddTick] = useState(0);
+  const [todayHistoryTick, setTodayHistoryTick] = useState(0);
   const [qrHistoryOpen, setQrHistoryOpen] = useState(false);
   const [qrNotifData, setQrNotifData] = useState({ unreadCount: 0, items: [] });
   const qrAnnouncedKey = `mm_announced_qr_ids:${user?.id || user?._id || user?.username || "anon"}`;
@@ -1491,6 +1539,41 @@ export default function HomePage() {
                             ? t("subProfile")
                             : t("subExchange")}
             </span>
+            {activeView === "goals" && (
+              <button
+                type="button"
+                className="mobile-subpage-action"
+                onClick={() => setGoalsAddTick((n) => n + 1)}
+              >
+                + {t("newGoal")}
+              </button>
+            )}
+            {activeView === "expenses" && (() => {
+              const todayKey = todayISO();
+              const todayCount = expenses.filter(
+                (e) => String(e.date || "").slice(0, 10) === todayKey,
+              ).length;
+              return (
+                <button
+                  type="button"
+                  className="addexp-today-btn"
+                  style={{ marginLeft: "auto" }}
+                  onClick={() => setTodayHistoryTick((n) => n + 1)}
+                  title={t("todayHistory")}
+                  aria-label={t("todayHistory")}
+                >
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <polyline points="12 7 12 12 15.5 14" />
+                  </svg>
+                  {todayCount > 0 && (
+                    <span className="addexp-today-badge">
+                      {todayCount > 9 ? "9+" : todayCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })()}
           </div>
         )}
 
@@ -2071,6 +2154,11 @@ export default function HomePage() {
             setForm={setForm}
             adding={adding}
             onSubmit={handleAdd}
+            todayExpenses={expenses.filter(
+              (e) => String(e.date || "").slice(0, 10) === todayISO(),
+            )}
+            symbol={symbol}
+            openTodayTick={todayHistoryTick}
           />
         )}
 
@@ -2106,6 +2194,7 @@ export default function HomePage() {
             showKHR={salaryInfo.showKHR}
             khrRate={salaryInfo.khrRate}
             pushNotification={push}
+            openNewGoalTick={goalsAddTick}
           />
         )}
       </div>

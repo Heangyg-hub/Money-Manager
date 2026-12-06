@@ -1,4 +1,65 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+
+function GoalPushUpSheet({ title, onClose, children }) {
+  const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const dragStartYRef = useRef(null);
+
+  const handlePointerDown = (e) => {
+    dragStartYRef.current = e.clientY;
+    setDragging(true);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+
+  const handlePointerMove = (e) => {
+    if (dragStartYRef.current === null) return;
+    setDragY(Math.max(0, e.clientY - dragStartYRef.current));
+  };
+
+  const handlePointerEnd = () => {
+    if (dragStartYRef.current === null) return;
+    dragStartYRef.current = null;
+    setDragging(false);
+    if (dragY >= 85) {
+      setDragY(0);
+      onClose();
+      return;
+    }
+    setDragY(0);
+  };
+
+  return (
+    <div
+      className="appearance-overlay"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        className="appearance-sheet goal-pushup-sheet"
+        role="dialog"
+        aria-modal="true"
+        style={{
+          transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
+          transition: dragging ? 'none' : 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+      >
+        <div
+          className="appearance-handle-zone"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerEnd}
+          onPointerCancel={handlePointerEnd}
+          title="Drag down to close"
+        >
+          <div className="appearance-handle" aria-hidden="true" />
+        </div>
+        <div className="salary-modal-header" style={{ marginBottom: 14 }}>
+          <h2 className="salary-modal-title">{title}</h2>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
 import { GoalsViewSkeleton } from '../components/DataSkeletons';
 
 const COMMON_ICONS = ['🎯', '📱', '🏍️', '🚗', '💻', '🎮', '🏠', '✈️', '💍', '🎓'];
@@ -17,7 +78,13 @@ const STYLE_OVERRIDE = `
   }
 `;
 
-export default function GoalsView({ symbol, showKHR, khrRate, pushNotification }) {
+export default function GoalsView({
+  symbol,
+  showKHR,
+  khrRate,
+  pushNotification,
+  openNewGoalTick = 0,
+}) {
   const [goals, setGoals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -32,6 +99,12 @@ export default function GoalsView({ symbol, showKHR, khrRate, pushNotification }
   useEffect(() => {
     fetchGoals();
   }, []);
+
+  useEffect(() => {
+    if (openNewGoalTick > 0) {
+      setShowAddModal(true);
+    }
+  }, [openNewGoalTick]);
 
   const fetchGoals = async () => {
     try {
@@ -166,23 +239,13 @@ export default function GoalsView({ symbol, showKHR, khrRate, pushNotification }
   if (loading) return <GoalsViewSkeleton />;
 
   return (
-    <div className="dashboard-view" style={{ padding: '0 24px' }}>
+    <div className="dashboard-view">
       <style>{STYLE_OVERRIDE}</style>
-      <div className="section-header-row" style={{ marginTop: 24 }}>
-        <div>
-          <h2 className="section-title" style={{ marginBottom: 4 }}>🎯 Saving Goals</h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: 14 }}>Track your progress towards big purchases like a phone, motor, or vacation.</p>
-        </div>
-        <button className="btn-add-expense" style={{ width: 'auto', padding: '8px 16px' }} onClick={() => setShowAddModal(true)}>
-          + New Goal
-        </button>
-      </div>
-
-      <div className="budget-cards-grid" style={{ marginTop: 24 }}>
+      <div className="budget-cards-grid">
         {goals.length === 0 ? (
            <div className="empty-state" style={{ gridColumn: '1 / -1' }}>
              <div className="empty-state-icon">🎯</div>
-             <div className="empty-state-title">No Goals Yet</div>
+             <div className="empty-state-title">No Goals</div>
              <div className="empty-state-sub">Start saving for your dreams today!</div>
            </div>
         ) : (
@@ -281,15 +344,10 @@ export default function GoalsView({ symbol, showKHR, khrRate, pushNotification }
         )}
       </div>
 
-      {/* Add Goal Modal */}
+      {/* Add Goal Push-Up Sheet */}
       {showAddModal && (
-        <div className="confirm-overlay" onClick={(e) => e.target === e.currentTarget && setShowAddModal(false)}>
-          <div className="salary-modal" style={{ maxWidth: 400 }}>
-            <div className="salary-modal-header">
-              <h2 className="salary-modal-title">Create New Goal</h2>
-              <button className="modal-close-btn" onClick={() => setShowAddModal(false)}>✕</button>
-            </div>
-            <form onSubmit={handleAddGoal}>
+        <GoalPushUpSheet title="Create New Goal" onClose={() => setShowAddModal(false)}>
+          <form onSubmit={handleAddGoal}>
               <div className="form-group">
                 <label className="form-label">Goal Name (e.g. iPhone 15)</label>
                 <input className="form-input" type="text" required value={form.name} onChange={e => setForm({...form, name: e.target.value})} />
@@ -365,21 +423,34 @@ export default function GoalsView({ symbol, showKHR, khrRate, pushNotification }
                 </div>
               </div>
 
-              <button type="submit" className="btn-add-expense" style={{ marginTop: 16 }}>Create Goal</button>
+              <button
+                type="submit"
+                className="btn-add-expense"
+                style={{
+                  marginTop: 16,
+                  opacity:
+                    !form.name.trim() || !form.targetAmount || Number(form.targetAmount) <= 0 || !form.targetDate
+                      ? 0.45
+                      : 1,
+                  cursor:
+                    !form.name.trim() || !form.targetAmount || Number(form.targetAmount) <= 0 || !form.targetDate
+                      ? 'not-allowed'
+                      : 'pointer',
+                }}
+                disabled={
+                  !form.name.trim() || !form.targetAmount || Number(form.targetAmount) <= 0 || !form.targetDate
+                }
+              >
+                Create Goal
+              </button>
             </form>
-          </div>
-        </div>
+        </GoalPushUpSheet>
       )}
 
-      {/* Add Funds Modal */}
+      {/* Add Funds Push-Up Sheet */}
       {fundingGoal && (
-        <div className="confirm-overlay" onClick={(e) => e.target === e.currentTarget && setFundingGoal(null)}>
-          <div className="salary-modal" style={{ maxWidth: 400 }}>
-            <div className="salary-modal-header">
-              <h2 className="salary-modal-title">Add Funds to {fundingGoal.name}</h2>
-              <button className="modal-close-btn" onClick={() => setFundingGoal(null)}>✕</button>
-            </div>
-            <form onSubmit={handleAddFunds}>
+        <GoalPushUpSheet title={`Add Funds to ${fundingGoal.name}`} onClose={() => setFundingGoal(null)}>
+          <form onSubmit={handleAddFunds}>
               <div className="form-group">
                 <label className="form-label">Amount to Add ({symbol})</label>
                 <input className="form-input" type="number" min="0.01" step="0.01" required autoFocus value={fundAmount} onChange={e => setFundAmount(e.target.value)} />
@@ -392,10 +463,20 @@ export default function GoalsView({ symbol, showKHR, khrRate, pushNotification }
               <div style={{ padding: '12px', background: 'rgba(255,255,255,0.05)', borderRadius: 8, fontSize: 13, color: 'var(--text-muted)', marginBottom: 16 }}>
                 💡 Tip: Don't forget to also log this as a "Savings" expense in your main dashboard if this money is coming from your current paycheck!
               </div>
-              <button type="submit" className="btn-add-expense" style={{ background: 'var(--color-savings)' }}>Deposit Funds</button>
+              <button
+                type="submit"
+                className="btn-add-expense"
+                style={{
+                  background: 'var(--color-savings)',
+                  opacity: !fundAmount || Number(fundAmount) <= 0 ? 0.45 : 1,
+                  cursor: !fundAmount || Number(fundAmount) <= 0 ? 'not-allowed' : 'pointer',
+                }}
+                disabled={!fundAmount || Number(fundAmount) <= 0}
+              >
+                Deposit Funds
+              </button>
             </form>
-          </div>
-        </div>
+        </GoalPushUpSheet>
       )}
     </div>
   );

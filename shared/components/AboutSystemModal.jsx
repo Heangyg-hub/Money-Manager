@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { APP_LOGO } from '../constants/branding';
 import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../context/AuthContext';
 
 const CORE_FEATURES = [
   {
@@ -88,6 +89,7 @@ const SYSTEM_GOALS = [
 
 export default function AboutSystemModal({ open, onClose }) {
   const { t, isKhmer } = useLanguage();
+  const { isAdmin } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
   const [activeFeatureIdx, setActiveFeatureIdx] = useState(0);
   const [carouselPaused, setCarouselPaused] = useState(false);
@@ -272,33 +274,35 @@ export default function AboutSystemModal({ open, onClose }) {
                 </div>
               </div>
 
-              <div className="about-section-card">
-                <div className="about-section-head">
-                  <span className="about-section-badge-icon is-purple" aria-hidden="true">🧩</span>
-                  <div>
-                    <h4 className="about-section-title">{t('techArch')}</h4>
-                    <p className="about-section-sub">
-                      {isKhmer
-                        ? 'បច្ចេកវិទ្យាទំនើប Vercel, Render, MongoDB & Cron-Job.org សម្រាប់ល្បឿន និងស្ថិរភាព ២៤/៧'
-                        : 'Modern stack on Vercel, Render, MongoDB & Cron-Job.org for 24/7 speed and reliability'}
-                    </p>
+              {isAdmin && (
+                <div className="about-section-card">
+                  <div className="about-section-head">
+                    <span className="about-section-badge-icon is-purple" aria-hidden="true">🧩</span>
+                    <div>
+                      <h4 className="about-section-title">{t('techArch')}</h4>
+                      <p className="about-section-sub">
+                        {isKhmer
+                          ? 'បច្ចេកវិទ្យាទំនើប Vercel, Render, MongoDB & Cron-Job.org សម្រាប់ល្បឿន និងស្ថិរភាព ២៤/៧'
+                          : 'Modern stack on Vercel, Render, MongoDB & Cron-Job.org for 24/7 speed and reliability'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="about-stack-row">
+                    {TECH_STACK.map((tech) => (
+                      <div key={tech.name} className="about-stack-chip">
+                        <span className={`about-stack-icon tone-${tech.tone}`} aria-hidden="true">
+                          {tech.icon}
+                        </span>
+                        <div className="about-stack-meta">
+                          <span className="about-stack-name">{tech.name}</span>
+                          <span className="about-stack-role">{tech.role}</span>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
-
-                <div className="about-stack-row">
-                  {TECH_STACK.map((tech) => (
-                    <div key={tech.name} className="about-stack-chip">
-                      <span className={`about-stack-icon tone-${tech.tone}`} aria-hidden="true">
-                        {tech.icon}
-                      </span>
-                      <div className="about-stack-meta">
-                        <span className="about-stack-name">{tech.name}</span>
-                        <span className="about-stack-role">{tech.role}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              )}
             </>
           ) : (
             <div className="about-section-card">

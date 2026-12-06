@@ -1,9 +1,32 @@
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLanguage } from "@shared/context/LanguageContext";
+import { fmtAmount } from "../utils/formatters";
 import CATEGORIES from "./categories";
 
-export default function AddExpenseView({ form, setForm, adding, onSubmit }) {
+export default function AddExpenseView({
+  form,
+  setForm,
+  adding,
+  onSubmit,
+  todayExpenses = [],
+  symbol = "$",
+  openTodayTick = 0,
+}) {
   const { t } = useLanguage();
+  const [todayOpen, setTodayOpen] = useState(false);
+
+  useEffect(() => {
+    if (openTodayTick > 0) {
+      setTodayOpen(true);
+    }
+  }, [openTodayTick]);
+
+  const todayTotal = useMemo(
+    () => todayExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0),
+    [todayExpenses],
+  );
+
   return (
     <div className="expenses-view">
       <div className="expenses-view-body">
@@ -137,6 +160,63 @@ export default function AddExpenseView({ form, setForm, adding, onSubmit }) {
           </form>
         </div>
       </div>
+
+      {todayOpen &&
+        createPortal(
+          <div
+            className="appearance-overlay"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setTodayOpen(false);
+            }}
+          >
+            <div
+              className="appearance-sheet shake-sheet"
+              role="dialog"
+              aria-modal="true"
+              aria-label={t("todayHistory")}
+            >
+              <div className="appearance-handle-zone">
+                <div className="appearance-handle" aria-hidden="true" />
+              </div>
+
+              <div className="addexp-today-sheet-head">
+                <h3 className="shake-sheet-title" style={{ margin: 0 }}>
+                  {t("todayHistory")}
+                </h3>
+                <span className="addexp-today-total-pill">
+                  {fmtAmount(todayTotal, symbol)}
+                </span>
+              </div>
+
+              {todayExpenses.length === 0 ? (
+                <div className="addexp-today-empty">{t("noTodayExpenses")}</div>
+              ) : (
+                <div className="addexp-today-list">
+                  {todayExpenses.map((exp, idx) => {
+                    const cat = CATEGORIES.find((c) => c.id === exp.category);
+                    return (
+                      <div key={exp._id || exp.id || idx} className="addexp-today-row">
+                        <div className="addexp-today-row-left">
+                          <span className="addexp-today-cat-icon" aria-hidden="true">
+                            {cat?.icon || "🧾"}
+                          </span>
+                          <div className="addexp-today-meta">
+                            <span className="addexp-today-desc">{exp.desc}</span>
+                            <span className="addexp-today-cat">{cat?.label || exp.category}</span>
+                          </div>
+                        </div>
+                        <span className="addexp-today-amt">
+                          -{fmtAmount(exp.amount, symbol)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
