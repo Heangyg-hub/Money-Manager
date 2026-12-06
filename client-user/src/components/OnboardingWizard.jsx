@@ -1,6 +1,11 @@
 import { useRef, useState } from "react";
 import { useLanguage } from "@shared/context/LanguageContext";
 import { resolveAvatarSrc } from "@shared/utils/resolveAvatarSrc";
+import {
+  compressImageForUpload,
+  MAX_AVATAR_INPUT_BYTES,
+  MAX_AVATAR_INPUT_MB,
+} from "@shared/utils/compressImage";
 import { bimonthlyRangeLabels, normalizePayDays, ordinal } from "./SalarySetup";
 
 export default function OnboardingWizard({
@@ -33,11 +38,20 @@ export default function OnboardingWizard({
       setError(isKhmer ? "សូមជ្រើសរើសឯកសាររូបភាព។" : "Please choose an image file.");
       return;
     }
+    if (file.size > MAX_AVATAR_INPUT_BYTES) {
+      setError(
+        isKhmer
+          ? `រូបភាពត្រូវតែតូចជាង ${MAX_AVATAR_INPUT_MB} MB។`
+          : `Image must be smaller than ${MAX_AVATAR_INPUT_MB} MB.`,
+      );
+      return;
+    }
     setError("");
     setUploading(true);
     try {
+      const uploadFile = await compressImageForUpload(file);
       const fd = new FormData();
-      fd.append("image", file);
+      fd.append("image", uploadFile);
       const res = await fetch("/api/upload", { method: "POST", body: fd });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.imageUrl) {

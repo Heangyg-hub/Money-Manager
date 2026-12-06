@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { resolveAvatarSrc } from '../utils/resolveAvatarSrc';
+import {
+  compressImageForUpload,
+  MAX_AVATAR_INPUT_BYTES,
+  MAX_AVATAR_INPUT_MB,
+} from '../utils/compressImage';
 import { THEMES, THEME_BY_ID } from '../constants/themes';
 import { useTheme } from '../context/ThemeContext';
 import { LANGUAGE_OPTIONS, useLanguage } from '../context/LanguageContext';
@@ -216,15 +221,16 @@ export default function ProfileModal({
       setError('Please upload an image file (JPG, PNG, etc.).');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setError('Image must be smaller than 5 MB.');
+    if (file.size > MAX_AVATAR_INPUT_BYTES) {
+      setError(`Image must be smaller than ${MAX_AVATAR_INPUT_MB} MB.`);
       return;
     }
 
     setError('');
     setUploadingAvatar(true);
+    const uploadFile = await compressImageForUpload(file);
     const formData = new FormData();
-    formData.append('image', file);
+    formData.append('image', uploadFile);
 
     try {
       const res = await fetch('/api/upload', { method: 'POST', body: formData });
