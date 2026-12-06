@@ -1703,24 +1703,89 @@ export default function CurrencyBankPage({
         className="bank-mobile-section"
         data-mobile-active={mobileSection === "balance" ? "true" : "false"}
       >
-        {/* Life Vault Balance Header */}
-        <div className="bank-scope-tabs" role="tablist" aria-label="Wallet scope">
-          <button
-            type="button"
-            role="tab"
-            aria-selected="true"
-            className="bank-scope-tab bank-scope-tab--vault is-active"
-          >
-            <span className="bank-scope-tab-lbl">
-              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-                <path d="M12 2.5L4.5 5.8v5.6c0 4.8 3.2 9 7.5 10.1 4.3-1.1 7.5-5.3 7.5-10.1V5.8L12 2.5z" fill="#f59e0b" opacity="0.22" stroke="#fbbf24" strokeWidth="1.9" />
-                <rect x="9.2" y="11.2" width="5.6" height="4.4" rx="1" fill="#fbbf24" />
-                <path d="M10.5 11.2V9.8a1.5 1.5 0 0 1 3 0v1.4" fill="none" stroke="#fde68a" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
-              <span>Life Vault</span>
-            </span>
-          </button>
-        </div>
+        {(() => {
+          const availableLeftoverTotal =
+            (currentPeriodAvailableByCategory.needs || 0) +
+            (currentPeriodAvailableByCategory.wants || 0) +
+            (currentPeriodAvailableByCategory.savings || 0);
+          return (
+            <div className="bank-vault-card">
+              <div className="bank-vault-card-head">
+                <div className="bank-vault-card-title-row">
+                  <span className="bank-vault-card-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18">
+                      <path
+                        d="M12 2.5L4.5 5.8v5.6c0 4.8 3.2 9 7.5 10.1 4.3-1.1 7.5-5.3 7.5-10.1V5.8L12 2.5z"
+                        fill="#f59e0b"
+                        opacity="0.22"
+                        stroke="#fbbf24"
+                        strokeWidth="1.9"
+                      />
+                      <rect x="9.2" y="11.2" width="5.6" height="4.4" rx="1" fill="#fbbf24" />
+                      <path
+                        d="M10.5 11.2V9.8a1.5 1.5 0 0 1 3 0v1.4"
+                        fill="none"
+                        stroke="#fde68a"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </span>
+                  <div>
+                    <div className="bank-vault-card-title">Life Vault</div>
+                    <div className="bank-vault-card-sub">
+                      Protected Personal Reserve
+                    </div>
+                  </div>
+                </div>
+                <span className="bank-vault-card-badge">
+                  {vaultMonthsCovered >= 0.1
+                    ? `~${vaultMonthsCovered.toFixed(1)} mo Needs`
+                    : "Active"}
+                </span>
+              </div>
+
+              <div className="bank-vault-card-balance-row">
+                <div>
+                  <div className="bank-vault-card-lbl">Total Vault Balance</div>
+                  <div className="bank-vault-card-amount">
+                    {loading ? "…" : fmtAmount(vaultBalance, symbol)}
+                  </div>
+                  {showKHR && effectiveKhrRate > 0 && (
+                    <div className="bank-vault-card-khr">
+                      {fmtKHR(vaultBalance, effectiveKhrRate)}
+                    </div>
+                  )}
+                </div>
+                {periodDepositedTotal > 0 && (
+                  <div className="bank-vault-card-period-pill">
+                    <span>This period</span>
+                    <strong>+{fmtAmount(periodDepositedTotal, symbol)}</strong>
+                  </div>
+                )}
+              </div>
+
+              <div className="bank-vault-card-actions">
+                <button
+                  type="button"
+                  className="bank-vault-action-btn bank-vault-action-btn--primary"
+                  onClick={() => setVaultAddOpen(true)}
+                >
+                  + Add to Vault
+                </button>
+                <button
+                  type="button"
+                  className="bank-vault-action-btn bank-vault-action-btn--secondary"
+                  onClick={() => setMobileSection("leftover")}
+                >
+                  {availableLeftoverTotal > 0
+                    ? `Deposit Leftover (${fmtAmount(availableLeftoverTotal, symbol)})`
+                    : "View Leftover"}
+                </button>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* LEFTOVER SUMMARY PANEL */}
