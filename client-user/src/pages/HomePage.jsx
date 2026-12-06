@@ -2043,17 +2043,6 @@ export default function HomePage() {
                     showKHR={salaryInfo.showKHR}
                     khrRate={effectiveKhrRate}
                   />
-                  <SpendingPredictions
-                    expenses={expenses}
-                    symbol={symbol}
-                    forecastDays={totalPeriodDays}
-                    isBimonthly={isBimonthly}
-                    payrollType={salaryInfo.payrollType}
-                    periodLabel={periodInfo?.label}
-                    periodBudget={salary}
-                    showKHR={salaryInfo.showKHR}
-                    khrRate={effectiveKhrRate}
-                  />
                 </>
               ) : (
                 <div className="empty-state" style={{ marginTop: "40px" }}>
