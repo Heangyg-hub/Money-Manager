@@ -27,6 +27,7 @@ import {
 } from "../components/ServiceIcons";
 import { useAuth } from "@shared/context/AuthContext";
 import { useTheme } from "@shared/context/ThemeContext";
+import { useLanguage } from "@shared/context/LanguageContext";
 import Snowfall, { XmasCardSnowCap } from "../components/Snowfall";
 import XmasLightsParade from "../components/XmasLightsParade";
 import {
@@ -88,6 +89,7 @@ function useNotifications() {
 export default function HomePage() {
   const { user, isAdmin, logout, updateProfile, refreshUser } = useAuth();
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const now = new Date();
 
   const [payrollGate, setPayrollGate] = useState(null);
@@ -1468,26 +1470,26 @@ export default function HomePage() {
               onClick={() => setActiveView("dashboard")}
             >
               <span>‹</span>
-              <span>Home</span>
+              <span>{t("home")}</span>
             </button>
             <span className="mobile-subpage-title">
               {activeView === "bank"
-                ? "Accounts"
+                ? t("subBank")
                 : activeView === "expenses"
-                  ? "Expenses"
+                  ? t("subExpenses")
                   : activeView === "goals"
-                    ? "Saving Goals"
+                    ? t("subGoals")
                     : activeView === "history"
-                      ? "Transfer History"
+                      ? t("subHistory")
                       : activeView === "formula"
-                        ? "50/30/20 Plan"
+                        ? t("subFormula")
                         : activeView === "balance"
-                          ? "Account Balance"
+                          ? t("subBalance")
                           : activeView === "analytics"
-                            ? "Analytics"
+                            ? t("subAnalytics")
                           : activeView === "profile"
-                            ? "My Profile"
-                            : "Exchange Rate"}
+                            ? t("subProfile")
+                            : t("subExchange")}
             </span>
           </div>
         )}
@@ -1602,7 +1604,7 @@ export default function HomePage() {
                   </span>
                   <div className="aba-mobile-greeting">
                     <div className="aba-mobile-hello">
-                      Hello, {user?.displayName || user?.username || "User"}!
+                      {t("hello")}, {user?.displayName || user?.username || "User"}!
                     </div>
                     <div className="aba-mobile-period">
                       {periodInfo?.label ||
@@ -1674,7 +1676,7 @@ export default function HomePage() {
               >
                 {theme === "christmas" && <XmasCardSnowCap />}
                 <div className="aba-hero-top">
-                  <span className="aba-hero-label">Available Balance</span>
+                  <span className="aba-hero-label">{t("availableBalance")}</span>
                   <span className="aba-hero-badge">
                     {salaryInfo.currency || "USD"} ›
                   </span>
@@ -1703,25 +1705,25 @@ export default function HomePage() {
                       setActiveView("profile");
                     }}
                   >
-                    Tap here to set your salary &amp; period
+                    {t("tapSetSalary")}
                   </button>
                 )}
 
                 <div className="aba-hero-metrics">
                   <div className="aba-hero-metric">
-                    <span className="aba-hero-metric-lbl">Salary</span>
+                    <span className="aba-hero-metric-lbl">{t("salary")}</span>
                     <span className="aba-hero-metric-val">
                       {hideSalary ? "••••" : fmtAmount(salary, symbol)}
                     </span>
                   </div>
                   <div className="aba-hero-metric">
-                    <span className="aba-hero-metric-lbl">Spent</span>
+                    <span className="aba-hero-metric-lbl">{t("spent")}</span>
                     <span className="aba-hero-metric-val">
                       {fmtAmount(totalSpent, symbol)}
                     </span>
                   </div>
                   <div className="aba-hero-metric">
-                    <span className="aba-hero-metric-lbl">Daily</span>
+                    <span className="aba-hero-metric-lbl">{t("daily")}</span>
                     <span className="aba-hero-metric-val">
                       {hideSalary ? "••••" : fmtAmount(dailyBudget, symbol)}
                     </span>
@@ -1731,12 +1733,12 @@ export default function HomePage() {
 
               <div className="aba-services-grid" aria-label="Quick Services">
                 {[
-                  { view: "expenses", label: "Add Expense", Icon: AddExpenseIcon, XmasIcon: XmasAddExpenseIcon },
-                  { view: "bank", label: "Accounts", Icon: AccountsIcon, XmasIcon: XmasAccountsIcon },
-                  { view: "goals", label: "Goals", Icon: GoalsIcon, XmasIcon: XmasGoalsIcon },
-                  { view: "exchange", label: "MEF Rate", Icon: MefRateIcon, XmasIcon: XmasMefRateIcon },
-                  { view: "formula", label: "50/30/20", Icon: RulePieIcon, XmasIcon: XmasRulePieIcon },
-                  { view: "history", label: "History", Icon: HistoryIcon, XmasIcon: XmasHistoryIcon },
+                  { view: "expenses", label: t("svcAddExpense"), Icon: AddExpenseIcon, XmasIcon: XmasAddExpenseIcon },
+                  { view: "bank", label: t("svcAccounts"), Icon: AccountsIcon, XmasIcon: XmasAccountsIcon },
+                  { view: "goals", label: t("svcGoals"), Icon: GoalsIcon, XmasIcon: XmasGoalsIcon },
+                  { view: "exchange", label: t("svcMefRate"), Icon: MefRateIcon, XmasIcon: XmasMefRateIcon },
+                  { view: "formula", label: t("svcRule"), Icon: RulePieIcon, XmasIcon: XmasRulePieIcon },
+                  { view: "history", label: t("svcHistory"), Icon: HistoryIcon, XmasIcon: XmasHistoryIcon },
                 ].map(({ view, label, Icon, XmasIcon }) => (
                   <ServiceTile
                     key={view}

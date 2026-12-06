@@ -1,5 +1,5 @@
 import React from "react";
-import { fmtAmount, formatEnteredAmount } from "../utils/formatters";
+import { fmtAmount, fmtDate, formatEnteredAmount } from "../utils/formatters";
 import { BUDGET_BUCKET_META } from "../utils/expenseAffordability";
 
 /* ── ConfirmDialog ── */

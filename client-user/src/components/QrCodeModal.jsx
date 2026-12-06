@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import jsQR from "jsqr";
 import { useTheme } from "@shared/context/ThemeContext";
+import { useLanguage } from "@shared/context/LanguageContext";
 import { convertExpenseAmount } from "../utils/exchangeRateCache";
 
 function parseMmKhqr(rawText) {
@@ -50,6 +51,7 @@ export default function QrCodeModal({
   onTransferSuccess,
 }) {
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const isChristmas = theme === "christmas";
   const [mode, setMode] = useState("my-qr"); // 'my-qr' | 'scan'
   const [qrActionStatus, setQrActionStatus] = useState("");
@@ -686,14 +688,14 @@ export default function QrCodeModal({
             {mode === "my-qr" ? (
               <>
                 <div className="khqr-header">
-                  <h2 className="khqr-title">My QR</h2>
+                  <h2 className="khqr-title">{t("myQr")}</h2>
                   <p className="khqr-subtitle">
-                    Use this QR code to receive money from others
+                    {t("myQrSub")}
                   </p>
                   {isChristmas && (
                     <div className="khqr-xmas-edition-pill">
                       <span aria-hidden="true">❄️</span>
-                      <span>Christmas edition</span>
+                      <span>{t("xmasEdition")}</span>
                     </div>
                   )}
                 </div>
@@ -829,7 +831,7 @@ export default function QrCodeModal({
                     </div>
                   </div>
                   {isChristmas && (
-                    <div className="khqr-xmas-card-note">Works with any MMKHQR banking app</div>
+                    <div className="khqr-xmas-card-note">{t("khqrBankNote")}</div>
                   )}
                 </div>
 
@@ -845,7 +847,7 @@ export default function QrCodeModal({
                       <polyline points="7 10 12 15 17 10" />
                       <line x1="12" y1="15" x2="12" y2="3" />
                     </svg>
-                    <span>Save image</span>
+                    <span>{t("saveImage")}</span>
                   </button>
                   <button
                     type="button"
@@ -858,7 +860,7 @@ export default function QrCodeModal({
                       <polyline points="16 6 12 2 8 6" />
                       <line x1="12" y1="2" x2="12" y2="15" />
                     </svg>
-                    <span>Share</span>
+                    <span>{t("share")}</span>
                   </button>
                 </div>
                 {qrActionStatus && (
@@ -868,7 +870,7 @@ export default function QrCodeModal({
                 )}
 
                 {isChristmas && (
-                  <div className="khqr-xmas-footer">❄️ Happy holidays ❄️</div>
+                  <div className="khqr-xmas-footer">❄️ {t("happyHolidays")} ❄️</div>
                 )}
               </>
             ) : (

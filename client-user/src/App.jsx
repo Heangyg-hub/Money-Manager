@@ -2,6 +2,7 @@ import './App.css';
 import './styles/theme-christmas.css';
 import { AuthProvider, useAuth } from '@shared/context/AuthContext';
 import { ThemeProvider } from '@shared/context/ThemeContext';
+import { LanguageProvider } from '@shared/context/LanguageContext';
 import { SecurityProvider, useSecurity } from '@shared/context/SecurityContext';
 import LoginPage from '@shared/pages/LoginPage';
 import PasscodeLockScreen from '@shared/components/PasscodeLockScreen';
@@ -29,12 +30,14 @@ function AppInner() {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <AuthProvider>
-        <SecurityProvider>
-          <AppInner />
-        </SecurityProvider>
-      </AuthProvider>
-    </ThemeProvider>
+    <LanguageProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <SecurityProvider>
+            <AppInner />
+          </SecurityProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    </LanguageProvider>
   );
 }

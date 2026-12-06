@@ -1,7 +1,9 @@
 import React from "react";
+import { useLanguage } from "@shared/context/LanguageContext";
 import CATEGORIES from "./categories";
 
 export default function AddExpenseView({ form, setForm, adding, onSubmit }) {
+  const { t } = useLanguage();
   return (
     <div className="expenses-view">
       <div className="expenses-view-body">
@@ -12,7 +14,7 @@ export default function AddExpenseView({ form, setForm, adding, onSubmit }) {
               alt=""
               className="expense-form-title-icon"
             />
-            <span>Add Expense</span>{" "}
+            <span>{t("addExpenseTitle")}</span>{" "}
             <span
               style={{
                 fontSize: 12,
@@ -20,19 +22,19 @@ export default function AddExpenseView({ form, setForm, adding, onSubmit }) {
                 fontWeight: 400,
               }}
             >
-              Log a new transaction
+              {t("addExpenseSub")}
             </span>
           </div>
           <form onSubmit={onSubmit} id="form-add-expense">
             <div className="form-group">
               <label className="form-label" htmlFor="input-desc">
-                Description
+                {t("description")}
               </label>
               <input
                 id="input-desc"
                 className="form-input"
                 type="text"
-                placeholder="e.g., Weekly groceries"
+                placeholder={t("descPlaceholder")}
                 value={form.desc}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, desc: e.target.value }))
@@ -42,7 +44,7 @@ export default function AddExpenseView({ form, setForm, adding, onSubmit }) {
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="input-amount">
-                Amount
+                {t("amount")}
               </label>
               <div style={{ display: "flex", gap: "8px" }}>
                 <select
@@ -77,7 +79,7 @@ export default function AddExpenseView({ form, setForm, adding, onSubmit }) {
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="input-category">
-                Category
+                {t("category")}
               </label>
               <select
                 id="input-category"
@@ -87,21 +89,21 @@ export default function AddExpenseView({ form, setForm, adding, onSubmit }) {
                   setForm((f) => ({ ...f, category: e.target.value }))
                 }
               >
-                <optgroup label="👛 Needs (50%)">
+                <optgroup label={t("catNeeds")}>
                   {CATEGORIES.filter((c) => c.type === "needs").map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.icon} {c.label}
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="🎉 Wants (30%)">
+                <optgroup label={t("catWants")}>
                   {CATEGORIES.filter((c) => c.type === "wants").map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.icon} {c.label}
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="🏦 Savings & Debt (20%)">
+                <optgroup label={t("catSavings")}>
                   {CATEGORIES.filter((c) => c.type === "savings").map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.icon} {c.label}
@@ -112,7 +114,7 @@ export default function AddExpenseView({ form, setForm, adding, onSubmit }) {
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="input-date">
-                Date
+                {t("date")}
               </label>
               <input
                 id="input-date"
@@ -130,7 +132,7 @@ export default function AddExpenseView({ form, setForm, adding, onSubmit }) {
               id="btn-add-expense"
               className={`btn-add-expense ${adding ? "loading" : ""}`}
             >
-              {adding ? "⏳ Adding…" : "+ Add Expense "}
+              {adding ? t("addingBtn") : t("addExpenseBtn")}
             </button>
           </form>
         </div>

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { resolveAvatarSrc } from '../utils/resolveAvatarSrc';
 import { THEMES, THEME_BY_ID } from '../constants/themes';
 import { useTheme } from '../context/ThemeContext';
+import { LANGUAGE_OPTIONS, useLanguage } from '../context/LanguageContext';
 import { useSecurity } from '../context/SecurityContext';
 import { playThemeChime } from '../utils/xmasSounds';
 import PasscodeLockScreen from './PasscodeLockScreen';
@@ -50,6 +51,7 @@ export default function ProfileModal({
     musicEnabled,
     setMusicEnabled,
   } = useTheme();
+  const { lang, setLang, t } = useLanguage();
   const [displayName, setDisplayName] = useState('');
   const [editingName, setEditingName] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -62,6 +64,7 @@ export default function ProfileModal({
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
   const [securityOpen, setSecurityOpen] = useState(false);
   const [shakeOpen, setShakeOpen] = useState(false);
   const [paySoundVoiceOpen, setPaySoundVoiceOpen] = useState(false);
@@ -436,7 +439,7 @@ export default function ProfileModal({
             )}
 
             <div className="profile-group-block">
-              <div className="profile-group-label">ACCOUNT</div>
+              <div className="profile-group-label">{t('secAccount')}</div>
               <div className="profile-list-card">
                 <button
                   type="button"
@@ -445,7 +448,7 @@ export default function ProfileModal({
                 >
                   <span className="profile-list-row-left">
                     <span className="profile-list-icon">👤</span>
-                    <span>Display name</span>
+                    <span>{t('displayName')}</span>
                   </span>
                   <span className="profile-list-row-right">
                     <span className="profile-list-val">{displayName || user?.username || 'User'}</span>
@@ -484,10 +487,10 @@ export default function ProfileModal({
                 >
                   <span className="profile-list-row-left">
                     <span className="profile-list-icon">📱</span>
-                    <span>Mobile number</span>
+                    <span>{t('mobileNumber')}</span>
                   </span>
                   <span className="profile-list-row-right">
-                    <span className="profile-list-val">{phoneNumber || 'Not set'}</span>
+                    <span className="profile-list-val">{phoneNumber || t('notSet')}</span>
                     <span className="profile-list-chevron">{editingPhone ? '⌄' : '›'}</span>
                   </span>
                 </button>
@@ -519,7 +522,7 @@ export default function ProfileModal({
 
             {typeof renderSettings === 'function' && (
               <div className="profile-group-block">
-                <div className="profile-group-label">BUDGET</div>
+                <div className="profile-group-label">{t('secBudget')}</div>
                 <div className="profile-list-card">
                   {renderSettings({ closeModal: onClose })}
                 </div>
@@ -527,7 +530,7 @@ export default function ProfileModal({
             )}
 
             <div className="profile-group-block">
-              <div className="profile-group-label">APPEARANCE</div>
+              <div className="profile-group-label">{t('secAppearance')}</div>
               <div className="profile-list-card">
                 <button
                   type="button"
@@ -539,10 +542,25 @@ export default function ProfileModal({
                 >
                   <span className="profile-theme-left">
                     <span aria-hidden="true">🎨</span>
-                    <span>Themes</span>
+                    <span>{t('themes')}</span>
                   </span>
                   <span className="profile-list-row-value">
                     <span>{THEME_BY_ID[theme]?.name || 'Default'}</span>
+                    <span className="profile-list-chevron">›</span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className="profile-list-row"
+                  onClick={() => setLanguageOpen(true)}
+                >
+                  <span className="profile-theme-left">
+                    <span aria-hidden="true">🌐</span>
+                    <span>{t('language')}</span>
+                  </span>
+                  <span className="profile-list-row-value">
+                    <span>{LANGUAGE_OPTIONS.find((l) => l.id === lang)?.shortLabel || 'English'}</span>
                     <span className="profile-list-chevron">›</span>
                   </span>
                 </button>
@@ -550,7 +568,7 @@ export default function ProfileModal({
             </div>
 
             <div className="profile-group-block">
-              <div className="profile-group-label">SECURITY</div>
+              <div className="profile-group-label">{t('secSecurity')}</div>
               <div className="profile-list-card">
                 <button
                   type="button"
@@ -568,13 +586,13 @@ export default function ProfileModal({
                       </svg>
                     </span>
                     <span className="profile-sec-meta">
-                      <span className="profile-sec-title">Passcode &amp; Biometrics</span>
+                      <span className="profile-sec-title">{t('passcodeBiometrics')}</span>
                       <span className={`profile-sec-sub${securityEnabled ? ' is-enabled' : ''}`}>
                         {securityEnabled
                           ? biometricsEnabled
-                            ? 'Enabled · Biometrics On'
-                            : 'Enabled'
-                          : 'Disabled'}
+                            ? `${t('enabled')} · Biometrics`
+                            : t('enabled')
+                          : t('disabled')}
                       </span>
                     </span>
                   </span>
@@ -585,7 +603,7 @@ export default function ProfileModal({
 
             {typeof onChangeShakeAction === 'function' && shakeOptions.length > 0 && (
               <div className="profile-group-block">
-                <div className="profile-group-label">SHAKE ACTION</div>
+                <div className="profile-group-label">{t('secShakeAction')}</div>
                 <div className="profile-list-card">
                   <button
                     type="button"
@@ -601,9 +619,9 @@ export default function ProfileModal({
                         </svg>
                       </span>
                       <span className="profile-sec-meta">
-                        <span className="profile-sec-title">Shake Action</span>
+                        <span className="profile-sec-title">{t('shakeAction')}</span>
                         <span className="profile-sec-sub">
-                          Choose a feature to launch when you shake your phone.
+                          {t('shakeActionSub')}
                         </span>
                       </span>
                     </span>
@@ -619,16 +637,13 @@ export default function ProfileModal({
             {paySound && typeof onTogglePaySound === 'function' && (
               <div className="profile-group-block">
                 <div className="profile-group-label paysound-label-row">
-                  <span>PAY-SOUND</span>
+                  <span>{t('secPaySound')}</span>
                   <span className="paysound-beta-badge">Beta</span>
                 </div>
                 <div className="profile-list-card paysound-card">
                   <div className="paysound-info-banner">
                     <span className="paysound-info-icon" aria-hidden="true">i</span>
-                    <span>
-                      PaySound will be disabled when your phone is on{' '}
-                      <strong>Do Not Disturb</strong> or <strong>Power Saving Mode</strong>.
-                    </span>
+                    <span>{t('paySoundBanner')}</span>
                   </div>
 
                   <div className="profile-list-row profile-list-row--static profile-sec-row">
@@ -642,10 +657,8 @@ export default function ProfileModal({
                         </svg>
                       </span>
                       <span className="profile-sec-meta">
-                        <span className="profile-sec-title">Enable PaySound</span>
-                        <span className="profile-sec-sub">
-                          Stay informed about received payments with instant voice alerts.
-                        </span>
+                        <span className="profile-sec-title">{t('enablePaySound')}</span>
+                        <span className="profile-sec-sub">{t('enablePaySoundSub')}</span>
                       </span>
                     </span>
                     <button
@@ -673,10 +686,8 @@ export default function ProfileModal({
                         </svg>
                       </span>
                       <span className="profile-sec-meta">
-                        <span className="profile-sec-title">PaySound for MMKHQR</span>
-                        <span className="profile-sec-sub">
-                          Get voice notifications for incoming transactions to your accounts linked with MMKHQR.
-                        </span>
+                        <span className="profile-sec-title">{t('paySoundQr')}</span>
+                        <span className="profile-sec-sub">{t('paySoundQrSub')}</span>
                       </span>
                     </span>
                     <button
@@ -710,8 +721,8 @@ export default function ProfileModal({
                           </svg>
                         </span>
                         <span className="profile-sec-meta">
-                          <span className="profile-sec-title">Voice Type</span>
-                          <span className="profile-sec-sub">Select the voice type.</span>
+                          <span className="profile-sec-title">{t('voiceType')}</span>
+                          <span className="profile-sec-sub">{t('voiceTypeSub')}</span>
                         </span>
                       </span>
                       <span className="profile-list-row-value">
@@ -737,7 +748,7 @@ export default function ProfileModal({
                     onLogout();
                   }}
                 >
-                  Log out
+                  {t('logout')}
                 </button>
                 <div className="profile-version-wrap">
                   <button
@@ -749,7 +760,7 @@ export default function ProfileModal({
                       <span className="profile-dev-pill-icon" aria-hidden="true">i</span>
                       <span className="profile-dev-card-text">
                         <span className="profile-dev-card-title">DEVELOPED BY YOUNG SENGHEANG ©2026</span>
-                        <span className="profile-dev-card-sub">About system, goals &amp; architecture</span>
+                        <span className="profile-dev-card-sub">{t('aboutCardSub')}</span>
                       </span>
                     </span>
                     <span className="profile-dev-card-right">
@@ -1045,6 +1056,19 @@ export default function ProfileModal({
             document.body,
           )}
         <AboutSystemModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+        {languageOpen &&
+          createPortal(
+            <LanguageSheet
+              onClose={() => setLanguageOpen(false)}
+              lang={lang}
+              onSelect={(nextLang) => {
+                setLang(nextLang);
+                setLanguageOpen(false);
+              }}
+              t={t}
+            />,
+            document.body,
+          )}
         {paySoundVoiceOpen &&
           paySound &&
           createPortal(
@@ -1569,6 +1593,57 @@ function ShakeActionSheet({
               Test Shake
             </button>
           )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LanguageSheet({ onClose, lang, onSelect, t }) {
+  return (
+    <div
+      className="appearance-overlay"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="appearance-sheet shake-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('selectLanguageTitle')}
+      >
+        <div className="appearance-handle-zone">
+          <div className="appearance-handle" aria-hidden="true" />
+        </div>
+
+        <div className="shake-sheet-hero">
+          <h3 className="shake-sheet-title">{t('selectLanguageTitle')}</h3>
+          <p className="shake-sheet-sub">{t('selectLanguageSub')}</p>
+        </div>
+
+        <div className="shake-action-list" role="radiogroup" aria-label="Language options">
+          {LANGUAGE_OPTIONS.map((opt) => {
+            const selected = opt.id === lang;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                className={`shake-action-row ${selected ? 'is-selected' : ''}`}
+                onClick={() => onSelect(opt.id)}
+              >
+                <span>
+                  <span style={{ marginRight: 8 }} aria-hidden="true">{opt.flag}</span>
+                  {opt.label}
+                </span>
+                <span className={`shake-radio ${selected ? 'is-selected' : ''}`} aria-hidden="true">
+                  {selected && <span className="shake-radio-dot" />}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>

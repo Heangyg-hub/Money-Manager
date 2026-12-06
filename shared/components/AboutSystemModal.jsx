@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { APP_LOGO } from '../constants/branding';
+import { useLanguage } from '../context/LanguageContext';
 
 const CORE_FEATURES = [
   {
@@ -82,6 +83,7 @@ const SYSTEM_GOALS = [
 ];
 
 export default function AboutSystemModal({ open, onClose }) {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState('overview');
   const [activeFeatureIdx, setActiveFeatureIdx] = useState(0);
   const [carouselPaused, setCarouselPaused] = useState(false);
@@ -119,7 +121,7 @@ export default function AboutSystemModal({ open, onClose }) {
               onClick={() => setActiveTab('overview')}
             >
               <span aria-hidden="true">👤</span>
-              <span>Creator &amp; System</span>
+              <span>{t('tabCreatorSystem')}</span>
             </button>
             <button
               type="button"
@@ -129,7 +131,7 @@ export default function AboutSystemModal({ open, onClose }) {
               onClick={() => setActiveTab('goals')}
             >
               <span aria-hidden="true">🎯</span>
-              <span>Goals &amp; Reason</span>
+              <span>{t('tabGoalsReason')}</span>
             </button>
           </div>
           <button
@@ -186,7 +188,7 @@ export default function AboutSystemModal({ open, onClose }) {
                 <div className="about-section-head">
                   <span className="about-section-badge-icon" aria-hidden="true">✨</span>
                   <div>
-                    <h4 className="about-section-title">What Money Manager Provides</h4>
+                    <h4 className="about-section-title">{t('whatProvides')}</h4>
                     <p className="about-section-sub">
                       Personal Finance, Envelope Budgeting &amp; Instant QR System
                     </p>
@@ -257,7 +259,7 @@ export default function AboutSystemModal({ open, onClose }) {
                 <div className="about-section-head">
                   <span className="about-section-badge-icon is-purple" aria-hidden="true">🧩</span>
                   <div>
-                    <h4 className="about-section-title">Technology &amp; System Architecture</h4>
+                    <h4 className="about-section-title">{t('techArch')}</h4>
                     <p className="about-section-sub">
                       Modern stack built for speed, security, and mobile-first reliability
                     </p>
@@ -284,7 +286,7 @@ export default function AboutSystemModal({ open, onClose }) {
               <div className="about-section-head">
                 <span className="about-section-badge-icon" aria-hidden="true">🎯</span>
                 <div>
-                  <h4 className="about-section-title">Why We Built Money Manager</h4>
+                  <h4 className="about-section-title">{t('whyBuilt')}</h4>
                   <p className="about-section-sub">
                     Core goals and the real-world problems this system solves
                   </p>
