@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLanguage } from "@shared/context/LanguageContext";
 import { fmtAmount } from "../utils/formatters";
@@ -15,11 +15,13 @@ export default function AddExpenseView({
 }) {
   const { t } = useLanguage();
   const [todayOpen, setTodayOpen] = useState(false);
+  const prevTickRef = useRef(openTodayTick);
 
   useEffect(() => {
-    if (openTodayTick > 0) {
+    if (openTodayTick > prevTickRef.current) {
       setTodayOpen(true);
     }
+    prevTickRef.current = openTodayTick;
   }, [openTodayTick]);
 
   const todayTotal = useMemo(

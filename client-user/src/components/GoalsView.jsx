@@ -95,15 +95,17 @@ export default function GoalsView({
   // Fund modal state
   const [fundingGoal, setFundingGoal] = useState(null);
   const [fundAmount, setFundAmount] = useState('');
+  const prevOpenTickRef = useRef(openNewGoalTick);
 
   useEffect(() => {
     fetchGoals();
   }, []);
 
   useEffect(() => {
-    if (openNewGoalTick > 0) {
+    if (openNewGoalTick > prevOpenTickRef.current) {
       setShowAddModal(true);
     }
+    prevOpenTickRef.current = openNewGoalTick;
   }, [openNewGoalTick]);
 
   const fetchGoals = async () => {
