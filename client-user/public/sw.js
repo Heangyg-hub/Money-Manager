@@ -1,10 +1,18 @@
-const CACHE_NAME = 'mm-shell-v1';
+const CACHE_NAME = 'mm-shell-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      cache.addAll(['/', '/manifest.webmanifest', '/Logo_system/accounting.png']).catch(() => {}),
+      cache
+        .addAll([
+          '/',
+          '/manifest.webmanifest',
+          '/Logo_system/accounting.png',
+          '/Logo_system/accounting-192.png',
+          '/Logo_system/accounting-180.png',
+        ])
+        .catch(() => {}),
     ),
   );
 });
