@@ -208,6 +208,7 @@ export default function HomePage() {
           useCustomRate: Boolean(data.useCustomRate),
           customBuyRate: Number(data.customBuyRate) || 0,
           customSellRate: Number(data.customSellRate) || 0,
+          banks: Array.isArray(data.banks) ? data.banks : [],
           updatedAt: data.updatedAt || null,
         });
       }
@@ -221,7 +222,7 @@ export default function HomePage() {
   }, [fetchGlobalExchangeRate]);
 
   useEffect(() => {
-    if (activeView === "exchange") {
+    if (activeView === "exchange" || activeView === "expenses") {
       fetchGlobalExchangeRate();
     }
   }, [activeView, fetchGlobalExchangeRate]);
@@ -297,6 +298,13 @@ export default function HomePage() {
   const effectiveSellRate = resolvedRates.sellRate;
   const effectiveKhrRate = resolvedRates.displayRate;
   const isCustomRateActive = resolvedRates.isCustomActive;
+  const adminBanks = useMemo(
+    () =>
+      Array.isArray(globalExchangeRate?.banks)
+        ? globalExchangeRate.banks.filter((b) => b && b.isActive !== false)
+        : [],
+    [globalExchangeRate?.banks],
+  );
 
   /* form state */
   const [form, setForm] = useState({
@@ -983,6 +991,17 @@ export default function HomePage() {
 
   function buildExpensePayload(formData) {
     const cat = CATEGORIES.find((c) => c.id === formData.category);
+    const defaultBank = adminBanks.find((b) => b.isDefault) || adminBanks[0] || null;
+    const selectedBank = formData.bankId
+      ? adminBanks.find((b) => String(b._id || b.name) === String(formData.bankId)) || defaultBank
+      : isCustomRateActive
+        ? defaultBank
+        : null;
+    const useBuyRate =
+      selectedBank && selectedBank.buyRate > 0 ? Number(selectedBank.buyRate) : effectiveBuyRate;
+    const useSellRate =
+      selectedBank && selectedBank.sellRate > 0 ? Number(selectedBank.sellRate) : effectiveSellRate;
+
     const {
       convertedAmount: finalAmount,
       appliedRate,
@@ -991,8 +1010,8 @@ export default function HomePage() {
       amount: formData.amount,
       fromCurrency: formData.currency,
       toCurrency: salaryInfo.currency,
-      buyRate: effectiveBuyRate,
-      sellRate: effectiveSellRate,
+      buyRate: useBuyRate,
+      sellRate: useSellRate,
     });
 
     const expDate = new Date(formData.date + "T00:00:00");
@@ -1015,6 +1034,8 @@ export default function HomePage() {
       amount: finalAmount,
       originalAmount: Number(formData.amount),
       originalCurrency: formData.currency,
+      bankName: selectedBank ? selectedBank.name : "",
+      exchangeRateUsed: formData.currency !== salaryInfo.currency ? Number(appliedRate) || 0 : 0,
       category: formData.category,
       categoryLabel: cat?.label || formData.category,
       categoryIcon: cat?.icon || "💸",
@@ -2066,6 +2087,7 @@ export default function HomePage() {
               effectiveBuyRate={effectiveBuyRate}
               effectiveSellRate={effectiveSellRate}
               isCustomRateActive={isCustomRateActive}
+              banks={adminBanks}
               liveRateFetchedAt={liveRateFetchedAt}
               globalUpdatedAt={globalExchangeRate?.updatedAt}
               rateRefreshing={rateRefreshing}
@@ -2248,6 +2270,8 @@ export default function HomePage() {
             )}
             symbol={symbol}
             openTodayTick={todayHistoryTick}
+            banks={adminBanks}
+            budgetCurrency={salaryInfo.currency}
           />
         )}
 

@@ -7,6 +7,8 @@ const ExpenseSchema = new mongoose.Schema({
     amount: { type: Number, required: true },
     originalAmount: { type: Number },
     originalCurrency: { type: String },
+    bankName: { type: String, default: '' },
+    exchangeRateUsed: { type: Number, default: 0 },
     category: { type: String, required: true },
     categoryLabel: { type: String },
     categoryIcon: { type: String },

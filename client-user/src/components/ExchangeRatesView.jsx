@@ -94,6 +94,7 @@ export default function ExchangeRatesView({
   effectiveBuyRate,
   effectiveSellRate,
   isCustomRateActive,
+  banks = [],
   liveRateFetchedAt,
   globalUpdatedAt,
   rateRefreshing,
@@ -107,6 +108,29 @@ export default function ExchangeRatesView({
   const [amountInput, setAmountInput] = useState("1.00");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pendingCurrency, setPendingCurrency] = useState(baseCurrency);
+  const activeBanks = useMemo(
+    () => (Array.isArray(banks) ? banks.filter((b) => b && b.isActive !== false) : []),
+    [banks],
+  );
+  const defaultBank = useMemo(
+    () => activeBanks.find((b) => b.isDefault) || activeBanks[0] || null,
+    [activeBanks],
+  );
+  const [selectedBankKey, setSelectedBankKey] = useState("");
+
+  const activeBank = useMemo(() => {
+    if (!activeBanks.length) return null;
+    if (selectedBankKey) {
+      const found = activeBanks.find((b) => String(b._id || b.name) === selectedBankKey);
+      if (found) return found;
+    }
+    return defaultBank;
+  }, [activeBanks, defaultBank, selectedBankKey]);
+
+  const displayBuyRate =
+    activeBank && activeBank.buyRate > 0 ? Number(activeBank.buyRate) : effectiveBuyRate;
+  const displaySellRate =
+    activeBank && activeBank.sellRate > 0 ? Number(activeBank.sellRate) : effectiveSellRate;
 
   const numericAmount = useMemo(() => {
     const parsed = parseFloat(String(amountInput).replace(/,/g, ""));
@@ -115,8 +139,8 @@ export default function ExchangeRatesView({
 
   const getUnitRate = (from, to) => {
     if (from === to) return 1;
-    if (from === "USD" && to === "KHR") return effectiveBuyRate || 4000;
-    return 1 / (effectiveSellRate || 4000);
+    if (from === "USD" && to === "KHR") return displayBuyRate || 4000;
+    return 1 / (displaySellRate || 4000);
   };
 
   const baseMeta =
@@ -172,21 +196,60 @@ export default function ExchangeRatesView({
         {/* Active Buy / Sell summary strip */}
         <div className="exr-spread-bar">
           <span
-            className={`exr-source-pill ${isCustomRateActive ? "custom" : "live"}`}
+            className={`exr-source-pill ${isCustomRateActive || activeBank ? "custom" : "live"}`}
           >
             <span className="exr-dot" />
-            {isCustomRateActive ? "Custom Bank" : "Live MEF"}
+            {activeBank ? activeBank.name : isCustomRateActive ? "Custom Bank" : "Live MEF"}
           </span>
           <div className="exr-buysell-inline">
             <span>
-              Buy <strong>{effectiveBuyRate.toLocaleString(undefined, { maximumFractionDigits: 2 })} ៛</strong>
+              Buy <strong>{displayBuyRate.toLocaleString(undefined, { maximumFractionDigits: 2 })} ៛</strong>
             </span>
             <span className="exr-divider">·</span>
             <span>
-              Sell <strong>{effectiveSellRate.toLocaleString(undefined, { maximumFractionDigits: 2 })} ៛</strong>
+              Sell <strong>{displaySellRate.toLocaleString(undefined, { maximumFractionDigits: 2 })} ៛</strong>
             </span>
           </div>
         </div>
+
+        {activeBanks.length >= 1 && (
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 6,
+              marginTop: 10,
+            }}
+          >
+            {activeBanks.map((b) => {
+              const key = String(b._id || b.name);
+              const isSelected = activeBank && String(activeBank._id || activeBank.name) === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setSelectedBankKey(key)}
+                  style={{
+                    padding: "6px 12px",
+                    borderRadius: 999,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    border: isSelected
+                      ? "1px solid rgba(245, 158, 11, 0.55)"
+                      : "1px solid rgba(255, 255, 255, 0.12)",
+                    background: isSelected
+                      ? "rgba(245, 158, 11, 0.16)"
+                      : "rgba(255, 255, 255, 0.04)",
+                    color: isSelected ? "#fde68a" : "#cbd5e1",
+                  }}
+                >
+                  🏦 {b.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* ABA-style Blue Base Currency Converter Pill */}

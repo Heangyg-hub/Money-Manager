@@ -9,6 +9,7 @@ exports.getExchangeRateSetting = async (req, res) => {
                 useCustomRate: false,
                 customBuyRate: 0,
                 customSellRate: 0,
+                banks: [],
                 updatedBy: null,
                 updatedAt: null,
             };
@@ -21,7 +22,7 @@ exports.getExchangeRateSetting = async (req, res) => {
 
 exports.updateExchangeRateSetting = async (req, res) => {
     try {
-        const { useCustomRate, customBuyRate, customSellRate } = req.body;
+        const { useCustomRate, customBuyRate, customSellRate, banks } = req.body;
         const update = {
             updatedBy: req.user.id,
         };
@@ -42,6 +43,53 @@ exports.updateExchangeRateSetting = async (req, res) => {
                 return res.status(400).json({ message: 'Invalid Sell rate.' });
             }
             update.customSellRate = sell;
+        }
+
+        if (Array.isArray(banks)) {
+            const sanitized = [];
+            for (const b of banks) {
+                const name = String(b?.name || '').trim();
+                if (!name) {
+                    return res.status(400).json({ message: 'Each bank must have a name.' });
+                }
+                const buyRate = Number(b?.buyRate) || 0;
+                const sellRate = Number(b?.sellRate) || 0;
+                if (!Number.isFinite(buyRate) || buyRate < 0 || !Number.isFinite(sellRate) || sellRate < 0) {
+                    return res.status(400).json({ message: `Invalid rate for bank "${name}".` });
+                }
+                const item = {
+                    name,
+                    buyRate,
+                    sellRate,
+                    isActive: b?.isActive !== false,
+                    isDefault: Boolean(b?.isDefault),
+                };
+                if (b?._id && /^[a-f\d]{24}$/i.test(String(b._id))) {
+                    item._id = b._id;
+                }
+                sanitized.push(item);
+            }
+
+            // Ensure single default among active banks (if any exist)
+            let hasDefault = false;
+            for (const item of sanitized) {
+                if (item.isDefault && item.isActive && !hasDefault) {
+                    hasDefault = true;
+                } else {
+                    item.isDefault = false;
+                }
+            }
+            if (!hasDefault) {
+                const firstActive = sanitized.find((b) => b.isActive);
+                if (firstActive) firstActive.isDefault = true;
+            }
+
+            update.banks = sanitized;
+            const defaultBank = sanitized.find((b) => b.isDefault) || sanitized.find((b) => b.isActive);
+            if (defaultBank) {
+                update.customBuyRate = defaultBank.buyRate;
+                update.customSellRate = defaultBank.sellRate;
+            }
         }
 
         const setting = await ExchangeRateSetting.findOneAndUpdate(

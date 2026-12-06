@@ -12,6 +12,8 @@ export default function AddExpenseView({
   todayExpenses = [],
   symbol = "$",
   openTodayTick = 0,
+  banks = [],
+  budgetCurrency = "USD",
 }) {
   const { t } = useLanguage();
   const [todayOpen, setTodayOpen] = useState(false);
@@ -102,6 +104,41 @@ export default function AddExpenseView({
                 />
               </div>
             </div>
+            {banks.filter((b) => b && b.isActive !== false).length > 0 && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="input-bank-rate">
+                  {form.currency !== budgetCurrency
+                    ? "Bank Exchange Rate"
+                    : "Paid via Bank"}
+                </label>
+                <select
+                  id="input-bank-rate"
+                  className="form-select"
+                  value={
+                    form.bankId ||
+                    String(
+                      (banks.find((b) => b.isDefault) || banks[0])?._id ||
+                        (banks.find((b) => b.isDefault) || banks[0])?.name ||
+                        "",
+                    )
+                  }
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, bankId: e.target.value }))
+                  }
+                >
+                  {banks
+                    .filter((b) => b && b.isActive !== false)
+                    .map((b) => {
+                      const val = String(b._id || b.name);
+                      return (
+                        <option key={val} value={val}>
+                          {b.name}
+                        </option>
+                      );
+                    })}
+                </select>
+              </div>
+            )}
             <div className="form-group">
               <label className="form-label" htmlFor="input-category">
                 {t("category")}

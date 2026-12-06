@@ -17,18 +17,20 @@ export default function AdminExchangeRatePage() {
     useCustomRate: false,
     customBuyRate: 0,
     customSellRate: 0,
+    banks: [],
     updatedAt: null,
     updatedBy: null,
   });
-  const [buyInput, setBuyInput] = useState('');
-  const [sellInput, setSellInput] = useState('');
+  const [bankNameInput, setBankNameInput] = useState('');
+  const [bankBuyInput, setBankBuyInput] = useState('');
+  const [bankSellInput, setBankSellInput] = useState('');
+  const [editingBankIdx, setEditingBankIdx] = useState(null);
   const [liveRates, setLiveRates] = useState({ rate: 0, buyRate: 0, sellRate: 0 });
   const [liveRateFetchedAt, setLiveRateFetchedAt] = useState(null);
   const [liveRateValidDate, setLiveRateValidDate] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
   const [toast, setToast] = useState(null);
 
   const showToast = useCallback((msg, type = 'success') => {
@@ -50,12 +52,10 @@ export default function AdminExchangeRatePage() {
           useCustomRate: Boolean(data.useCustomRate),
           customBuyRate: loadedBuy,
           customSellRate: loadedSell,
+          banks: Array.isArray(data.banks) ? data.banks : [],
           updatedAt: data.updatedAt || null,
           updatedBy: data.updatedBy || null,
         });
-        setBuyInput(loadedBuy > 0 ? String(loadedBuy) : '');
-        setSellInput(loadedSell > 0 ? String(loadedSell) : '');
-        setIsEditing(loadedBuy === 0 && loadedSell === 0);
       }
     } catch {
       showToast('Failed to load exchange rate settings.', 'error');
@@ -141,14 +141,10 @@ export default function AdminExchangeRatePage() {
         useCustomRate: Boolean(data.useCustomRate),
         customBuyRate: savedBuy,
         customSellRate: savedSell,
+        banks: Array.isArray(data.banks) ? data.banks : [],
         updatedAt: data.updatedAt || null,
         updatedBy: data.updatedBy || null,
       });
-      setBuyInput(savedBuy > 0 ? String(savedBuy) : '');
-      setSellInput(savedSell > 0 ? String(savedSell) : '');
-      if (payload.customBuyRate !== undefined || payload.customSellRate !== undefined) {
-        setIsEditing(false);
-      }
       showToast(successMsg);
     } catch (err) {
       showToast(err.message || 'Failed to save exchange rate settings.', 'error');
@@ -165,40 +161,76 @@ export default function AdminExchangeRatePage() {
     );
   };
 
-  const handleSaveRates = async (e) => {
+  const handleSaveBank = async (e) => {
     e.preventDefault();
-    const buy = parseFloat(buyInput);
-    const sell = parseFloat(sellInput);
-    if ((!buy || buy <= 0) && (!sell || sell <= 0)) {
-      showToast('Please enter at least one valid Buy or Sell rate.', 'error');
+    const name = bankNameInput.trim();
+    const buyRate = parseFloat(bankBuyInput) || 0;
+    const sellRate = parseFloat(bankSellInput) || 0;
+    if (!name) {
+      showToast('Please enter a bank name.', 'error');
       return;
     }
+    if (buyRate <= 0 || sellRate <= 0) {
+      showToast('Please enter valid Buy and Sell rates (> 0).', 'error');
+      return;
+    }
+
+    const nextBanks = [...(setting.banks || [])];
+    if (editingBankIdx !== null && nextBanks[editingBankIdx]) {
+      nextBanks[editingBankIdx] = {
+        ...nextBanks[editingBankIdx],
+        name,
+        buyRate,
+        sellRate,
+      };
+    } else {
+      nextBanks.push({
+        name,
+        buyRate,
+        sellRate,
+        isActive: true,
+        isDefault: nextBanks.length === 0,
+      });
+    }
+
     await persistSetting(
-      {
-        customBuyRate: Number.isFinite(buy) && buy > 0 ? buy : 0,
-        customSellRate: Number.isFinite(sell) && sell > 0 ? sell : 0,
-      },
-      'Custom Buy & Sell rates saved for all users.',
+      { banks: nextBanks },
+      editingBankIdx !== null ? `Updated ${name} rates.` : `Added ${name} bank rates.`,
+    );
+    setBankNameInput('');
+    setBankBuyInput('');
+    setBankSellInput('');
+    setEditingBankIdx(null);
+  };
+
+  const handleSetDefaultBank = async (idx) => {
+    const nextBanks = (setting.banks || []).map((b, i) => ({
+      ...b,
+      isDefault: i === idx,
+    }));
+    const chosen = nextBanks[idx];
+    await persistSetting(
+      { banks: nextBanks, useCustomRate: true },
+      `${chosen?.name || 'Bank'} set as default rate for all users.`,
     );
   };
 
+  const handleDeleteBank = async (idx) => {
+    const removed = setting.banks?.[idx];
+    const nextBanks = (setting.banks || []).filter((_, i) => i !== idx);
+    await persistSetting(
+      { banks: nextBanks },
+      `Removed ${removed?.name || 'bank'}.`,
+    );
+    if (editingBankIdx === idx) {
+      setEditingBankIdx(null);
+      setBankNameInput('');
+      setBankBuyInput('');
+      setBankSellInput('');
+    }
+  };
+
   const resolved = resolveExchangeRates({ adminSetting: setting, liveRates, currency: 'USD' });
-  const buyNum = parseFloat(buyInput) || 0;
-  const sellNum = parseFloat(sellInput) || 0;
-  const hasSavedCustom = setting.customBuyRate > 0 || setting.customSellRate > 0;
-  const hasChanges = buyNum !== setting.customBuyRate || sellNum !== setting.customSellRate;
-
-  const handleStartEdit = () => {
-    setBuyInput(setting.customBuyRate > 0 ? String(setting.customBuyRate) : '');
-    setSellInput(setting.customSellRate > 0 ? String(setting.customSellRate) : '');
-    setIsEditing(true);
-  };
-
-  const handleCancelEdit = () => {
-    setBuyInput(setting.customBuyRate > 0 ? String(setting.customBuyRate) : '');
-    setSellInput(setting.customSellRate > 0 ? String(setting.customSellRate) : '');
-    setIsEditing(false);
-  };
 
   return (
     <div className="admin-page">
@@ -253,7 +285,7 @@ export default function AdminExchangeRatePage() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+            gridTemplateColumns: '1fr',
             gap: 24,
             alignItems: 'start',
           }}
@@ -525,224 +557,288 @@ export default function AdminExchangeRatePage() {
               </button>
             </div>
 
-            {/* Buy & Sell Form */}
-            <form onSubmit={handleSaveRates} style={{ padding: '20px 22px' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 12,
-                  marginBottom: 14,
-                }}
-              >
+            {/* Banks Buy & Sell Rates Management */}
+            <div style={{ padding: '20px 22px' }}>
+              <div style={{ marginBottom: 14 }}>
                 <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: 15 }}>
-                  Custom Buy &amp; Sell Rates
+                  Banks Buy &amp; Sell Rates
                 </div>
-                {hasSavedCustom && !isEditing && (
-                  <span
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      letterSpacing: 0.5,
-                      padding: '3px 9px',
-                      borderRadius: 999,
-                      background: 'rgba(16,185,129,0.14)',
-                      color: '#10b981',
-                    }}
-                  >
-                    ✓ Saved
-                  </span>
-                )}
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-                <div>
-                  <label
-                    htmlFor="admin-custom-buy-rate"
-                    style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 6 }}
-                  >
-                    BUY (USD → KHR)
-                  </label>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      background: isEditing
-                        ? 'var(--bg-secondary, rgba(15,23,42,0.55))'
-                        : 'rgba(15,23,42,0.28)',
-                      border: `1px solid ${isEditing ? 'rgba(129,140,248,0.45)' : 'var(--border-subtle)'}`,
-                      borderRadius: 10,
-                      padding: '0 12px',
-                      gap: 6,
-                      transition: 'border-color 0.2s ease, background 0.2s ease',
-                    }}
-                  >
-                    <input
-                      id="admin-custom-buy-rate"
-                      type="number"
-                      min="0"
-                      step="1"
-                      disabled={!isEditing || saving}
-                      placeholder={resolved.liveBuy > 0 ? String(Math.round(resolved.liveBuy)) : '4050'}
-                      value={buyInput}
-                      onChange={(e) => setBuyInput(e.target.value)}
-                      style={{
-                        width: '100%',
-                        flex: 1,
-                        minWidth: 0,
-                        background: 'transparent',
-                        border: 'none',
-                        outline: 'none',
-                        color: isEditing ? 'var(--text-primary)' : 'var(--text-secondary, #cbd5e1)',
-                        fontSize: 15,
-                        fontWeight: isEditing ? 500 : 700,
-                        padding: '11px 0',
-                        cursor: isEditing ? 'text' : 'default',
-                      }}
-                    />
-                    <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>៛</span>
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 5 }}>
-                    Used when users pay KHR from USD
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="admin-custom-sell-rate"
-                    style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#60a5fa', marginBottom: 6 }}
-                  >
-                    SELL (KHR → USD)
-                  </label>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      background: isEditing
-                        ? 'var(--bg-secondary, rgba(15,23,42,0.55))'
-                        : 'rgba(15,23,42,0.28)',
-                      border: `1px solid ${isEditing ? 'rgba(129,140,248,0.45)' : 'var(--border-subtle)'}`,
-                      borderRadius: 10,
-                      padding: '0 12px',
-                      gap: 6,
-                      transition: 'border-color 0.2s ease, background 0.2s ease',
-                    }}
-                  >
-                    <input
-                      id="admin-custom-sell-rate"
-                      type="number"
-                      min="0"
-                      step="1"
-                      disabled={!isEditing || saving}
-                      placeholder={resolved.liveSell > 0 ? String(Math.round(resolved.liveSell)) : '4100'}
-                      value={sellInput}
-                      onChange={(e) => setSellInput(e.target.value)}
-                      style={{
-                        width: '100%',
-                        flex: 1,
-                        minWidth: 0,
-                        background: 'transparent',
-                        border: 'none',
-                        outline: 'none',
-                        color: isEditing ? 'var(--text-primary)' : 'var(--text-secondary, #cbd5e1)',
-                        fontSize: 15,
-                        fontWeight: isEditing ? 500 : 700,
-                        padding: '11px 0',
-                        cursor: isEditing ? 'text' : 'default',
-                      }}
-                    />
-                    <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>៛</span>
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 5 }}>
-                    Used when users pay USD from KHR
-                  </div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
+                  Add banks (e.g. ABA Bank, ACLEDA, Wing) so users can view or choose a bank rate when adding expenses.
                 </div>
               </div>
 
-              {isEditing && buyNum > 0 && sellNum > 0 && buyNum > sellNum && (
-                <div style={{ marginTop: 12, fontSize: 12, color: '#f59e0b' }}>
-                  Note: Usually Bank Buy is lower than Bank Sell (e.g. Buy 4,050 ៛ / Sell 4,100 ៛).
-                </div>
-              )}
-
-              <div
+              <form
+                onSubmit={handleSaveBank}
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(180px, 1.6fr) minmax(120px, 1fr) minmax(120px, 1fr) auto',
                   gap: 12,
-                  marginTop: 18,
-                  flexWrap: 'wrap',
+                  alignItems: 'end',
+                  marginBottom: 20,
+                  padding: '14px 16px',
+                  borderRadius: 12,
+                  background: 'rgba(15,23,42,0.35)',
+                  border: '1px solid var(--border-subtle)',
                 }}
               >
-                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                  {setting.updatedAt
-                    ? `Last saved ${new Date(setting.updatedAt).toLocaleString()}`
-                    : 'No custom rates saved yet'}
+                <div>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6 }}>
+                    Bank Name
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. ABA Bank"
+                    value={bankNameInput}
+                    onChange={(e) => setBankNameInput(e.target.value)}
+                    disabled={saving}
+                  />
                 </div>
-
-                {!isEditing && hasSavedCustom ? (
-                  <button
-                    type="button"
-                    onClick={handleStartEdit}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 7,
-                      padding: '10px 18px',
-                      borderRadius: 10,
-                      border: '1px solid rgba(129,140,248,0.4)',
-                      background: 'rgba(99,102,241,0.12)',
-                      color: '#a5b4fc',
-                      fontSize: 13,
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    ✎ Edit Rates
-                  </button>
-                ) : (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    {hasSavedCustom && (
-                      <button
-                        type="button"
-                        onClick={handleCancelEdit}
-                        disabled={saving}
-                        style={{
-                          padding: '10px 16px',
-                          borderRadius: 10,
-                          border: '1px solid var(--border-subtle)',
-                          background: 'transparent',
-                          color: 'var(--text-muted)',
-                          fontSize: 13,
-                          fontWeight: 600,
-                          cursor: saving ? 'not-allowed' : 'pointer',
-                        }}
-                      >
-                        Cancel
-                      </button>
-                    )}
+                <div>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 6 }}>
+                    Buy (USD → KHR)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="any"
+                    className="form-input"
+                    placeholder="4060"
+                    value={bankBuyInput}
+                    onChange={(e) => setBankBuyInput(e.target.value)}
+                    disabled={saving}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#60a5fa', marginBottom: 6 }}>
+                    Sell (KHR → USD)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="any"
+                    className="form-input"
+                    placeholder="4088"
+                    value={bankSellInput}
+                    onChange={(e) => setBankSellInput(e.target.value)}
+                    disabled={saving}
+                  />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                  {editingBankIdx !== null && (
                     <button
-                      type="submit"
-                      className="admin-create-btn"
-                      disabled={saving || (hasSavedCustom && !hasChanges)}
+                      type="button"
+                      onClick={() => {
+                        setEditingBankIdx(null);
+                        setBankNameInput('');
+                        setBankBuyInput('');
+                        setBankSellInput('');
+                      }}
                       style={{
-                        opacity: saving || (hasSavedCustom && !hasChanges) ? 0.55 : 1,
-                        cursor: saving || (hasSavedCustom && !hasChanges) ? 'not-allowed' : 'pointer',
+                        padding: '10px 14px',
+                        borderRadius: 10,
+                        border: '1px solid var(--border-subtle)',
+                        background: 'transparent',
+                        color: 'var(--text-muted)',
+                        fontSize: 13,
+                        fontWeight: 600,
+                        cursor: 'pointer',
                       }}
                     >
-                      {saving
-                        ? 'Saving...'
-                        : hasSavedCustom
-                          ? 'Update Rates'
-                          : 'Save Custom Rates'}
+                      Cancel
                     </button>
-                  </div>
-                )}
-              </div>
-            </form>
+                  )}
+                  <button type="submit" className="admin-create-btn" disabled={saving}>
+                    {editingBankIdx !== null ? 'Update Bank' : '+ Add Bank'}
+                  </button>
+                </div>
+              </form>
+
+              {(setting.banks || []).length === 0 ? (
+                <div style={{ fontSize: 13, color: 'var(--text-muted)', padding: '8px 0' }}>
+                  No banks added yet. Add your first bank above.
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 14 }}>
+                  {setting.banks.map((b, idx) => {
+                    const spread = Math.max(0, Number(b.sellRate) - Number(b.buyRate));
+                    return (
+                      <div
+                        key={b._id || `${b.name}-${idx}`}
+                        style={{
+                          padding: 16,
+                          borderRadius: 14,
+                          background: b.isDefault
+                            ? 'linear-gradient(145deg, rgba(245,158,11,0.12), rgba(15,23,42,0.55))'
+                            : 'rgba(15,23,42,0.42)',
+                          border: `1px solid ${b.isDefault ? 'rgba(245,158,11,0.48)' : 'var(--border-subtle)'}`,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 12,
+                          boxShadow: b.isDefault ? '0 8px 24px rgba(245,158,11,0.08)' : 'none',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                            <span
+                              style={{
+                                width: 30,
+                                height: 30,
+                                borderRadius: 8,
+                                background: b.isDefault ? 'rgba(245,158,11,0.18)' : 'rgba(148,163,184,0.12)',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: 14,
+                                flexShrink: 0,
+                              }}
+                            >
+                              🏦
+                            </span>
+                            <strong
+                              style={{
+                                color: 'var(--text-primary)',
+                                fontSize: 15,
+                                fontWeight: 700,
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
+                              {b.name}
+                            </strong>
+                          </div>
+                          {b.isDefault ? (
+                            <span
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 800,
+                                textTransform: 'uppercase',
+                                letterSpacing: 0.4,
+                                padding: '3px 9px',
+                                borderRadius: 999,
+                                background: 'rgba(245,158,11,0.2)',
+                                border: '1px solid rgba(245,158,11,0.4)',
+                                color: '#fbbf24',
+                                flexShrink: 0,
+                              }}
+                            >
+                              Default
+                            </span>
+                          ) : (
+                            <span style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>
+                              Spread {spread.toLocaleString()} ៛
+                            </span>
+                          )}
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                          <div
+                            style={{
+                              padding: '10px 12px',
+                              borderRadius: 10,
+                              background: 'rgba(16,185,129,0.08)',
+                              border: '1px solid rgba(16,185,129,0.2)',
+                            }}
+                          >
+                            <div style={{ fontSize: 10, fontWeight: 700, color: '#10b981', textTransform: 'uppercase' }}>
+                              Buy (USD→KHR)
+                            </div>
+                            <div style={{ fontSize: 16, fontWeight: 800, color: '#f8fafc', marginTop: 2 }}>
+                              {Number(b.buyRate).toLocaleString()} ៛
+                            </div>
+                          </div>
+                          <div
+                            style={{
+                              padding: '10px 12px',
+                              borderRadius: 10,
+                              background: 'rgba(96,165,250,0.08)',
+                              border: '1px solid rgba(96,165,250,0.2)',
+                            }}
+                          >
+                            <div style={{ fontSize: 10, fontWeight: 700, color: '#60a5fa', textTransform: 'uppercase' }}>
+                              Sell (KHR→USD)
+                            </div>
+                            <div style={{ fontSize: 16, fontWeight: 800, color: '#f8fafc', marginTop: 2 }}>
+                              {Number(b.sellRate).toLocaleString()} ៛
+                            </div>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 4, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                          {!b.isDefault ? (
+                            <button
+                              type="button"
+                              onClick={() => handleSetDefaultBank(idx)}
+                              disabled={saving}
+                              style={{
+                                flex: 1,
+                                padding: '7px 10px',
+                                borderRadius: 8,
+                                border: '1px solid rgba(245,158,11,0.4)',
+                                background: 'rgba(245,158,11,0.1)',
+                                color: '#fbbf24',
+                                fontSize: 12,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              ★ Set Default
+                            </button>
+                          ) : (
+                            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                              Spread: <strong style={{ color: '#f8fafc' }}>{spread.toLocaleString()} ៛</strong>
+                            </span>
+                          )}
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingBankIdx(idx);
+                                setBankNameInput(b.name);
+                                setBankBuyInput(String(b.buyRate));
+                                setBankSellInput(String(b.sellRate));
+                              }}
+                              disabled={saving}
+                              style={{
+                                padding: '7px 11px',
+                                borderRadius: 8,
+                                border: '1px solid var(--border-subtle)',
+                                background: 'rgba(129,140,248,0.12)',
+                                color: '#a5b4fc',
+                                fontSize: 12,
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteBank(idx)}
+                              disabled={saving}
+                              style={{
+                                padding: '7px 11px',
+                                borderRadius: 8,
+                                border: '1px solid rgba(239,68,68,0.35)',
+                                background: 'rgba(239,68,68,0.1)',
+                                color: '#f87171',
+                                fontSize: 12,
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
