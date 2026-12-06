@@ -71,7 +71,7 @@ import {
 
 import AddExpenseView from "../components/AddExpenseView";
 import { MONTHS, fmtAmount, fmtKHR, fmtDate, todayISO, dateToLocalKey } from "../utils/formatters";
-import { ConfirmDialog, ExpenseConfirmDialog } from "../components/HomeDialogs";
+import { ConfirmDialog, ExpenseConfirmDialog, ReceivedMoneyDialog } from "../components/HomeDialogs";
 import { BudgetCard, PaycheckPlanPanel, SummaryBar } from "../components/BudgetWidgets";
 
 let _notifId = 0;
@@ -334,6 +334,7 @@ export default function HomePage() {
   }, [onboardingKey]);
   const [qrHistoryOpen, setQrHistoryOpen] = useState(false);
   const [qrNotifData, setQrNotifData] = useState({ unreadCount: 0, items: [] });
+  const [receivedQueue, setReceivedQueue] = useState([]);
   const qrAnnouncedKey = `mm_announced_qr_ids:${user?.id || user?._id || user?.username || "anon"}`;
   const announcedQrIdsRef = useRef(null);
   if (announcedQrIdsRef.current === null) {
@@ -552,11 +553,8 @@ export default function HomePage() {
       if (fresh.length > 0) {
         fresh.forEach((item) => {
           announcedQrIdsRef.current.add(item.id);
-          push(
-            `💸 ${item.label}: +${fmtAmount(item.amount, symbol)} added to Life Vault!`,
-            "success",
-          );
         });
+        setReceivedQueue((prev) => [...prev, ...fresh]);
         try {
           const recentIds = Array.from(announcedQrIdsRef.current).slice(-100);
           localStorage.setItem(qrAnnouncedKey, JSON.stringify(recentIds));
@@ -1490,6 +1488,12 @@ export default function HomePage() {
             confirming={adding}
           />
         )}
+
+        <ReceivedMoneyDialog
+          item={receivedQueue[0] || null}
+          symbol={symbol}
+          onOk={() => setReceivedQueue((prev) => prev.slice(1))}
+        />
 
         <QrCodeModal
           open={qrModalOpen}

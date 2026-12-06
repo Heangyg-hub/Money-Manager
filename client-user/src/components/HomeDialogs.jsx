@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { useLanguage } from "@shared/context/LanguageContext";
 import { fmtAmount, fmtDate, formatEnteredAmount } from "../utils/formatters";
 import { BUDGET_BUCKET_META } from "../utils/expenseAffordability";
 
@@ -331,6 +332,71 @@ export function ExpenseConfirmDialog({
             </button>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+export function ReceivedMoneyDialog({ item, symbol, onOk }) {
+  const { isKhmer } = useLanguage();
+  if (!item) return null;
+
+  const senderName =
+    String(item.label || "")
+      .replace(/^QR Received\s*[←<-]*\s*/i, "")
+      .trim() || (isKhmer ? "អ្នកផ្ញើ" : "Sender");
+
+  const timeLabel = item.createdAt
+    ? new Date(item.createdAt).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : fmtDate(item.date);
+
+  return (
+    <div className="confirm-overlay recv-modal-overlay" role="dialog" aria-modal="true" aria-label="Money Received">
+      <div className="confirm-dialog recv-modal-card">
+        <div className="recv-modal-icon" aria-hidden="true">💸</div>
+        <h3 className="recv-modal-title">
+          {isKhmer ? "ទទួលបានប្រាក់!" : "Money Received!"}
+        </h3>
+        <div className="recv-modal-amount">
+          +{fmtAmount(item.amount, symbol)}
+        </div>
+        {item.originalCurrency &&
+          item.originalCurrency !== "USD" &&
+          item.originalAmount > 0 && (
+            <div className="recv-modal-orig">
+              ({formatEnteredAmount(item.originalAmount, item.originalCurrency)})
+            </div>
+          )}
+
+        <div className="recv-modal-details">
+          <div className="recv-modal-row">
+            <span>{isKhmer ? "ពី" : "From"}</span>
+            <strong>{senderName}</strong>
+          </div>
+          <div className="recv-modal-row">
+            <span>{isKhmer ? "ចូលទៅក្នុង" : "Added to"}</span>
+            <strong>🔒 Life Vault</strong>
+          </div>
+          {timeLabel && (
+            <div className="recv-modal-row">
+              <span>{isKhmer ? "ម៉ោង" : "Time"}</span>
+              <strong>{timeLabel}</strong>
+            </div>
+          )}
+          {item.note && (
+            <div className="recv-modal-row">
+              <span>{isKhmer ? "ចំណាំ" : "Note"}</span>
+              <strong>{item.note}</strong>
+            </div>
+          )}
+        </div>
+
+        <button type="button" className="btn-add-expense recv-modal-ok" onClick={onOk}>
+          {isKhmer ? "យល់ព្រម (OK)" : "OK"}
+        </button>
       </div>
     </div>
   );

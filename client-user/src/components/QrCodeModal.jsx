@@ -587,11 +587,19 @@ export default function QrCodeModal({
               )}
               {scanDetected && (
                 <div className="aba-scan-3d-stage">
-                  <div className="aba-scan-3d-card">
-                    {detectedQrUrl ? (
-                      <img src={detectedQrUrl} alt="" className="aba-scan-3d-img" draggable={false} />
-                    ) : null}
-                    <div className="khqr-center-emblem" aria-hidden="true">
+                  <div className="aba-scan-emblem-pop">
+                    <span className="aba-scan-emblem-ring" aria-hidden="true" />
+                    <div
+                      className={`aba-scan-emblem-circle${isChristmas ? " is-xmas" : ""}`}
+                      aria-hidden="true"
+                    >
+                      {isChristmas && (
+                        <svg className="aba-scan-santa-hat" viewBox="0 0 34 22" aria-hidden="true">
+                          <path d="M5 18 C7 5, 22 2, 28 11 L24 18 Z" fill="#dc2626" />
+                          <circle cx="29" cy="11" r="3.2" fill="#ffffff" />
+                          <rect x="3" y="16" width="23" height="5" rx="2.5" fill="#ffffff" />
+                        </svg>
+                      )}
                       <span>{detectedQrCcy === "KHR" ? "៛" : "$"}</span>
                     </div>
                     <div className="aba-scan-3d-check">✓</div>

@@ -177,9 +177,13 @@ const CurrencyBankController = {
             const allowedWallets = ['general', 'needs', 'wants', 'savings'];
             const fromWallet = allowedWallets.includes(sourceWallet) ? sourceWallet : 'general';
 
+            const escapedUsername = cleanUsername.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const [sender, recipient] = await Promise.all([
                 User.findById(req.user.id).select('username displayName'),
-                User.findOne({ username: cleanUsername, isActive: { $ne: false } }).select('_id username displayName'),
+                User.findOne({
+                    username: { $regex: `^${escapedUsername}$`, $options: 'i' },
+                    isActive: { $ne: false },
+                }).select('_id username displayName'),
             ]);
 
             if (!recipient) {

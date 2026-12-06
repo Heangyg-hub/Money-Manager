@@ -786,3 +786,85 @@
   cursor: pointer;
 }
 
+/* Received Money Alert Modal */
+.recv-modal-overlay {
+  z-index: 1350;
+  padding: 20px;
+}
+
+.recv-modal-card {
+  max-width: 360px;
+  width: 100%;
+  padding: 22px 20px 20px;
+  border-radius: 22px;
+  text-align: center;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.6);
+}
+
+.recv-modal-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  margin-bottom: 10px;
+}
+
+.recv-modal-title {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.recv-modal-amount {
+  font-size: 28px;
+  font-weight: 900;
+  color: #34d399;
+  letter-spacing: -0.5px;
+}
+
+.recv-modal-orig {
+  font-size: 12px;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.recv-modal-details {
+  margin: 16px 0 18px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.recv-modal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.recv-modal-row span {
+  color: #94a3b8;
+}
+
+.recv-modal-row strong {
+  color: #f8fafc;
+  font-weight: 700;
+  text-align: right;
+}
+
+.recv-modal-ok {
+  background: linear-gradient(135deg, #10b981, #059669);
+}
+
