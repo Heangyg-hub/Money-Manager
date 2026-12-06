@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <!-- Laptop Base (Isometric) -->
+  <polygon points="8,76 58,48 100,72 50,100" fill="#e2e8f0" />
+  <polygon points="8,76 50,100 50,106 8,82" fill="#cbd5e1" />
+  <polygon points="50,100 100,72 100,78 50,106" fill="#94a3b8" />
+  <!-- Keyboard Area -->
+  <polygon points="22,74 58,54 83,68 47,88" fill="#cbd5e1" />
+  <g stroke="#334155" stroke-width="2.6" stroke-linecap="round">
+    <line x1="27" y1="74" x2="55" y2="58" />
+    <line x1="33" y1="77" x2="61" y2="61" />
+    <line x1="39" y1="81" x2="67" y2="65" />
+    <line x1="45" y1="84" x2="73" y2="68" />
+  </g>
+  <!-- Trackpad -->
+  <polygon points="50,88 61,82 70,87 59,93" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1" />
+
+  <!-- Laptop Screen Back/Frame -->
+  <polygon points="4,37 64,4 64,49 4,82" fill="#334155" />
+  <polygon points="64,4 67,6 67,51 64,49" fill="#1e293b" />
+  <polygon points="4,37 64,4 67,6 7,39" fill="#475569" />
+  <!-- White Screen -->
+  <polygon points="8,39 62,9 62,47 8,77" fill="#ffffff" />
+
+  <!-- Screen Chart Grid -->
+  <g stroke="#e2e8f0" stroke-width="0.9">
+    <line x1="12" y1="44" x2="44" y2="26" />
+    <line x1="12" y1="53" x2="44" y2="35" />
+    <line x1="12" y1="62" x2="44" y2="44" />
+    <line x1="18" y1="36" x2="18" y2="68" />
+    <line x1="26" y1="31" x2="26" y2="63" />
+    <line x1="34" y1="27" x2="34" y2="59" />
+    <line x1="42" y1="22" x2="42" y2="54" />
+  </g>
+  <!-- Bar Charts on Screen -->
+  <polygon points="12,51 19,47 19,69 12,73" fill="#d97706" />
+  <polygon points="24,35 31,31 31,62 24,66" fill="#ef4444" />
+  <polygon points="36,33 43,29 43,55 36,59" fill="#8b5cf6" />
+
+  <!-- Pie Charts on Screen -->
+  <ellipse cx="53" cy="24" rx="5.5" ry="7.2" fill="#f59e0b" />
+  <path d="M53 24 L53 16.8 A5.5 7.2 0 0 1 58.2 21.5 Z" fill="#8b5cf6" />
+  <path d="M53 24 L58.2 21.5 A5.5 7.2 0 0 1 53 31.2 Z" fill="#4ade80" />
+
+  <ellipse cx="53" cy="42" rx="5.5" ry="7.2" fill="#f43f5e" />
+  <path d="M53 42 L53 34.8 A5.5 7.2 0 0 1 58.5 42 L53 49.2 Z" fill="#fbbf24" />
+
+  <!-- Calculator (Top Right) -->
+  <polygon points="67,38 97,21 124,37 94,54" fill="#334155" />
+  <polygon points="67,38 94,54 94,61 67,45" fill="#1e293b" />
+  <polygon points="94,54 124,37 124,44 94,61" fill="#0f172a" />
+  <!-- Calculator LCD Display -->
+  <polygon points="73,37 96,24 105,29.5 82,42.5" fill="#60a5fa" />
+  <text x="95" y="31" text-anchor="middle" font-family="monospace" font-weight="800" font-size="5" fill="#0f172a" transform="rotate(-29 95 31)">0.</text>
+  <!-- Top Green Function Keys Row -->
+  <g fill="#4ade80">
+    <polygon points="84,42.5 87.5,40.5 89.5,41.7 86,43.7" />
+    <polygon points="88.5,40 92,38 94,39.2 90.5,41.2" />
+    <polygon points="93,37.5 96.5,35.5 98.5,36.7 95,38.7" />
+    <polygon points="97.5,35 101,33 103,34.2 99.5,36.2" />
+    <polygon points="102,32.5 105.5,30.5 107.5,31.7 104,33.7" />
+  </g>
+  <!-- Isometric Keypad Grid -->
+  <!-- Row 1: Brown C key + 3 white keys -->
+  <polygon points="87,44.5 90.5,42.5 92.8,43.8 89.3,45.8" fill="#d97706" />
+  <polygon points="91.8,41.8 95.3,39.8 97.6,41.1 94.1,43.1" fill="#f8fafc" />
+  <polygon points="96.6,39.1 100.1,37.1 102.4,38.4 98.9,40.4" fill="#f8fafc" />
+  <polygon points="101.4,36.4 104.9,34.4 107.2,35.7 103.7,37.7" fill="#f8fafc" />
+  <!-- Row 2: 4 white keys -->
+  <polygon points="90.5,46.6 94,44.6 96.3,45.9 92.8,47.9" fill="#f8fafc" />
+  <polygon points="95.3,43.9 98.8,41.9 101.1,43.2 97.6,45.2" fill="#f8fafc" />
+  <polygon points="100.1,41.2 103.6,39.2 105.9,40.5 102.4,42.5" fill="#f8fafc" />
+  <polygon points="104.9,38.5 108.4,36.5 110.7,37.8 107.2,39.8" fill="#f8fafc" />
+  <!-- Row 3: Yellow key + 2 white keys + Red Enter/Equals key -->
+  <polygon points="94,48.7 97.5,46.7 99.8,48 96.3,50" fill="#fbbf24" />
+  <polygon points="98.8,46 102.3,44 104.6,45.3 101.1,47.3" fill="#f8fafc" />
+  <polygon points="103.6,43.3 107.1,41.3 109.4,42.6 105.9,44.6" fill="#f8fafc" />
+  <polygon points="108.4,40.6 112.5,38.2 117.5,41.1 113.4,43.5" fill="#ef4444" />
+
+  <!-- Gold Coin (Bottom Left) -->
+  <ellipse cx="22" cy="106" rx="17" ry="10" fill="#d97706" />
+  <ellipse cx="22" cy="102" rx="17" ry="10" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.5" />
+  <ellipse cx="22" cy="102" rx="12" ry="7" fill="#fcd34d" />
+  <text x="22" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="900" font-size="11" fill="#d97706">$</text>
+
+  <!-- Cash Stack (Bottom Right) -->
+  <!-- Bottom Bill -->
+  <polygon points="61,99 101,76 123,89 83,112" fill="#16a34a" />
+  <polygon points="61,99 83,112 83,118 61,105" fill="#15803d" />
+  <polygon points="83,112 123,89 123,95 83,118" fill="#166534" />
+  <!-- Top Bill -->
+  <polygon points="61,91 101,68 123,81 83,104" fill="#4ade80" />
+  <polygon points="61,91 83,104 83,109 61,96" fill="#22c55e" />
+  <polygon points="83,104 123,81 123,86 83,109" fill="#16a34a" />
+  <!-- White Currency Band -->
+  <polygon points="81,80 88,76 110,89 103,93" fill="#f8fafc" />
+  <polygon points="103,93 110,89 110,104 103,108" fill="#e2e8f0" />
+  <ellipse cx="79" cy="91" rx="4.5" ry="2.8" fill="#22c55e" />
+</svg>

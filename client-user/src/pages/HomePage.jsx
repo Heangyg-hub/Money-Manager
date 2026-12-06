@@ -1607,7 +1607,7 @@ export default function HomePage() {
         {!loading &&
           dashboardDataReady &&
           user &&
-          Number(salaryInfo?.amount || 0) <= 0 &&
+          Number(salaryInfo?.salary || 0) <= 0 &&
           expenses.length === 0 &&
           bankEntries.length === 0 &&
           !onboardingDismissed && (

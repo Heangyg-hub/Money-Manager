@@ -93,10 +93,10 @@ export default function OnboardingWizard({
         avatarUrl,
       });
       await onSaveSalary({
-        amount: amt,
+        salary: amt,
         currency,
         symbol: currency === "KHR" ? "៛" : "$",
-        payFrequency,
+        payrollType: payFrequency,
       });
       onComplete();
     } catch (err) {
