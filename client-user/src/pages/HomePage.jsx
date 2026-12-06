@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import SalarySetup, { getBimonthlyPeriod } from "../components/SalarySetup";
+import SalarySetup, {
+  bimonthlyRangeLabels,
+  getBimonthlyPeriod,
+} from "../components/SalarySetup";
 import ClaimSalaryButton from "../components/ClaimSalaryButton";
 import { DonutChart, WeeklyBarChart } from "../components/Charts";
 import CATEGORIES from "../components/categories";
@@ -53,6 +56,8 @@ import { APP_LOGO } from "@shared/constants/branding";
 import {
   filterExpensesForPeriod,
   getActivePayPeriod,
+  getPeriodBounds,
+  periodLabelFor,
   resolveBudgetPeriodView,
 } from "../utils/payPeriod";
 import SpendingPredictions from "../components/SpendingPredictions";
@@ -652,14 +657,20 @@ export default function HomePage() {
   };
   const monthlySalary = Number(salaryInfo.salary) || 0;
   const isBimonthly = salaryInfo.payrollType === "bimonthly";
+  const payDays = useMemo(
+    () => ({ payDay1: salaryInfo.payDay1, payDay2: salaryInfo.payDay2 }),
+    [salaryInfo.payDay1, salaryInfo.payDay2],
+  );
+  const bimonthlyLabels = useMemo(() => bimonthlyRangeLabels(payDays), [payDays]);
 
   const budgetPeriod = useMemo(
     () =>
       resolveBudgetPeriodView(year, month, bimonthlyPeriod, payrollGate, {
         payrollType: salaryInfo.payrollType || "monthly",
         expenses,
+        payDays,
       }),
-    [year, month, bimonthlyPeriod, payrollGate, expenses, salaryInfo.payrollType],
+    [year, month, bimonthlyPeriod, payrollGate, expenses, salaryInfo.payrollType, payDays],
   );
 
   /** Wait for claim status so we do not flash the wrong (empty) calendar period. */
@@ -682,7 +693,7 @@ export default function HomePage() {
           bimonthlyPeriod: ap.bimonthlyPeriod || "A",
         };
       }
-      const active = getActivePayPeriod("bimonthly", new Date());
+      const active = getActivePayPeriod("bimonthly", new Date(), payDays);
       return {
         year: active.year,
         month: active.month,
@@ -697,6 +708,7 @@ export default function HomePage() {
   }, [
     isBimonthly,
     payrollGate?.activePeriod,
+    payDays,
     budgetYear,
     budgetMonth,
     budgetBimonthly,
@@ -704,7 +716,7 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!isBimonthly || periodLockedUntilClaim) return;
-    const active = getActivePayPeriod("bimonthly", new Date());
+    const active = getActivePayPeriod("bimonthly", new Date(), payDays);
     if (
       year !== active.year ||
       month !== active.month ||
@@ -718,6 +730,7 @@ export default function HomePage() {
     isBimonthly,
     periodLockedUntilClaim,
     payrollGate?.activePeriod?.periodKey,
+    payDays,
     year,
     month,
     bimonthlyPeriod,
@@ -752,21 +765,13 @@ export default function HomePage() {
   let daysLeft = 0;
 
   if (isBimonthly) {
-    if (budgetBimonthly === "A") {
-      const start = new Date(budgetYear, budgetMonth, 10);
-      const end = new Date(budgetYear, budgetMonth, 24);
-      periodInfo = { label: "Period A (10th–24th)", start, end, days: 15 };
-    } else {
-      // Period B: always from previous month's 25th → current month's 9th
-      const start =
-        budgetMonth === 0
-          ? new Date(budgetYear - 1, 11, 25)
-          : new Date(budgetYear, budgetMonth - 1, 25);
-      const end = new Date(budgetYear, budgetMonth, 9);
-      const ms = end - start;
-      const days = Math.round(ms / 86400000) + 1;
-      periodInfo = { label: "Period B (25th–9th)", start, end, days };
-    }
+    const bounds = getPeriodBounds("bimonthly", budgetYear, budgetMonth, budgetBimonthly, payDays);
+    periodInfo = {
+      label: periodLabelFor("bimonthly", budgetYear, budgetMonth, budgetBimonthly, payDays),
+      start: bounds.start,
+      end: bounds.end,
+      days: bounds.totalDays,
+    };
 
     periodExpenses = filterExpensesForPeriod(
       expenses,
@@ -775,6 +780,7 @@ export default function HomePage() {
       budgetMonth,
       budgetBimonthly,
       periodInfo.label,
+      payDays,
     );
 
     const todayMidnight = new Date(
@@ -995,7 +1001,7 @@ export default function HomePage() {
     let expPeriodLabel = "";
 
     if (salaryInfo.payrollType === "bimonthly") {
-      const p = getBimonthlyPeriod(expDate);
+      const p = getBimonthlyPeriod(expDate, payDays);
       expPeriodLabel = p.label;
       expMonth = p.end.getMonth();
       expYear = p.end.getFullYear();
@@ -1180,7 +1186,7 @@ export default function HomePage() {
     let expPeriodLabel = "";
 
     if (salaryInfo.payrollType === "bimonthly") {
-      const p = getBimonthlyPeriod(expDate);
+      const p = getBimonthlyPeriod(expDate, payDays);
       expPeriodLabel = p.label;
       expMonth = p.end.getMonth();
       expYear = p.end.getFullYear();
@@ -1271,8 +1277,8 @@ export default function HomePage() {
               disabled
               style={{ cursor: "not-allowed", opacity: 0.8 }}
             >
-              <option value="A">10th – 24th</option>
-              <option value="B">25th – 9th</option>
+              <option value="A">{bimonthlyLabels.aRange}</option>
+              <option value="B">{bimonthlyLabels.bRange}</option>
             </select>
           </div>
         )}
@@ -1284,6 +1290,8 @@ export default function HomePage() {
             salary={salaryInfo.salary}
             currency={salaryInfo.currency}
             payrollType={salaryInfo.payrollType}
+            payDay1={salaryInfo.payDay1}
+            payDay2={salaryInfo.payDay2}
             showKHR={salaryInfo.showKHR}
             khrRate={effectiveKhrRate}
             onSave={handleSalarySave}
@@ -2215,6 +2223,8 @@ export default function HomePage() {
                         salary={salaryInfo.salary}
                         currency={salaryInfo.currency}
                         payrollType={salaryInfo.payrollType}
+                        payDay1={salaryInfo.payDay1}
+                        payDay2={salaryInfo.payDay2}
                         showKHR={salaryInfo.showKHR}
                         khrRate={effectiveKhrRate}
                         onSave={handleSalarySave}

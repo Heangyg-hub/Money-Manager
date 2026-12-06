@@ -25,6 +25,7 @@ exports.getClaimStatus = async (req, res) => {
     try {
         const salaryInfo = await getSalaryForUser(req.user.id);
         const payrollType = salaryInfo.payrollType || 'monthly';
+        const payDays = { payDay1: salaryInfo.payDay1, payDay2: salaryInfo.payDay2 };
         const state = await UserPayrollState.findOne({ userId: req.user.id });
         const lastClaimedPeriodKey = state?.lastClaimedPeriodKey || '';
 
@@ -40,7 +41,7 @@ exports.getClaimStatus = async (req, res) => {
         }
 
         const today = resolveTodayDate(req.query.today);
-        const meta = periodMetaForDate(payrollType, lastClaimedPeriodKey, today, viewedKey);
+        const meta = periodMetaForDate(payrollType, lastClaimedPeriodKey, today, viewedKey, payDays);
         const paycheck = paycheckAmount(salaryInfo.salary, payrollType);
 
         res.json({
@@ -51,6 +52,8 @@ exports.getClaimStatus = async (req, res) => {
             currency: salaryInfo.currency || 'USD',
             monthlySalary: Number(salaryInfo.salary) || 0,
             payrollType,
+            payDay1: payDays.payDay1 || 10,
+            payDay2: payDays.payDay2 || 25,
         });
     } catch (err) {
         res.status(500).json({ message: err.message });
@@ -62,13 +65,14 @@ exports.claimSalary = async (req, res) => {
     try {
         const salaryInfo = await getSalaryForUser(req.user.id);
         const payrollType = salaryInfo.payrollType || 'monthly';
+        const payDays = { payDay1: salaryInfo.payDay1, payDay2: salaryInfo.payDay2 };
         const today = resolveTodayDate(req.body.today);
-        const active = getActivePayPeriod(payrollType, today);
+        const active = getActivePayPeriod(payrollType, today, payDays);
         const paycheck = paycheckAmount(salaryInfo.salary, payrollType);
 
         const state = await UserPayrollState.findOne({ userId: req.user.id });
         const lastClaimedPeriodKey = state?.lastClaimedPeriodKey || '';
-        const claimMeta = periodMetaForDate(payrollType, lastClaimedPeriodKey, today, active.periodKey);
+        const claimMeta = periodMetaForDate(payrollType, lastClaimedPeriodKey, today, active.periodKey, payDays);
         if (!claimMeta.canClaim) {
             return res.status(400).json({
                 message: claimMeta.noticeMessage || 'Salary claim is not available yet.',
@@ -119,6 +123,7 @@ exports.claimSalary = async (req, res) => {
                 active.year,
                 active.month,
                 active.bimonthlyPeriod,
+                payDays,
             ),
         });
     } catch (err) {

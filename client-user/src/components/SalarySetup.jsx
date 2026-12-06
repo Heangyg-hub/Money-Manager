@@ -26,53 +26,102 @@ export const PAYROLL_TYPES = {
   monthly: { label: "Monthly", desc: "Once a month" },
   bimonthly: {
     label: "Twice a month",
-    desc: "10th and 25th",
+    desc: "Custom pay dates",
   },
 };
 
-// Returns pay-period info for bi-monthly schedule given a specific date
-export function getBimonthlyPeriod(date = new Date()) {
+export function normalizePayDays(payDays = {}) {
+  const raw1 = Number(payDays?.payDay1);
+  const raw2 = Number(payDays?.payDay2);
+  let p1 = Number.isInteger(raw1) && raw1 >= 1 && raw1 <= 28 ? raw1 : 10;
+  let p2 = Number.isInteger(raw2) && raw2 >= 2 && raw2 <= 31 ? raw2 : 25;
+  if (p1 >= p2) {
+    p1 = Math.min(p1, 28);
+    p2 = Math.min(31, p1 + 1);
+  }
+  return { payDay1: p1, payDay2: p2 };
+}
+
+export function clampDay(year, month, day) {
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  return Math.min(Math.max(1, day), daysInMonth);
+}
+
+export function ordinal(n) {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1:
+      return `${n}st`;
+    case 2:
+      return `${n}nd`;
+    case 3:
+      return `${n}rd`;
+    default:
+      return `${n}th`;
+  }
+}
+
+export function bimonthlyRangeLabels(payDays = {}) {
+  const { payDay1, payDay2 } = normalizePayDays(payDays);
+  const aEnd = payDay2 - 1;
+  const bEnd = payDay1 === 1 ? "End" : ordinal(payDay1 - 1);
+  return {
+    aRange: `${ordinal(payDay1)}–${ordinal(aEnd)}`,
+    bRange: `${ordinal(payDay2)}–${bEnd}`,
+    aLabel: `Period A (${ordinal(payDay1)}–${ordinal(aEnd)})`,
+    bLabel: `Period B (${ordinal(payDay2)}–${bEnd})`,
+  };
+}
+
+// Returns pay-period info for bi-monthly schedule given a specific date & user pay days
+export function getBimonthlyPeriod(date = new Date(), payDays = {}) {
+  const { payDay1, payDay2 } = normalizePayDays(payDays);
+  const labels = bimonthlyRangeLabels({ payDay1, payDay2 });
   const d = date.getDate();
   const m = date.getMonth();
   const y = date.getFullYear();
 
-  // Period A: paycheck on 10th → covers 10th to 24th (15 days)
-  // Period B: paycheck on 25th → covers 25th to 9th next month
-  if (d >= 10 && d <= 24) {
-    const start = new Date(y, m, 10);
-    const end = new Date(y, m, 24);
+  const p1This = clampDay(y, m, payDay1);
+  const p2This = clampDay(y, m, payDay2);
+
+  if (d >= p1This && d < p2This) {
+    const start = new Date(y, m, p1This);
+    const end = new Date(y, m, p2This - 1);
     return {
-      label: "Period A (10th–24th)",
+      label: labels.aLabel,
       start,
       end,
-      payDate: new Date(y, m, 10),
-      days: 15,
+      payDate: start,
+      days: Math.round((end - start) / 86400000) + 1,
       period: "A",
     };
-  } else if (d >= 25) {
-    const start = new Date(y, m, 25);
-    const end = new Date(y, m + 1, 9); // 9th of next month
+  } else if (d >= p2This) {
+    const start = new Date(y, m, p2This);
+    const end =
+      payDay1 === 1
+        ? new Date(y, m + 1, 0)
+        : new Date(y, m + 1, clampDay(y, m + 1, payDay1) - 1);
     const ms = end - start;
     const days = Math.round(ms / 86400000) + 1;
     return {
-      label: "Period B (25th–9th)",
+      label: labels.bLabel,
       start,
       end,
-      payDate: new Date(y, m, 25),
+      payDate: start,
       days,
       period: "B",
     };
   } else {
-    // d <= 9: still in period B from previous month's 25th paycheck
-    const start = new Date(y, m - 1, 25);
-    const end = new Date(y, m, 9);
+    const start = new Date(y, m - 1, clampDay(y, m - 1, payDay2));
+    const end = new Date(y, m, p1This - 1);
     const ms = end - start;
     const days = Math.round(ms / 86400000) + 1;
     return {
-      label: "Period B (25th–9th)",
+      label: labels.bLabel,
       start,
       end,
-      payDate: new Date(y, m - 1, 25),
+      payDate: start,
       days,
       period: "B",
     };
@@ -89,15 +138,20 @@ export default function SalarySetup({
   salary,
   currency,
   payrollType,
+  payDay1 = 10,
+  payDay2 = 25,
   showKHR: initialShowKHR,
   khrRate: initialKhrRate,
   onSave,
   hideSalary,
   iconOnly = false,
 }) {
+  const initialDays = normalizePayDays({ payDay1, payDay2 });
   const [localSalary, setLocalSalary] = useState(salary || "");
   const [localCurrency, setLocalCurrency] = useState(currency || "USD");
   const [localPayroll, setLocalPayroll] = useState(payrollType || "monthly");
+  const [localPayDay1, setLocalPayDay1] = useState(initialDays.payDay1);
+  const [localPayDay2, setLocalPayDay2] = useState(initialDays.payDay2);
   const [show, setShow] = useState(false);
   const [showKHR, setShowKHR] = useState(initialShowKHR || false);
   const [khrRate, setKhrRate] = useState(initialKhrRate || "");
@@ -144,13 +198,16 @@ export default function SalarySetup({
   // Update local state when modal opens to ensure it has latest data
   useEffect(() => {
     if (show) {
+      const norm = normalizePayDays({ payDay1, payDay2 });
       setLocalSalary(salary || "");
       setLocalCurrency(currency || "USD");
       setLocalPayroll(payrollType || "monthly");
+      setLocalPayDay1(norm.payDay1);
+      setLocalPayDay2(norm.payDay2);
       setShowKHR(initialShowKHR || false);
       setKhrRate(initialKhrRate || "");
     }
-  }, [show, salary, currency, payrollType, initialShowKHR, initialKhrRate]);
+  }, [show, salary, currency, payrollType, payDay1, payDay2, initialShowKHR, initialKhrRate]);
 
   const cur = CURRENCIES.find((c) => c.code === localCurrency) || CURRENCIES[0];
   const monthly = parseFloat(localSalary) || 0;
@@ -162,8 +219,12 @@ export default function SalarySetup({
     new Date().getMonth() + 1,
     0,
   ).getDate();
-  // Period days for display preview (use 15 for period A as the typical example)
-  const periodDays = localPayroll === "bimonthly" ? 15 : daysInMonth;
+  const normDays = normalizePayDays({ payDay1: localPayDay1, payDay2: localPayDay2 });
+  const rangeLabels = bimonthlyRangeLabels(normDays);
+  const daysA = normDays.payDay2 - normDays.payDay1;
+  const daysB = Math.max(1, daysInMonth - daysA);
+  // Period days for display preview
+  const periodDays = localPayroll === "bimonthly" ? daysA : daysInMonth;
 
   const needs = paycheck * 0.5;
   const wants = paycheck * 0.3;
@@ -184,6 +245,8 @@ export default function SalarySetup({
       currency: localCurrency,
       symbol: cur.symbol,
       payrollType: localPayroll,
+      payDay1: normDays.payDay1,
+      payDay2: normDays.payDay2,
       showKHR
     });
     setShow(false);
@@ -283,34 +346,74 @@ export default function SalarySetup({
                     id={`payroll-type-${key}`}
                   >
                     <span className="payroll-type-label">{val.label}</span>
-                    <span className="payroll-type-desc">{val.desc}</span>
+                    <span className="payroll-type-desc">
+                      {key === "bimonthly"
+                        ? `${ordinal(normDays.payDay1)} and ${ordinal(normDays.payDay2)}`
+                        : val.desc}
+                    </span>
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* Bi-monthly info box */}
+            {/* Bi-monthly info box with user-configurable pay days */}
             {isBi && (
               <div className="bimonthly-info-box">
+                <div className="salary-inputs-row" style={{ marginBottom: 10, gap: 10 }}>
+                  <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
+                    <label className="form-label" htmlFor="salary-payday-1">1st Pay Day</label>
+                    <select
+                      id="salary-payday-1"
+                      className="form-select"
+                      value={normDays.payDay1}
+                      onChange={(e) => {
+                        const next1 = Number(e.target.value);
+                        setLocalPayDay1(next1);
+                        if (next1 >= localPayDay2) {
+                          setLocalPayDay2(Math.min(31, next1 + 1));
+                        }
+                      }}
+                    >
+                      {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
+                        <option key={d} value={d}>{ordinal(d)}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
+                    <label className="form-label" htmlFor="salary-payday-2">2nd Pay Day</label>
+                    <select
+                      id="salary-payday-2"
+                      className="form-select"
+                      value={normDays.payDay2}
+                      onChange={(e) => setLocalPayDay2(Number(e.target.value))}
+                    >
+                      {Array.from({ length: 31 - normDays.payDay1 }, (_, i) => normDays.payDay1 + 1 + i).map((d) => (
+                        <option key={d} value={d}>{ordinal(d)}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
                 <div className="bimonthly-split-bar" aria-hidden="true">
                   <span className="bimonthly-split-seg a" />
                   <span className="bimonthly-split-seg b" />
                 </div>
                 <div className="bimonthly-info-row">
-                  <div className="bimonthly-period-pill a">10th</div>
+                  <div className="bimonthly-period-pill a">{ordinal(normDays.payDay1)}</div>
                   <div className="bimonthly-period-range">
-                    <strong>Covers 10th – 24th</strong>
+                    <strong>Covers {rangeLabels.aRange}</strong>
                     <span>
-                      15 days{monthly > 0 ? ` · ${fmt(paycheck, cur.symbol)} budget` : ""}
+                      {daysA} days{monthly > 0 ? ` · ${fmt(paycheck, cur.symbol)} budget` : ""}
                     </span>
                   </div>
                 </div>
                 <div className="bimonthly-info-row">
-                  <div className="bimonthly-period-pill b">25th</div>
+                  <div className="bimonthly-period-pill b">{ordinal(normDays.payDay2)}</div>
                   <div className="bimonthly-period-range">
-                    <strong>Covers 25th – 9th next month</strong>
+                    <strong>
+                      Covers {rangeLabels.bRange}{normDays.payDay1 > 1 ? " next month" : ""}
+                    </strong>
                     <span>
-                      about 15 days{monthly > 0 ? ` · ${fmt(paycheck, cur.symbol)} budget` : ""}
+                      about {daysB} days{monthly > 0 ? ` · ${fmt(paycheck, cur.symbol)} budget` : ""}
                     </span>
                   </div>
                 </div>

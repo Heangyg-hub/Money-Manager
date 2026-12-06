@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useLanguage } from "@shared/context/LanguageContext";
 import { resolveAvatarSrc } from "@shared/utils/resolveAvatarSrc";
+import { bimonthlyRangeLabels, normalizePayDays, ordinal } from "./SalarySetup";
 
 export default function OnboardingWizard({
   user,
@@ -20,6 +21,8 @@ export default function OnboardingWizard({
 
   const [currency, setCurrency] = useState("USD");
   const [payFrequency, setPayFrequency] = useState("monthly");
+  const [payDay1, setPayDay1] = useState(10);
+  const [payDay2, setPayDay2] = useState(25);
   const [salaryAmount, setSalaryAmount] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -92,11 +95,14 @@ export default function OnboardingWizard({
         phoneNumber: phoneNumber.trim(),
         avatarUrl,
       });
+      const normDays = normalizePayDays({ payDay1, payDay2 });
       await onSaveSalary({
         salary: amt,
         currency,
         symbol: currency === "KHR" ? "៛" : "$",
         payrollType: payFrequency,
+        payDay1: normDays.payDay1,
+        payDay2: normDays.payDay2,
       });
       onComplete();
     } catch (err) {
@@ -270,6 +276,56 @@ export default function OnboardingWizard({
                 </button>
               </div>
             </div>
+
+            {payFrequency === "bimonthly" && (() => {
+              const normDays = normalizePayDays({ payDay1, payDay2 });
+              const labels = bimonthlyRangeLabels(normDays);
+              return (
+                <div className="bimonthly-info-box" style={{ marginBottom: 12 }}>
+                  <div className="salary-inputs-row" style={{ marginBottom: 8, gap: 10 }}>
+                    <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
+                      <label className="form-label" htmlFor="onboard-payday-1">
+                        {isKhmer ? "ថ្ងៃបើកប្រាក់ខែទី ១" : "1st Pay Day"}
+                      </label>
+                      <select
+                        id="onboard-payday-1"
+                        className="form-select"
+                        value={normDays.payDay1}
+                        onChange={(e) => {
+                          const next1 = Number(e.target.value);
+                          setPayDay1(next1);
+                          if (next1 >= payDay2) {
+                            setPayDay2(Math.min(31, next1 + 1));
+                          }
+                        }}
+                      >
+                        {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
+                          <option key={d} value={d}>{ordinal(d)}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
+                      <label className="form-label" htmlFor="onboard-payday-2">
+                        {isKhmer ? "ថ្ងៃបើកប្រាក់ខែទី ២" : "2nd Pay Day"}
+                      </label>
+                      <select
+                        id="onboard-payday-2"
+                        className="form-select"
+                        value={normDays.payDay2}
+                        onChange={(e) => setPayDay2(Number(e.target.value))}
+                      >
+                        {Array.from({ length: 31 - normDays.payDay1 }, (_, i) => normDays.payDay1 + 1 + i).map((d) => (
+                          <option key={d} value={d}>{ordinal(d)}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="bimonthly-info-note" style={{ marginTop: 4 }}>
+                    {labels.aLabel} · {labels.bLabel}
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="form-group">
               <label className="form-label" htmlFor="onboard-salary">

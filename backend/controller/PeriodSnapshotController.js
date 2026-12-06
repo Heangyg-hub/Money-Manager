@@ -1,6 +1,7 @@
 const PeriodSnapshot = require('../models/PeriodSnapshot');
 const Expense = require('../models/Expense');
 const SalaryInfo = require('../models/SalaryInfo');
+const { getPeriodBounds, periodLabelFor } = require('../utils/payPeriod');
 
 function expensesInRange(expenses, periodStart, periodEnd) {
     return expenses.filter((e) => {
@@ -44,22 +45,21 @@ async function rebuildSnapshot(periodKey, userId) {
                 ? monthlySalary
                 : monthlySalary / 2;
 
+        const payDays = { payDay1: salaryInfo?.payDay1, payDay2: salaryInfo?.payDay2 };
+        const formatIso = (d) =>
+            `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
         let periodLabel, periodStart, periodEnd;
-        if (periodType === 'A') {
-            periodLabel = 'Period A (10th–24th)';
-            periodStart = `${year}-${String(month + 1).padStart(2, '0')}-10`;
-            periodEnd = `${year}-${String(month + 1).padStart(2, '0')}-24`;
-        } else if (periodType === 'B') {
-            const prevMonth = month === 0 ? 11 : month - 1;
-            const prevYear = month === 0 ? year - 1 : year;
-            periodLabel = 'Period B (25th–9th)';
-            periodStart = `${prevYear}-${String(prevMonth + 1).padStart(2, '0')}-25`;
-            periodEnd = `${year}-${String(month + 1).padStart(2, '0')}-09`;
+        if (periodType === 'A' || periodType === 'B') {
+            const bounds = getPeriodBounds('bimonthly', year, month, periodType, payDays);
+            periodLabel = periodLabelFor('bimonthly', year, month, periodType, payDays);
+            periodStart = formatIso(bounds.start);
+            periodEnd = formatIso(bounds.end);
         } else {
-            const daysInMonth = new Date(year, month + 1, 0).getDate();
-            periodLabel = `${new Date(year, month, 1).toLocaleString('en-US', { month: 'long' })} ${year}`;
-            periodStart = `${year}-${String(month + 1).padStart(2, '0')}-01`;
-            periodEnd = `${year}-${String(month + 1).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
+            const bounds = getPeriodBounds('monthly', year, month);
+            periodLabel = periodLabelFor('monthly', year, month);
+            periodStart = formatIso(bounds.start);
+            periodEnd = formatIso(bounds.end);
         }
 
         const allExpenses = await Expense.find({ userId });

@@ -17,7 +17,7 @@ exports.getSalaryInfo = async (req, res) => {
         }
 
         if (!info) {
-            info = { salary: 0, currency: 'USD', symbol: '$', payrollType: 'monthly', showKHR: false, customKhrRate: 0, customBuyRate: 0, customSellRate: 0, useCustomRate: false };
+            info = { salary: 0, currency: 'USD', symbol: '$', payrollType: 'monthly', payDay1: 10, payDay2: 25, showKHR: false, customKhrRate: 0, customBuyRate: 0, customSellRate: 0, useCustomRate: false };
         }
         res.json(info);
     } catch (err) {

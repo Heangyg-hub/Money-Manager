@@ -31,26 +31,79 @@ function resolveTodayDate(todayKey) {
     return parseCalendarDateKey(todayKey) || new Date();
 }
 
+function normalizePayDays(payDays = {}) {
+    const raw1 = Number(payDays?.payDay1);
+    const raw2 = Number(payDays?.payDay2);
+    let p1 = Number.isInteger(raw1) && raw1 >= 1 && raw1 <= 28 ? raw1 : 10;
+    let p2 = Number.isInteger(raw2) && raw2 >= 2 && raw2 <= 31 ? raw2 : 25;
+    if (p1 >= p2) {
+        p1 = Math.min(p1, 28);
+        p2 = Math.min(31, p1 + 1);
+    }
+    return { payDay1: p1, payDay2: p2 };
+}
+
+function clampDay(year, month, day) {
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    return Math.min(Math.max(1, day), daysInMonth);
+}
+
+function ordinal(n) {
+    const mod100 = n % 100;
+    if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+    switch (n % 10) {
+        case 1: return `${n}st`;
+        case 2: return `${n}nd`;
+        case 3: return `${n}rd`;
+        default: return `${n}th`;
+    }
+}
+
+function bimonthlyRangeLabels(payDays = {}) {
+    const { payDay1, payDay2 } = normalizePayDays(payDays);
+    const aEnd = payDay2 - 1;
+    const bEnd = payDay1 === 1 ? 'End' : ordinal(payDay1 - 1);
+    return {
+        aRange: `${ordinal(payDay1)}–${ordinal(aEnd)}`,
+        bRange: `${ordinal(payDay2)}–${bEnd}`,
+        aLabel: `Period A (${ordinal(payDay1)}–${ordinal(aEnd)})`,
+        bLabel: `Period B (${ordinal(payDay2)}–${bEnd})`,
+    };
+}
+
 /** Date range + pay day for a period (matches HomePage). */
-function getPeriodBounds(payrollType, year, month, bimonthlyPeriod = 'A') {
+function getPeriodBounds(payrollType, year, month, bimonthlyPeriod = 'A', payDays = {}) {
     if (payrollType === 'bimonthly') {
+        const { payDay1, payDay2 } = normalizePayDays(payDays);
         if (bimonthlyPeriod === 'A') {
+            const start = new Date(year, month, clampDay(year, month, payDay1));
+            const end = new Date(year, month, clampDay(year, month, payDay2) - 1);
             return {
-                start: new Date(year, month, 10),
-                end: new Date(year, month, 24),
-                payDate: new Date(year, month, 10),
-                totalDays: 15,
+                start,
+                end,
+                payDate: start,
+                totalDays: Math.round((end - start) / 86400000) + 1,
+            };
+        }
+        if (payDay1 === 1) {
+            const start = new Date(year, month, clampDay(year, month, payDay2));
+            const end = new Date(year, month + 1, 0);
+            return {
+                start,
+                end,
+                payDate: start,
+                totalDays: Math.round((end - start) / 86400000) + 1,
             };
         }
         const prevMonth = month === 0 ? 11 : month - 1;
         const prevYear = month === 0 ? year - 1 : year;
-        const start = new Date(prevYear, prevMonth, 25);
-        const end = new Date(year, month, 9);
+        const start = new Date(prevYear, prevMonth, clampDay(prevYear, prevMonth, payDay2));
+        const end = new Date(year, month, clampDay(year, month, payDay1) - 1);
         const ms = end - start;
         return {
             start,
             end,
-            payDate: new Date(prevYear, prevMonth, 25),
+            payDate: start,
             totalDays: Math.round(ms / 86400000) + 1,
         };
     }
@@ -63,62 +116,74 @@ function getPeriodBounds(payrollType, year, month, bimonthlyPeriod = 'A') {
     };
 }
 
-/** Bi-monthly period from calendar date (10th–24th / 25th–9th). */
-function getBimonthlyPeriod(date = new Date()) {
+/** Bi-monthly period from calendar date using user's configured payDay1 & payDay2. */
+function getBimonthlyPeriod(date = new Date(), payDays = {}) {
+    const { payDay1, payDay2 } = normalizePayDays(payDays);
     const d = date.getDate();
     const m = date.getMonth();
     const y = date.getFullYear();
 
-    if (d >= 10 && d <= 24) {
+    const p1This = clampDay(y, m, payDay1);
+    const p2This = clampDay(y, m, payDay2);
+
+    if (d >= p1This && d < p2This) {
+        const start = new Date(y, m, p1This);
+        const end = new Date(y, m, p2This - 1);
         return {
             period: 'A',
-            start: new Date(y, m, 10),
-            end: new Date(y, m, 24),
-            payDate: new Date(y, m, 10),
-            days: 15,
+            start,
+            end,
+            payDate: start,
+            days: Math.round((end - start) / 86400000) + 1,
         };
     }
-    if (d >= 25) {
-        const start = new Date(y, m, 25);
-        const end = new Date(y, m + 1, 9);
+    if (d >= p2This) {
+        const start = new Date(y, m, p2This);
+        const end =
+            payDay1 === 1
+                ? new Date(y, m + 1, 0)
+                : new Date(y, m + 1, clampDay(y, m + 1, payDay1) - 1);
         return {
             period: 'B',
             start,
             end,
-            payDate: new Date(y, m, 25),
+            payDate: start,
             days: Math.round((end - start) / 86400000) + 1,
         };
     }
-    const start = new Date(y, m - 1, 25);
-    const end = new Date(y, m, 9);
+    const prevM = m === 0 ? 11 : m - 1;
+    const prevY = m === 0 ? y - 1 : y;
+    const start = new Date(prevY, prevM, clampDay(prevY, prevM, payDay2));
+    const end = new Date(y, m, p1This - 1);
     return {
         period: 'B',
         start,
         end,
-        payDate: new Date(y, m - 1, 25),
+        payDate: start,
         days: Math.round((end - start) / 86400000) + 1,
     };
 }
 
-/** Dashboard period key month: Period A = calendar month; Period B = month of the 9th (end). */
+/** Dashboard period key month: Period A = calendar month; Period B = month of end date. */
 function anchorMonthForBimonthly(bp) {
     return { year: bp.end.getFullYear(), month: bp.end.getMonth() };
 }
 
 /** Active pay period for today (calendar-accurate for bi-monthly). */
-function getActivePayPeriod(payrollType, date = new Date()) {
+function getActivePayPeriod(payrollType, date = new Date(), payDays = {}) {
     const y = date.getFullYear();
     const m = date.getMonth();
 
     if (payrollType === 'bimonthly') {
-        const bp = getBimonthlyPeriod(date);
+        const bp = getBimonthlyPeriod(date, payDays);
         const anchor = anchorMonthForBimonthly(bp);
+        const labels = bimonthlyRangeLabels(payDays);
         return {
             year: anchor.year,
             month: anchor.month,
             bimonthlyPeriod: bp.period,
             periodKey: buildPeriodKey(anchor.year, anchor.month, 'bimonthly', bp.period),
-            periodLabel: bp.period === 'A' ? 'Period A (10th–24th)' : 'Period B (25th–9th)',
+            periodLabel: bp.period === 'A' ? labels.aLabel : labels.bLabel,
             periodStart: bp.start,
             periodEnd: bp.end,
             payDate: bp.payDate,
@@ -142,37 +207,38 @@ function getActivePayPeriod(payrollType, date = new Date()) {
 }
 
 /** Next pay date after `date` (for reminders on last period day). */
-function getNextPayPeriod(payrollType, date = new Date()) {
+function getNextPayPeriod(payrollType, date = new Date(), payDays = {}) {
     const today = startOfDay(date);
     const y = today.getFullYear();
     const m = today.getMonth();
-    const d = today.getDate();
 
     if (payrollType === 'bimonthly') {
+        const { payDay1, payDay2 } = normalizePayDays(payDays);
+        const labels = bimonthlyRangeLabels(payDays);
         const candidates = [];
         const add = (payDate, period, pYear, pMonth) => {
             const pd = startOfDay(payDate);
             if (pd > today) {
-                const bounds = getPeriodBounds('bimonthly', pYear, pMonth, period);
+                const bounds = getPeriodBounds('bimonthly', pYear, pMonth, period, payDays);
                 candidates.push({
                     payDate: pd,
                     period,
                     year: pYear,
                     month: pMonth,
                     periodKey: buildPeriodKey(pYear, pMonth, 'bimonthly', period),
-                    periodLabel: period === 'A' ? 'Period A (10th–24th)' : 'Period B (25th–9th)',
+                    periodLabel: period === 'A' ? labels.aLabel : labels.bLabel,
                     ...bounds,
                 });
             }
         };
 
-        add(new Date(y, m, 10), 'A', y, m);
-        const bEndM = m === 11 ? 0 : m + 1;
-        const bEndY = m === 11 ? y + 1 : y;
-        add(new Date(y, m, 25), 'B', bEndY, bEndM);
+        add(new Date(y, m, clampDay(y, m, payDay1)), 'A', y, m);
+        const bEndM = payDay1 === 1 ? m : (m === 11 ? 0 : m + 1);
+        const bEndY = payDay1 === 1 ? y : (m === 11 ? y + 1 : y);
+        add(new Date(y, m, clampDay(y, m, payDay2)), 'B', bEndY, bEndM);
         const nm = m === 11 ? 0 : m + 1;
         const ny = m === 11 ? y + 1 : y;
-        add(new Date(ny, nm, 10), 'A', ny, nm);
+        add(new Date(ny, nm, clampDay(ny, nm, payDay1)), 'A', ny, nm);
 
         candidates.sort((a, b) => a.payDate - b.payDate);
         return candidates[0] || null;
@@ -262,9 +328,10 @@ function daysLeftInBounds(today, start, end, totalDays) {
     return Math.round((periodEnd - today) / 86400000) + 1;
 }
 
-function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriodKey) {
+function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriodKey, payDays = {}) {
+    const { payDay1, payDay2 } = normalizePayDays(payDays);
     const today = startOfDay(date);
-    const active = getActivePayPeriod(payrollType, date);
+    const active = getActivePayPeriod(payrollType, date, payDays);
     const payDate = startOfDay(active.payDate);
     const periodEnd = startOfDay(active.periodEnd);
     const periodStart = startOfDay(active.periodStart);
@@ -274,8 +341,8 @@ function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriod
     const isPayDay =
         today.getTime() === payDate.getTime() ||
         (payrollType === 'bimonthly' &&
-            ((active.bimonthlyPeriod === 'A' && today.getDate() === 10) ||
-                (active.bimonthlyPeriod === 'B' && today.getDate() === 25))) ||
+            ((active.bimonthlyPeriod === 'A' && today.getDate() === clampDay(today.getFullYear(), today.getMonth(), payDay1)) ||
+                (active.bimonthlyPeriod === 'B' && today.getDate() === clampDay(today.getFullYear(), today.getMonth(), payDay2)))) ||
         (payrollType === 'monthly' && today.getDate() === 1);
 
     const activeDaysLeft = daysLeftInBounds(
@@ -296,6 +363,7 @@ function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriod
                           parsed.year,
                           parsed.month,
                           parsed.bimonthlyPeriod || 'A',
+                          payDays,
                       )
                     : getPeriodBounds('monthly', parsed.year, parsed.month);
         }
@@ -330,7 +398,7 @@ function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriod
     );
     const skippedPeriodsCount = unclaimedPeriodKeys.length;
 
-    const nextPay = getNextPayPeriod(payrollType, date);
+    const nextPay = getNextPayPeriod(payrollType, date, payDays);
 
     let noticeType = 'caught_up';
     let noticeMessage = '';
@@ -419,9 +487,10 @@ function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriod
     };
 }
 
-function periodLabelFor(payrollType, year, month, bimonthlyPeriod) {
+function periodLabelFor(payrollType, year, month, bimonthlyPeriod, payDays = {}) {
     if (payrollType === 'bimonthly') {
-        return bimonthlyPeriod === 'A' ? 'Period A (10th–24th)' : 'Period B (25th–9th)';
+        const labels = bimonthlyRangeLabels(payDays);
+        return bimonthlyPeriod === 'A' ? labels.aLabel : labels.bLabel;
     }
     const monthName = new Date(year, month, 1).toLocaleString('en-US', { month: 'long' });
     return `${monthName} ${year}`;
@@ -449,6 +518,8 @@ module.exports = {
     listUnclaimedPeriodKeys,
     periodMetaForDate,
     periodLabelFor,
+    bimonthlyRangeLabels,
+    normalizePayDays,
     parsePeriodKey,
     viewFromPeriodKey,
     parseCalendarDateKey,
