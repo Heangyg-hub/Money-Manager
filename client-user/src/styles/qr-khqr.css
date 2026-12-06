@@ -516,7 +516,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 18px 18px 12px;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 18px 12px;
   background: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), transparent);
 }
 
@@ -644,7 +644,7 @@
   position: relative;
   z-index: 2;
   background: rgba(0, 0, 0, 0.88);
-  padding: 18px 18px 26px;
+  padding: 18px 18px calc(24px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   align-items: center;

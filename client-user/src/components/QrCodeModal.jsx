@@ -221,6 +221,8 @@ export default function QrCodeModal({
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play();
+          const postPlayCaps = videoTrack?.getCapabilities?.();
+          if (postPlayCaps?.torch) setFlashSupported(true);
         }
         setCameraActive(true);
         setScanError("");
@@ -276,12 +278,20 @@ export default function QrCodeModal({
   const handleToggleFlash = async () => {
     const track = streamRef.current?.getVideoTracks?.()[0];
     if (!track) return;
+    const next = !flashOn;
     try {
-      const next = !flashOn;
       await track.applyConstraints({ advanced: [{ torch: next }] });
       setFlashOn(next);
+      setFlashSupported(true);
     } catch {
-      setScanError("Flashlight is not supported on this camera.");
+      try {
+        await track.applyConstraints({ torch: next });
+        setFlashOn(next);
+        setFlashSupported(true);
+      } catch {
+        setFlashSupported(false);
+        setScanError("Flashlight is not supported on this camera.");
+      }
     }
   };
 
@@ -631,8 +641,8 @@ export default function QrCodeModal({
                 type="button"
                 className={`aba-scan-pill-btn${flashOn ? " is-on" : ""}`}
                 onClick={handleToggleFlash}
-                disabled={!cameraActive || !flashSupported}
-                title={flashSupported ? "Toggle Flashlight" : "Flashlight unavailable"}
+                disabled={!cameraActive}
+                title={flashSupported ? "Toggle Flashlight" : "Toggle Flashlight"}
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M18 6c0 2-2 2-2 4v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10c0-2-2-2-2-4V2h12z" />
