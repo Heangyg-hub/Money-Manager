@@ -1608,6 +1608,8 @@ export default function HomePage() {
           dashboardDataReady &&
           user &&
           Number(salaryInfo?.amount || 0) <= 0 &&
+          expenses.length === 0 &&
+          bankEntries.length === 0 &&
           !onboardingDismissed && (
             <OnboardingWizard
               user={user}

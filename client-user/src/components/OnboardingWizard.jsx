@@ -7,10 +7,10 @@ export default function OnboardingWizard({
   onSaveProfile,
   onSaveSalary,
   onComplete,
-  onSkip,
 }) {
+  const hasPhone = Boolean(user?.phoneNumber?.trim());
   const { isKhmer } = useLanguage();
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(hasPhone ? 2 : 1);
   const [displayName, setDisplayName] = useState(
     user?.displayName || user?.username || "",
   );
@@ -51,8 +51,13 @@ export default function OnboardingWizard({
   const handleNextStep = (e) => {
     e.preventDefault();
     setError("");
-    if (!displayName.trim()) {
-      setError(isKhmer ? "សូមបញ្ចូលឈ្មោះបង្ហាញ។" : "Please enter your display name.");
+    const cleanPhone = phoneNumber.replace(/\s+/g, "").trim();
+    if (!cleanPhone || cleanPhone.length < 6) {
+      setError(
+        isKhmer
+          ? "សូមបញ្ចូលលេខទូរស័ព្ទត្រឹមត្រូវ (តម្រូវឱ្យបំពេញ)។"
+          : "Please enter a valid phone number (required).",
+      );
       return;
     }
     setStep(2);
@@ -61,15 +66,29 @@ export default function OnboardingWizard({
   const handleFinish = async (e) => {
     e.preventDefault();
     setError("");
+    const cleanPhone = phoneNumber.replace(/\s+/g, "").trim();
+    if (!cleanPhone || cleanPhone.length < 6) {
+      setError(
+        isKhmer
+          ? "សូមបញ្ចូលលេខទូរស័ព្ទត្រឹមត្រូវ។"
+          : "Please enter a valid phone number.",
+      );
+      setStep(1);
+      return;
+    }
     const amt = Number(salaryAmount);
     if (!Number.isFinite(amt) || amt <= 0) {
-      setError(isKhmer ? "សូមបញ្ចូលចំនួនប្រាក់ខែត្រឹមត្រូវ។" : "Please enter a valid salary amount.");
+      setError(
+        isKhmer
+          ? "សូមបញ្ចូលចំនួនប្រាក់ខែត្រឹមត្រូវ (តម្រូវឱ្យបំពេញ)។"
+          : "Please enter a valid salary amount (required).",
+      );
       return;
     }
     setSaving(true);
     try {
       await onSaveProfile({
-        displayName: displayName.trim(),
+        displayName: displayName.trim() || user?.displayName || user?.username || "",
         phoneNumber: phoneNumber.trim(),
         avatarUrl,
       });
@@ -93,39 +112,41 @@ export default function OnboardingWizard({
     `${Math.round(n).toLocaleString("en-US")} ${sym}`;
 
   return (
-    <div className="onboard-overlay" role="dialog" aria-modal="true" aria-label="Account Setup">
-      <div className="onboard-card">
-        <div className="onboard-top">
-          <div className="onboard-steps" aria-label="Setup progress">
-            <span className={`onboard-step-dot ${step >= 1 ? "is-active" : ""}`} />
-            <span className={`onboard-step-dot ${step >= 2 ? "is-active" : ""}`} />
+    <div className="onboard-overlay onboard-overlay--fullscreen" role="dialog" aria-modal="true" aria-label="Account Setup">
+      <div className="onboard-card onboard-card--fullscreen">
+        <div className="onboard-inner">
+          <div className="onboard-top">
+            <div className="onboard-steps" aria-label="Setup progress">
+              {!hasPhone && (
+                <span className={`onboard-step-dot ${step >= 1 ? "is-active" : ""}`} />
+              )}
+              <span className={`onboard-step-dot ${step >= 2 ? "is-active" : ""}`} />
+            </div>
+            <span className="onboard-badge">
+              {hasPhone
+                ? isKhmer ? "ការកំណត់ចាំបាច់" : "Required Setup"
+                : step === 1
+                  ? isKhmer ? "ជំហាន ១ នៃ ២" : "Step 1 of 2"
+                  : isKhmer ? "ជំហាន ២ នៃ ២" : "Step 2 of 2"}
+            </span>
           </div>
-          <button type="button" className="onboard-skip-btn" onClick={onSkip} disabled={saving}>
-            {isKhmer ? "រំលង" : "Skip"}
-          </button>
-        </div>
 
-        <div className="onboard-head">
-          <span className="onboard-badge">
-            {step === 1
-              ? isKhmer ? "ជំហាន ១ នៃ ២" : "Step 1 of 2"
-              : isKhmer ? "ជំហាន ២ នៃ ២" : "Step 2 of 2"}
-          </span>
-          <h2 className="onboard-title">
-            {step === 1
-              ? isKhmer ? "បំពេញព័ត៌មានគណនី" : "Complete Your Profile"
-              : isKhmer ? "កំណត់ប្រាក់ខែ & ថវិកា" : "Set Your Salary & Budget"}
-          </h2>
-          <p className="onboard-sub">
-            {step === 1
-              ? isKhmer
-                ? "បន្ថែមឈ្មោះ លេខទូរស័ព្ទ និងរូបភាពរបស់អ្នក (ជាជម្រើស)។"
-                : "Add your display name, phone number, and an optional profile photo."
-              : isKhmer
-                ? "ប្រព័ន្ធនឹងបែងចែកថវិកា ៥០/៣០/២០ ដោយស្វ័យប្រវត្តិ។"
-                : "We will automatically organize your 50/30/20 budget envelopes."}
-          </p>
-        </div>
+          <div className="onboard-head">
+            <h2 className="onboard-title">
+              {step === 1
+                ? isKhmer ? "បំពេញព័ត៌មានគណនី" : "Complete Your Account"
+                : isKhmer ? "កំណត់ប្រាក់ខែ & ថវិកា" : "Set Your Salary & Budget"}
+            </h2>
+            <p className="onboard-sub">
+              {step === 1
+                ? isKhmer
+                  ? "លេខទូរស័ព្ទត្រូវបានតម្រូវឱ្យបំពេញ។ ឈ្មោះ និងរូបភាពគឺជាជម្រើស។"
+                  : "Phone number is required to continue. Display name and photo are optional."
+                : isKhmer
+                  ? "ប្រាក់ខែត្រូវបានតម្រូវឱ្យបំពេញ ដើម្បីគណនាថវិកា ៥០/៣០/២០។"
+                  : "Salary is required so we can set up your 50/30/20 budget envelopes."}
+            </p>
+          </div>
 
         {error && (
           <div className="login-error onboard-error" role="alert">
@@ -171,23 +192,8 @@ export default function OnboardingWizard({
             </div>
 
             <div className="form-group">
-              <label className="form-label" htmlFor="onboard-name">
-                {isKhmer ? "ឈ្មោះបង្ហាញ" : "Display Name"}
-              </label>
-              <input
-                id="onboard-name"
-                type="text"
-                className="form-input"
-                placeholder={isKhmer ? "បញ្ចូលឈ្មោះរបស់អ្នក" : "Enter your name"}
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="form-group">
               <label className="form-label" htmlFor="onboard-phone">
-                {isKhmer ? "លេខទូរស័ព្ទ" : "Phone Number"}
+                {isKhmer ? "លេខទូរស័ព្ទ *" : "Phone Number *"}
               </label>
               <input
                 id="onboard-phone"
@@ -196,10 +202,30 @@ export default function OnboardingWizard({
                 placeholder="012 345 678"
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
+                required
               />
             </div>
 
-            <button type="submit" className="btn-add-expense" disabled={uploading}>
+            <div className="form-group">
+              <label className="form-label" htmlFor="onboard-name">
+                {isKhmer ? "ឈ្មោះបង្ហាញ (ជាជម្រើស)" : "Display Name (optional)"}
+              </label>
+              <input
+                id="onboard-name"
+                type="text"
+                className="form-input"
+                placeholder={isKhmer ? "បញ្ចូលឈ្មោះរបស់អ្នក" : "Enter your name"}
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="btn-add-expense"
+              disabled={uploading || phoneNumber.replace(/\s+/g, "").length < 6}
+              style={{ opacity: uploading || phoneNumber.replace(/\s+/g, "").length < 6 ? 0.5 : 1 }}
+            >
               {isKhmer ? "បន្តទៅជំហានបន្ទាប់ ›" : "Continue ›"}
             </button>
           </form>
@@ -247,7 +273,7 @@ export default function OnboardingWizard({
 
             <div className="form-group">
               <label className="form-label" htmlFor="onboard-salary">
-                {isKhmer ? `ប្រាក់ខែ (${sym})` : `Monthly Salary (${sym})`}
+                {isKhmer ? `ប្រាក់ខែ (${sym}) *` : `Monthly Salary (${sym}) *`}
               </label>
               <input
                 id="onboard-salary"
@@ -280,15 +306,20 @@ export default function OnboardingWizard({
               </div>
             )}
 
-            <div className="onboard-actions-row">
-              <button
-                type="button"
-                className="onboard-back-btn"
-                onClick={() => setStep(1)}
-                disabled={saving}
-              >
-                {isKhmer ? "‹ ត្រឡប់" : "‹ Back"}
-              </button>
+            <div
+              className="onboard-actions-row"
+              style={hasPhone ? { gridTemplateColumns: "1fr" } : undefined}
+            >
+              {!hasPhone && (
+                <button
+                  type="button"
+                  className="onboard-back-btn"
+                  onClick={() => setStep(1)}
+                  disabled={saving}
+                >
+                  {isKhmer ? "‹ ត្រឡប់" : "‹ Back"}
+                </button>
+              )}
               <button
                 type="submit"
                 className="btn-add-expense"
@@ -302,6 +333,7 @@ export default function OnboardingWizard({
             </div>
           </form>
         )}
+        </div>
       </div>
     </div>
   );

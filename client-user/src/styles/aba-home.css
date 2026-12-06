@@ -551,12 +551,32 @@
   animation: appearanceSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@media (min-width: 640px) {
-  .onboard-card {
-    border-radius: 22px;
-    padding: 24px;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
-  }
+.onboard-overlay--fullscreen {
+  padding: 0;
+  align-items: stretch;
+  justify-content: stretch;
+  background: var(--gradient-bg, #0f172a);
+}
+
+.onboard-card--fullscreen {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(28px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow-y: auto;
+}
+
+.onboard-inner {
+  width: 100%;
+  max-width: 480px;
+  margin: auto 0;
 }
 
 .onboard-top {
