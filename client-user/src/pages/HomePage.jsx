@@ -59,6 +59,7 @@ import SpendingPredictions from "../components/SpendingPredictions";
 import ExchangeRatesView from "../components/ExchangeRatesView";
 import QrCodeModal from "../components/QrCodeModal";
 import QrNotificationsModal from "../components/QrNotificationsModal";
+import OnboardingWizard from "../components/OnboardingWizard";
 import { SHAKE_ACTIONS, useShakeAction } from "../utils/useShakeAction";
 import { PAY_SOUND_VOICES, usePaySound } from "../utils/usePaySound";
 import {
@@ -307,6 +308,30 @@ export default function HomePage() {
   const [qrModalMode, setQrModalMode] = useState("my-qr");
   const [goalsAddTick, setGoalsAddTick] = useState(0);
   const [todayHistoryTick, setTodayHistoryTick] = useState(0);
+  const onboardingKey = `mm_onboarding_done:${user?.id || user?._id || user?.username || "anon"}`;
+  const [onboardingDismissed, setOnboardingDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(onboardingKey) === "1";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      setOnboardingDismissed(localStorage.getItem(onboardingKey) === "1");
+    } catch {
+      setOnboardingDismissed(false);
+    }
+  }, [onboardingKey]);
+
+  const finishOnboarding = useCallback(() => {
+    setOnboardingDismissed(true);
+    try {
+      localStorage.setItem(onboardingKey, "1");
+    } catch {
+      // Ignore storage errors
+    }
+  }, [onboardingKey]);
   const [qrHistoryOpen, setQrHistoryOpen] = useState(false);
   const [qrNotifData, setQrNotifData] = useState({ unreadCount: 0, items: [] });
   const qrAnnouncedKey = `mm_announced_qr_ids:${user?.id || user?._id || user?.username || "anon"}`;
@@ -1579,6 +1604,19 @@ export default function HomePage() {
         )}
 
         {/* GLOBAL HEADER */}
+        {!loading &&
+          dashboardDataReady &&
+          user &&
+          Number(salaryInfo?.amount || 0) <= 0 &&
+          !onboardingDismissed && (
+            <OnboardingWizard
+              user={user}
+              onSaveProfile={updateProfile}
+              onSaveSalary={handleSalarySave}
+              onComplete={finishOnboarding}
+              onSkip={finishOnboarding}
+            />
+          )}
         {activeView === "dashboard" && (
           <div className={`header ${activeView === "dashboard" ? "header--dashboard-desktop" : ""}`}>
             <div className="header-inner">
