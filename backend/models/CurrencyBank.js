@@ -34,6 +34,19 @@ const CurrencyBankSchema = new mongoose.Schema({
     envelopeReturn: { type: Boolean, default: false },
     /** Used to notify the recipient when another user sends money via QR. */
     seenByRecipient: { type: Boolean, default: true },
+    /** P2P QR transfer confirmation status for recipient ('pending' | 'accepted' | 'rejected'). */
+    transferStatus: {
+        type: String,
+        enum: ['pending', 'accepted', 'rejected'],
+        default: 'accepted'
+    },
+    /** Original sender metadata so a rejected QR transfer can be refunded to the sender's bank. */
+    senderUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    senderWalletCategory: {
+        type: String,
+        enum: ['needs', 'wants', 'savings', 'general', ''],
+        default: ''
+    },
 }, { timestamps: true });
 
 module.exports = mongoose.model('CurrencyBank', CurrencyBankSchema);

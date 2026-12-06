@@ -335,6 +335,7 @@ export default function HomePage() {
   const [qrHistoryOpen, setQrHistoryOpen] = useState(false);
   const [qrNotifData, setQrNotifData] = useState({ unreadCount: 0, items: [] });
   const [receivedQueue, setReceivedQueue] = useState([]);
+  const [qrResponding, setQrResponding] = useState(false);
   const qrAnnouncedKey = `mm_announced_qr_ids:${user?.id || user?._id || user?.username || "anon"}`;
   const announcedQrIdsRef = useRef(null);
   if (announcedQrIdsRef.current === null) {
@@ -591,6 +592,48 @@ export default function HomePage() {
       window.removeEventListener("focus", onFocus);
     };
   }, [fetchQrNotifications]);
+
+  const handleRespondReceivedQr = useCallback(async (action) => {
+    const current = receivedQueue[0];
+    if (!current || qrResponding) return;
+    setQrResponding(true);
+    try {
+      const res = await fetch(`/api/bank/qr-notifications/${current.id}/respond`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        push(data.error || "Failed to process transfer response.", "error");
+        return;
+      }
+
+      setReceivedQueue((prev) => prev.slice(1));
+      setQrNotifData((prev) => ({
+        unreadCount: Math.max(0, (prev.unreadCount || 1) - 1),
+        items:
+          action === "reject"
+            ? prev.items.filter((i) => i.id !== current.id)
+            : prev.items.map((i) => (i.id === current.id ? { ...i, seen: true, transferStatus: "accepted" } : i)),
+      }));
+
+      if (action === "reject") {
+        const bankRes = await fetch("/api/bank");
+        if (bankRes.ok) {
+          const bankData = await bankRes.json();
+          if (Array.isArray(bankData)) setBankEntries(bankData);
+        }
+        push("Transfer rejected. Money returned to sender's bank.", "info");
+      } else {
+        push("Transfer confirmed in your Life Vault.", "success");
+      }
+    } catch {
+      push("Network error while responding to transfer.", "error");
+    } finally {
+      setQrResponding(false);
+    }
+  }, [push, qrResponding, receivedQueue]);
 
   const handleOpenQrHistory = async () => {
     setQrHistoryOpen(true);
@@ -1492,7 +1535,9 @@ export default function HomePage() {
         <ReceivedMoneyDialog
           item={receivedQueue[0] || null}
           symbol={symbol}
-          onOk={() => setReceivedQueue((prev) => prev.slice(1))}
+          processing={qrResponding}
+          onAccept={() => handleRespondReceivedQr("accept")}
+          onReject={() => handleRespondReceivedQr("reject")}
         />
 
         <QrCodeModal

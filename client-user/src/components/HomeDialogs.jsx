@@ -337,7 +337,7 @@ export function ExpenseConfirmDialog({
   );
 }
 
-export function ReceivedMoneyDialog({ item, symbol, onOk }) {
+export function ReceivedMoneyDialog({ item, symbol, onAccept, onReject, processing = false }) {
   const { isKhmer } = useLanguage();
   if (!item) return null;
 
@@ -394,9 +394,28 @@ export function ReceivedMoneyDialog({ item, symbol, onOk }) {
           )}
         </div>
 
-        <button type="button" className="btn-add-expense recv-modal-ok" onClick={onOk}>
-          {isKhmer ? "យល់ព្រម (OK)" : "OK"}
-        </button>
+        <div className="recv-modal-actions">
+          <button
+            type="button"
+            className="recv-modal-btn recv-modal-reject"
+            onClick={onReject}
+            disabled={processing}
+          >
+            {processing
+              ? (isKhmer ? "កំពុងដំណើរការ..." : "Processing...")
+              : (isKhmer ? "បដិសេធ (Reject)" : "Reject")}
+          </button>
+          <button
+            type="button"
+            className="btn-add-expense recv-modal-btn recv-modal-ok"
+            onClick={onAccept}
+            disabled={processing}
+          >
+            {processing
+              ? (isKhmer ? "កំពុងដំណើរការ..." : "Processing...")
+              : (isKhmer ? "យល់ព្រម (OK)" : "OK")}
+          </button>
+        </div>
       </div>
     </div>
   );

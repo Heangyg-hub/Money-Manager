@@ -262,6 +262,9 @@ const CurrencyBankController = {
                 date: isoDate,
                 periodLabel: '',
                 seenByRecipient: false,
+                transferStatus: 'pending',
+                senderUserId: req.user.id,
+                senderWalletCategory: fromWallet,
             });
 
             try {
@@ -291,7 +294,7 @@ const CurrencyBankController = {
             const [bankItems, expenseItems] = await Promise.all([
                 CurrencyBank.find({
                     userId: req.user.id,
-                    label: { $regex: /^QR (Received|Transfer)/i },
+                    label: { $regex: /^QR (Received|Transfer|Refund)/i },
                 }).sort({ createdAt: -1 }).limit(50),
                 Expense.find({
                     userId: req.user.id,
@@ -302,7 +305,7 @@ const CurrencyBankController = {
             const normalized = [
                 ...bankItems.map((b) => ({
                     id: b.id,
-                    direction: /^QR Received/i.test(b.label) ? 'received' : 'sent',
+                    direction: /^QR (Received|Refund)/i.test(b.label) ? 'received' : 'sent',
                     label: b.label,
                     amount: b.amount,
                     originalAmount: b.originalAmount,
@@ -312,6 +315,7 @@ const CurrencyBankController = {
                     date: b.date,
                     createdAt: b.createdAt,
                     seen: b.seenByRecipient !== false,
+                    transferStatus: b.transferStatus || 'accepted',
                 })),
                 ...expenseItems.map((e) => ({
                     id: e.id,
@@ -339,14 +343,99 @@ const CurrencyBankController = {
         }
     },
 
-    // POST — mark QR received notifications as seen
+    // POST — mark QR received notifications as seen (keep pending confirmations unread)
     async markQrNotificationsSeen(req, res) {
         try {
             await CurrencyBank.updateMany(
-                { userId: req.user.id, seenByRecipient: false },
+                {
+                    userId: req.user.id,
+                    seenByRecipient: false,
+                    transferStatus: { $ne: 'pending' },
+                },
                 { $set: { seenByRecipient: true } }
             );
             res.json({ success: true });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    },
+
+    // POST — recipient confirms (accept) or rejects a QR received transfer
+    async respondToQrTransfer(req, res) {
+        try {
+            const entryId = Number(req.params.id);
+            const rawAction = String(req.body?.action || '').trim().toLowerCase();
+            if (!Number.isFinite(entryId) || (rawAction !== 'accept' && rawAction !== 'reject')) {
+                return res.status(400).json({ error: 'Valid transfer id and action (accept or reject) are required.' });
+            }
+
+            const receivedEntry = await CurrencyBank.findOne({
+                id: entryId,
+                userId: req.user.id,
+            });
+            if (!receivedEntry) {
+                return res.status(404).json({ error: 'Received transfer not found.' });
+            }
+
+            if (rawAction === 'accept') {
+                receivedEntry.seenByRecipient = true;
+                receivedEntry.transferStatus = 'accepted';
+                await receivedEntry.save();
+                return res.json({ success: true, action: 'accept', entry: receivedEntry });
+            }
+
+            if (receivedEntry.transferStatus === 'rejected') {
+                return res.status(400).json({ error: 'This transfer has already been rejected.' });
+            }
+
+            let sender = null;
+            if (receivedEntry.senderUserId) {
+                sender = await User.findById(receivedEntry.senderUserId).select('_id username displayName');
+            }
+            if (!sender && receivedEntry.note) {
+                const match = String(receivedEntry.note).match(/@([a-zA-Z0-9_.-]+)/);
+                if (match && match[1]) {
+                    const escaped = match[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    sender = await User.findOne({
+                        username: { $regex: `^${escaped}$`, $options: 'i' },
+                    }).select('_id username displayName');
+                }
+            }
+            if (!sender) {
+                return res.status(400).json({ error: 'Original sender account could not be resolved for refund.' });
+            }
+
+            const recipient = await User.findById(req.user.id).select('username displayName');
+            const recipientName = recipient?.displayName || recipient?.username || req.user.username || 'Recipient';
+            const refundWallet = ['general', 'needs', 'wants', 'savings'].includes(receivedEntry.senderWalletCategory)
+                ? receivedEntry.senderWalletCategory
+                : 'general';
+
+            const refundEntry = new CurrencyBank({
+                userId: sender._id,
+                id: Date.now(),
+                label: `QR Refund ← ${recipientName}`,
+                amount: receivedEntry.amount,
+                transactionType: 'deposit',
+                walletCategory: refundWallet,
+                originalAmount: receivedEntry.originalAmount || receivedEntry.amount,
+                originalCurrency: receivedEntry.originalCurrency || 'USD',
+                note: `Returned: rejected by @${recipient?.username || 'recipient'}`,
+                date: new Date().toISOString().slice(0, 10),
+                periodLabel: '',
+                seenByRecipient: true,
+                transferStatus: 'accepted',
+            });
+            await refundEntry.save();
+
+            await CurrencyBank.deleteOne({ _id: receivedEntry._id });
+
+            return res.json({
+                success: true,
+                action: 'reject',
+                refundEntry,
+                senderUsername: sender.username,
+            });
         } catch (err) {
             res.status(500).json({ error: err.message });
         }
