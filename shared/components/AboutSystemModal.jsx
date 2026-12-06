@@ -52,9 +52,13 @@ const TECH_STACK = [
   { name: 'React 19', role: 'UI & Hooks', icon: '⚛️', tone: 'sky' },
   { name: 'Express 5', role: 'REST API', icon: '🚀', tone: 'emerald' },
   { name: 'MongoDB', role: 'Mongoose DB', icon: '🍃', tone: 'green' },
+  { name: 'Vercel', role: 'Frontend CDN', icon: '▲', tone: 'sky' },
+  { name: 'Render', role: 'Backend Host', icon: '☁️', tone: 'indigo' },
+  { name: 'Cron-Job.org', role: '24/7 Keep-Alive', icon: '⏱️', tone: 'amber' },
   { name: 'jsQR / QRCode', role: 'MMKHQR Engine', icon: '📷', tone: 'amber' },
   { name: 'Edge Neural TTS', role: 'Khmer Voice (km-KH)', icon: '🔊', tone: 'sky' },
   { name: 'WebAuthn', role: 'Biometrics', icon: '🔐', tone: 'indigo' },
+  { name: 'EN / KM i18n', role: 'Bilingual UI', icon: '🌐', tone: 'emerald' },
   { name: 'Vite 8', role: 'Fast Build', icon: '⚡', tone: 'purple' },
 ];
 
@@ -83,7 +87,7 @@ const SYSTEM_GOALS = [
 ];
 
 export default function AboutSystemModal({ open, onClose }) {
-  const { t } = useLanguage();
+  const { t, isKhmer } = useLanguage();
   const [activeTab, setActiveTab] = useState('overview');
   const [activeFeatureIdx, setActiveFeatureIdx] = useState(0);
   const [carouselPaused, setCarouselPaused] = useState(false);
@@ -190,17 +194,30 @@ export default function AboutSystemModal({ open, onClose }) {
                   <div>
                     <h4 className="about-section-title">{t('whatProvides')}</h4>
                     <p className="about-section-sub">
-                      Personal Finance, Envelope Budgeting &amp; Instant QR System
+                      {isKhmer
+                        ? 'ប្រព័ន្ធហិរញ្ញវត្ថុផ្ទាល់ខ្លួន ថវិកា ៥០/៣០/២០ និងការទូទាត់ QR រហ័ស'
+                        : 'Personal Finance, Envelope Budgeting & Instant QR System'}
                     </p>
                   </div>
                 </div>
 
                 <p className="about-mission-text">
-                  <strong>Money Manager</strong> was created by <strong>Young Sengheang</strong> to help
-                  people take full control of their income between paydays. Instead of guessing where
-                  your salary went or juggling spreadsheets, the system organizes every dollar and riel
-                  into clear 50/30/20 envelopes, tracks bi-monthly pay periods, powers instant{' '}
-                  <code>MMKHQR</code> transfers, and delivers real-time spending insights.
+                  {isKhmer ? (
+                    <>
+                      <strong>Money Manager</strong> ត្រូវបានបង្កើតឡើងដោយ <strong>Young Sengheang</strong>{' '}
+                      ដើម្បីជួយអ្នកគ្រប់គ្រងប្រាក់ចំណូល និងការចំណាយប្រចាំថ្ងៃបានច្បាស់លាស់។ ប្រព័ន្ធបែងចែកប្រាក់ខែតាមរូបមន្ត{' '}
+                      50/30/20 តាមដានរយៈពេលបើកប្រាក់ខែ គាំទ្រការទូទាត់ <code>MMKHQR</code> ជាមួយសំឡេង{' '}
+                      <strong>PaySound ភាសាខ្មែរ</strong> និងវិភាគការចំណាយភ្លាមៗ។
+                    </>
+                  ) : (
+                    <>
+                      <strong>Money Manager</strong> was created by <strong>Young Sengheang</strong> to help
+                      people take full control of their income between paydays. Instead of guessing where
+                      your salary went or juggling spreadsheets, the system organizes every dollar and riel
+                      into clear 50/30/20 envelopes, tracks bi-monthly pay periods, powers instant{' '}
+                      <code>MMKHQR</code> transfers, and delivers real-time spending insights.
+                    </>
+                  )}
                 </p>
 
                 <div
@@ -261,7 +278,9 @@ export default function AboutSystemModal({ open, onClose }) {
                   <div>
                     <h4 className="about-section-title">{t('techArch')}</h4>
                     <p className="about-section-sub">
-                      Modern stack built for speed, security, and mobile-first reliability
+                      {isKhmer
+                        ? 'បច្ចេកវិទ្យាទំនើប Vercel, Render, MongoDB & Cron-Job.org សម្រាប់ល្បឿន និងស្ថិរភាព ២៤/៧'
+                        : 'Modern stack on Vercel, Render, MongoDB & Cron-Job.org for 24/7 speed and reliability'}
                     </p>
                   </div>
                 </div>

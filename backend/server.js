@@ -37,21 +37,29 @@ app.use(express.json());
 app.use(express.static('public'));
 app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
 
-// Health check endpoint for diagnostics
-const healthHandler = (req, res) => {
-    res.json({
-        status: 'ok',
-        database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
-        dbState: mongoose.connection.readyState,
-        env: {
-            MongoDB_URI_Money: !!process.env.MongoDB_URI_Money,
-            MONGODB_URI: !!process.env.MONGODB_URI,
-            JWT_SECRET: !!process.env.JWT_SECRET
+// Health check & keep-alive endpoint (supports cron-job.org GET & HEAD)
+const healthHandler = async (req, res) => {
+    const isConnected = mongoose.connection.readyState === 1;
+    if (isConnected && mongoose.connection.db) {
+        try {
+            await mongoose.connection.db.admin().ping();
+        } catch {
+            // Ignore transient ping errors during keep-alive
         }
+    }
+    if (req.method === 'HEAD') {
+        return res.status(200).end();
+    }
+    res.status(200).json({
+        status: 'ok',
+        service: 'money-manager-api',
+        database: isConnected ? 'connected' : 'disconnected',
+        dbState: mongoose.connection.readyState,
+        uptimeSeconds: Math.round(process.uptime()),
+        timestamp: new Date().toISOString(),
     });
 };
-app.get('/api/health', healthHandler);
-app.get('/health', healthHandler);
+app.get(['/api/health', '/health'], healthHandler);
 
 // Routes
 app.use('/api/auth', authRoutes);

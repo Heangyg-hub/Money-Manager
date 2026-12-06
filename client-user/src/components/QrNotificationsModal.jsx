@@ -298,11 +298,13 @@ export default function QrNotificationsModal({
                       <span className="qrhist-bucket-lbl">{bucket.label}</span>
                       <span className="qrhist-bucket-cnt">{bucket.items.length}</span>
                     </span>
-                    <span className="qrhist-bucket-sub">
-                      {bucket.totalIn > 0 && bucket.totalOut === 0
-                        ? `+${formatMoney(bucket.totalIn, symbol)}`
-                        : `-${formatMoney(bucket.totalOut, symbol)}`}
-                    </span>
+                    {bucket.items.length > 1 && (
+                      <span className="qrhist-bucket-sub">
+                        {bucket.totalIn > 0 && bucket.totalOut === 0
+                          ? `+${formatMoney(bucket.totalIn, symbol)}`
+                          : `-${formatMoney(bucket.totalOut, symbol)}`}
+                      </span>
+                    )}
                   </div>
                   {bucket.items.map((item) => {
                     const isReceived = item.direction === "received";

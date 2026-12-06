@@ -584,10 +584,37 @@
   padding: 0;
   overflow: hidden;
   margin: 0;
+  border-radius: 22px 22px 0 0;
+  border-bottom: none;
+  animation: appearanceSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.expense-confirm-handle-zone {
+  padding: 10px 0 6px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.expense-confirm-handle-zone:active {
+  cursor: grabbing;
 }
 
 .expense-confirm-sheet-handle {
-  display: none;
+  display: block;
+  width: 44px;
+  height: 5px;
+  margin: 0 auto;
+  border-radius: 999px;
+  background: var(--border-medium);
+  transition: width 0.15s ease, background 0.15s ease;
+}
+
+.expense-confirm-handle-zone:hover .expense-confirm-sheet-handle,
+.expense-confirm-handle-zone:active .expense-confirm-sheet-handle {
+  width: 54px;
+  background: rgba(148, 163, 184, 0.85);
 }
 
 .expense-confirm-header {
@@ -1008,45 +1035,12 @@
   cursor: not-allowed;
 }
 
-/* Tablet+: centered card */
-@media (min-width: 640px) {
-  .expense-confirm-overlay {
-    align-items: center;
-    padding: 20px 16px;
-  }
-
-  .expense-confirm-dialog {
-    border-radius: var(--radius-lg);
-    max-height: min(88vh, 720px);
-  }
-
-  .expense-confirm-sheet-handle {
-    display: none;
-  }
-}
-
-/* Mobile: bottom sheet */
+/* Mobile, Tablet & Desktop: always push-up bottom sheet */
 @media (max-width: 639px) {
-  .expense-confirm-overlay {
-    align-items: flex-end;
-    padding: 0;
-  }
-
   .expense-confirm-dialog {
     max-width: 100%;
     max-height: 94dvh;
-    border-radius: 16px 16px 0 0;
-    border-bottom: none;
-  }
-
-  .expense-confirm-sheet-handle {
-    display: block;
-    width: 40px;
-    height: 4px;
-    margin: 10px auto 0;
-    border-radius: 999px;
-    background: var(--border-medium);
-    flex-shrink: 0;
+    border-radius: 20px 20px 0 0;
   }
 
   .expense-confirm-header {
@@ -1133,13 +1127,15 @@
   display: flex;
   flex-direction: column;
   gap: 32px;
-  max-width: 1200px;
+  width: 100%;
+  max-width: 960px;
   margin: 0 auto;
 }
 
 /* ── Expenses View ── */
 .expenses-view {
-  max-width: 1000px;
+  width: 100%;
+  max-width: 960px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;

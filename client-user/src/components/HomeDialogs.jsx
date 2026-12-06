@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef, useState } from "react";
 import { fmtAmount, fmtDate, formatEnteredAmount } from "../utils/formatters";
 import { BUDGET_BUCKET_META } from "../utils/expenseAffordability";
 
@@ -69,6 +69,35 @@ export function ExpenseConfirmDialog({
         ? "Sell (KHR → USD)"
         : null;
 
+  const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const dragStartYRef = useRef(null);
+
+  const handlePointerDown = (e) => {
+    if (confirming) return;
+    dragStartYRef.current = e.clientY;
+    setDragging(true);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+
+  const handlePointerMove = (e) => {
+    if (dragStartYRef.current === null) return;
+    const dy = Math.max(0, e.clientY - dragStartYRef.current);
+    setDragY(dy);
+  };
+
+  const handlePointerEnd = () => {
+    if (dragStartYRef.current === null) return;
+    dragStartYRef.current = null;
+    setDragging(false);
+    if (dragY >= 85 && !confirming) {
+      setDragY(0);
+      onCancel();
+      return;
+    }
+    setDragY(0);
+  };
+
   const showFundingWarning =
     fundingCheck && !fundingCheck.affordable && fundingCheck.shortfall > 0;
   const canConfirmExpense = fundingCheck?.canConfirm !== false;
@@ -83,19 +112,23 @@ export function ExpenseConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="expense-confirm-title"
+        style={{
+          transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
+          transition: dragging ? "none" : "transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)",
+        }}
       >
-        <div className="expense-confirm-sheet-handle" aria-hidden="true" />
+        <div
+          className="expense-confirm-handle-zone"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerEnd}
+          onPointerCancel={handlePointerEnd}
+          title="Drag down to close"
+        >
+          <div className="expense-confirm-sheet-handle" aria-hidden="true" />
+        </div>
 
         <div className="expense-confirm-header">
-          <button
-            type="button"
-            className="expense-confirm-close"
-            onClick={onCancel}
-            disabled={confirming}
-            aria-label="Close"
-          >
-            ✕
-          </button>
           <div className="expense-confirm-header-main">
             <div className="expense-confirm-bank-badge" aria-hidden="true">
               🏦

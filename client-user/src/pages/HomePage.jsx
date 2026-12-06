@@ -1495,7 +1495,7 @@ export default function HomePage() {
         )}
 
         {/* GLOBAL HEADER */}
-        {(activeView === "dashboard" || activeView === "expenses") && (
+        {activeView === "dashboard" && (
           <div className={`header ${activeView === "dashboard" ? "header--dashboard-desktop" : ""}`}>
             <div className="header-inner">
               <div className="header-brand">

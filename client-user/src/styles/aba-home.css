@@ -49,14 +49,35 @@
     padding: 28px 40px 40px;
   }
 
-  .main-content > .dashboard-view,
-  .main-content > .expenses-view,
-  .main-content > .mobile-subpage-bar,
-  .main-content > .aba-an-page,
-  .main-content > .aba-bal-page {
+  .main-content > * {
     max-width: 960px;
     margin-left: auto;
     margin-right: auto;
+  }
+
+  .exr-shell {
+    max-width: 960px;
+    padding: 4px 0 40px;
+  }
+
+  .expense-form-card--centered {
+    max-width: 960px;
+  }
+
+  #form-add-expense {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: end;
+  }
+
+  #form-add-expense .form-group {
+    margin-bottom: 0;
+  }
+
+  #form-add-expense #btn-add-expense {
+    grid-column: 1 / -1;
+    margin-top: 4px;
   }
 }
 
