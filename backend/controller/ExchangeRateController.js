@@ -2,17 +2,41 @@ const ExchangeRateSetting = require('../models/ExchangeRateSetting');
 
 exports.getExchangeRateSetting = async (req, res) => {
     try {
-        let setting = await ExchangeRateSetting.findOne({ key: 'global' }).populate('updatedBy', 'username displayName');
+        let setting = await ExchangeRateSetting.findOne({ userId: req.user.id });
+
+        // First-time per-user fallback: seed from legacy global admin setting if present
         if (!setting) {
-            setting = {
-                key: 'global',
-                useCustomRate: false,
-                customBuyRate: 0,
-                customSellRate: 0,
-                banks: [],
-                updatedBy: null,
-                updatedAt: null,
-            };
+            const legacyGlobal = await ExchangeRateSetting.findOne({ key: 'global', userId: null });
+            if (legacyGlobal) {
+                setting = await ExchangeRateSetting.create({
+                    userId: req.user.id,
+                    key: `user:${req.user.id}`,
+                    useCustomRate: Boolean(legacyGlobal.useCustomRate),
+                    customBuyRate: Number(legacyGlobal.customBuyRate) || 0,
+                    customSellRate: Number(legacyGlobal.customSellRate) || 0,
+                    banks: Array.isArray(legacyGlobal.banks)
+                        ? legacyGlobal.banks.map((b) => ({
+                            name: b.name,
+                            buyRate: Number(b.buyRate) || 0,
+                            sellRate: Number(b.sellRate) || 0,
+                            isActive: b.isActive !== false,
+                            isDefault: Boolean(b.isDefault),
+                        }))
+                        : [],
+                    updatedBy: req.user.id,
+                });
+            } else {
+                setting = {
+                    userId: req.user.id,
+                    key: `user:${req.user.id}`,
+                    useCustomRate: false,
+                    customBuyRate: 0,
+                    customSellRate: 0,
+                    banks: [],
+                    updatedBy: null,
+                    updatedAt: null,
+                };
+            }
         } else if (
             (!setting.banks || setting.banks.length === 0) &&
             (setting.customBuyRate > 0 || setting.customSellRate > 0)
@@ -107,10 +131,10 @@ exports.updateExchangeRateSetting = async (req, res) => {
         }
 
         const setting = await ExchangeRateSetting.findOneAndUpdate(
-            { key: 'global' },
-            { $set: update, $setOnInsert: { key: 'global' } },
+            { userId: req.user.id },
+            { $set: update, $setOnInsert: { userId: req.user.id, key: `user:${req.user.id}` } },
             { upsert: true, returnDocument: 'after' }
-        ).populate('updatedBy', 'username displayName');
+        );
 
         res.json(setting);
     } catch (err) {

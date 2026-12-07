@@ -2,13 +2,11 @@ import { useState } from 'react';
 import { AuthProvider, useAuth } from '@shared/context/AuthContext';
 import LoginPage from '@shared/pages/LoginPage';
 import Sidebar from '@shared/components/Sidebar';
-import { ExchangeIcon, UsersIcon } from '@shared/components/Icons';
+import { UsersIcon } from '@shared/components/Icons';
 import AdminUsersPage from './pages/AdminUsersPage';
-import AdminExchangeRatePage from './pages/AdminExchangeRatePage';
 
 const ADMIN_NAV_ITEMS = [
   { id: 'users', label: 'User Management', mobileLabel: 'Users', icon: <UsersIcon /> },
-  { id: 'exchange-rate', label: 'Exchange Rate', mobileLabel: 'Rates', icon: <ExchangeIcon /> },
 ];
 
 function AdminShell() {
@@ -27,7 +25,6 @@ function AdminShell() {
       />
       <div className="main-content">
         {activeView === 'users' && <AdminUsersPage />}
-        {activeView === 'exchange-rate' && <AdminExchangeRatePage />}
       </div>
     </div>
   );

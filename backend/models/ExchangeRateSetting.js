@@ -9,7 +9,8 @@ const BankRateSchema = new mongoose.Schema({
 }, { _id: true });
 
 const ExchangeRateSettingSchema = new mongoose.Schema({
-    key: { type: String, default: 'global', unique: true },
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true, default: null },
+    key: { type: String, default: 'global' },
     useCustomRate: { type: Boolean, default: false },
     customBuyRate: { type: Number, default: 0 },   // Default Bank Buy (USD -> KHR)
     customSellRate: { type: Number, default: 0 },  // Default Bank Sell (KHR -> USD)

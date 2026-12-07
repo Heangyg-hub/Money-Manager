@@ -2087,13 +2087,24 @@ export default function HomePage() {
               effectiveBuyRate={effectiveBuyRate}
               effectiveSellRate={effectiveSellRate}
               isCustomRateActive={isCustomRateActive}
-              banks={adminBanks}
+              useCustomRate={Boolean(globalExchangeRate?.useCustomRate)}
+              banks={Array.isArray(globalExchangeRate?.banks) ? globalExchangeRate.banks : []}
               liveRateFetchedAt={liveRateFetchedAt}
               globalUpdatedAt={globalExchangeRate?.updatedAt}
               rateRefreshing={rateRefreshing}
               onRefreshLiveRate={handleRefreshLiveRate}
               showKHR={salaryInfo.showKHR}
               onToggleKHR={handleToggleKHR}
+              onUpdateExchangeRate={(data) => {
+                setGlobalExchangeRate({
+                  useCustomRate: Boolean(data.useCustomRate),
+                  customBuyRate: Number(data.customBuyRate) || 0,
+                  customSellRate: Number(data.customSellRate) || 0,
+                  banks: Array.isArray(data.banks) ? data.banks : [],
+                  updatedAt: data.updatedAt || new Date().toISOString(),
+                });
+              }}
+              pushNotification={push}
             />
           </div>
         )}
