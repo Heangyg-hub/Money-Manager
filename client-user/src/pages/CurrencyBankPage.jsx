@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useSecurity } from "@shared/context/SecurityContext";
+import { useTheme } from "@shared/context/ThemeContext";
+import { KHMER_EMBLEMS } from "@shared/constants/themes";
 import {
   BankHistoryTableSkeleton,
   BankTotalCardSkeleton,
@@ -85,13 +87,15 @@ function LeftoverPanel({
   onDepositAll,
   depositAllBusy = false,
 }) {
+  const { theme } = useTheme();
+  const isNaga = theme === "naga";
   if (!salary || salary <= 0) return null;
 
   const categories = [
     {
       id: "needs",
       label: "Needs",
-      iconSrc: "/image/wallet.png",
+      iconSrc: isNaga ? "/theme-khmer/kbach-khmer-04.svg" : "/image/wallet.png",
       color: "var(--color-needs)",
       bg: "var(--color-needs-bg)",
       allocated: allocated?.needs || 0,
@@ -100,7 +104,7 @@ function LeftoverPanel({
     {
       id: "wants",
       label: "Wants",
-      iconSrc: "/image/dog.png",
+      iconSrc: isNaga ? "/theme-khmer/kbach-khmer-06.svg" : "/image/dog.png",
       color: "var(--color-wants)",
       bg: "var(--color-wants-bg)",
       allocated: allocated?.wants || 0,
@@ -109,7 +113,7 @@ function LeftoverPanel({
     {
       id: "savings",
       label: "Savings & Debt",
-      iconSrc: "/image/piggy-bank.png",
+      iconSrc: isNaga ? "/theme-khmer/kbach-khmer-40.svg" : "/image/piggy-bank.png",
       color: "var(--color-savings)",
       bg: "var(--color-savings-bg)",
       allocated: allocated?.savings || 0,
@@ -764,10 +768,27 @@ export default function CurrencyBankPage({
   initialVaultMoveTarget = null,
   onConsumedVaultTarget = null,
 }) {
+  const { theme, nagaEmblem } = useTheme();
+  const isNaga = theme === "naga";
+  const activeKhmerEmblem =
+    KHMER_EMBLEMS.find((e) => e.id === nagaEmblem) || KHMER_EMBLEMS[0];
+
   const WALLET_CATEGORIES = [
-    { id: "needs", label: "Needs", iconSrc: "/image/wallet.png" },
-    { id: "wants", label: "Wants", iconSrc: "/image/dog.png" },
-    { id: "savings", label: "Savings & Debt", iconSrc: "/image/piggy-bank.png" },
+    {
+      id: "needs",
+      label: "Needs",
+      iconSrc: isNaga ? "/theme-khmer/kbach-khmer-04.svg" : "/image/wallet.png",
+    },
+    {
+      id: "wants",
+      label: "Wants",
+      iconSrc: isNaga ? "/theme-khmer/kbach-khmer-06.svg" : "/image/dog.png",
+    },
+    {
+      id: "savings",
+      label: "Savings & Debt",
+      iconSrc: isNaga ? "/theme-khmer/kbach-khmer-40.svg" : "/image/piggy-bank.png",
+    },
   ];
   const ALL_WALLETS = [
     { id: VAULT_META.id, label: `🔒 ${VAULT_META.label}` },
@@ -1522,20 +1543,35 @@ export default function CurrencyBankPage({
       <div className="bank-page-header">
         <div className="bank-page-header-left">
           <div className="bank-page-icon" aria-hidden="true">
-            <svg viewBox="0 0 28 28" width="28" height="28">
-              <defs>
-                <linearGradient id="cbBankRoof" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#38bdf8" />
-                  <stop offset="100%" stopColor="#6366f1" />
-                </linearGradient>
-              </defs>
-              <path d="M14 3L3 9.5h22L14 3z" fill="url(#cbBankRoof)" />
-              <rect x="4" y="11" width="20" height="2.2" rx="1" fill="#bae6fd" />
-              <rect x="6" y="14.5" width="3" height="7" rx="1" fill="#e2e8f0" />
-              <rect x="12.5" y="14.5" width="3" height="7" rx="1" fill="#e2e8f0" />
-              <rect x="19" y="14.5" width="3" height="7" rx="1" fill="#e2e8f0" />
-              <rect x="3" y="22.5" width="22" height="2.5" rx="1.2" fill="url(#cbBankRoof)" />
-            </svg>
+            {isNaga ? (
+              <img
+                src="/theme-khmer/kbach-khmer-14.svg"
+                alt=""
+                style={{
+                  width: 30,
+                  height: 30,
+                  objectFit: "contain",
+                  filter: "brightness(0) saturate(100%) invert(82%) sepia(56%) saturate(750%) hue-rotate(358deg) brightness(104%) contrast(103%) drop-shadow(0 0 6px rgba(251, 191, 36, 0.3))",
+                }}
+                draggable={false}
+                aria-hidden="true"
+              />
+            ) : (
+              <svg viewBox="0 0 28 28" width="28" height="28">
+                <defs>
+                  <linearGradient id="cbBankRoof" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#38bdf8" />
+                    <stop offset="100%" stopColor="#6366f1" />
+                  </linearGradient>
+                </defs>
+                <path d="M14 3L3 9.5h22L14 3z" fill="url(#cbBankRoof)" />
+                <rect x="4" y="11" width="20" height="2.2" rx="1" fill="#bae6fd" />
+                <rect x="6" y="14.5" width="3" height="7" rx="1" fill="#e2e8f0" />
+                <rect x="12.5" y="14.5" width="3" height="7" rx="1" fill="#e2e8f0" />
+                <rect x="19" y="14.5" width="3" height="7" rx="1" fill="#e2e8f0" />
+                <rect x="3" y="22.5" width="22" height="2.5" rx="1.2" fill="url(#cbBankRoof)" />
+              </svg>
+            )}
           </div>
           <div>
             <h2 className="bank-page-title">Currency Bank</h2>
@@ -1637,7 +1673,21 @@ export default function CurrencyBankPage({
           </svg>
           <div className="bank-mobile-donut-center">
             <span className="bank-mobile-donut-icon" aria-hidden="true">
-              {walletScope === "vault" ? (
+              {isNaga ? (
+                <img
+                  src="/theme-khmer/kbach-khmer-14.svg"
+                  alt=""
+                  style={{
+                    width: 36,
+                    height: 36,
+                    display: "block",
+                    objectFit: "contain",
+                    transform: "scale(1.35)",
+                    filter: "brightness(0) saturate(100%) invert(82%) sepia(56%) saturate(750%) hue-rotate(358deg) brightness(104%) contrast(103%) drop-shadow(0 0 6px rgba(251, 191, 36, 0.3))",
+                  }}
+                  draggable={false}
+                />
+              ) : walletScope === "vault" ? (
                 <svg viewBox="0 0 24 24" width="20" height="20">
                   <defs>
                     <linearGradient id="cbVaultRingIcon" x1="0" y1="0" x2="1" y2="1">
@@ -1663,7 +1713,12 @@ export default function CurrencyBankPage({
                 </svg>
               )}
             </span>
-            <span className="bank-mobile-donut-label">{walletScope === "vault" ? "Vault" : "Monthly"}</span>
+            <span
+              className="bank-mobile-donut-label"
+              style={isNaga ? { marginTop: -2, color: "#fde68a" } : undefined}
+            >
+              {walletScope === "vault" ? "LIFE" : "Monthly"}
+            </span>
           </div>
         </div>
 
@@ -1697,95 +1752,6 @@ export default function CurrencyBankPage({
             )}
           </div>
         </div>
-      </div>
-
-      <div
-        className="bank-mobile-section"
-        data-mobile-active={mobileSection === "balance" ? "true" : "false"}
-      >
-        {(() => {
-          const availableLeftoverTotal =
-            (currentPeriodAvailableByCategory.needs || 0) +
-            (currentPeriodAvailableByCategory.wants || 0) +
-            (currentPeriodAvailableByCategory.savings || 0);
-          return (
-            <div className="bank-vault-card">
-              <div className="bank-vault-card-head">
-                <div className="bank-vault-card-title-row">
-                  <span className="bank-vault-card-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="18" height="18">
-                      <path
-                        d="M12 2.5L4.5 5.8v5.6c0 4.8 3.2 9 7.5 10.1 4.3-1.1 7.5-5.3 7.5-10.1V5.8L12 2.5z"
-                        fill="#f59e0b"
-                        opacity="0.22"
-                        stroke="#fbbf24"
-                        strokeWidth="1.9"
-                      />
-                      <rect x="9.2" y="11.2" width="5.6" height="4.4" rx="1" fill="#fbbf24" />
-                      <path
-                        d="M10.5 11.2V9.8a1.5 1.5 0 0 1 3 0v1.4"
-                        fill="none"
-                        stroke="#fde68a"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </span>
-                  <div>
-                    <div className="bank-vault-card-title">Life Vault</div>
-                    <div className="bank-vault-card-sub">
-                      Protected Personal Reserve
-                    </div>
-                  </div>
-                </div>
-                <span className="bank-vault-card-badge">
-                  {vaultMonthsCovered >= 0.1
-                    ? `~${vaultMonthsCovered.toFixed(1)} mo Needs`
-                    : "Active"}
-                </span>
-              </div>
-
-              <div className="bank-vault-card-balance-row">
-                <div>
-                  <div className="bank-vault-card-lbl">Total Vault Balance</div>
-                  <div className="bank-vault-card-amount">
-                    {loading ? "…" : fmtAmount(vaultBalance, symbol)}
-                  </div>
-                  {showKHR && effectiveKhrRate > 0 && (
-                    <div className="bank-vault-card-khr">
-                      {fmtKHR(vaultBalance, effectiveKhrRate)}
-                    </div>
-                  )}
-                </div>
-                {periodDepositedTotal > 0 && (
-                  <div className="bank-vault-card-period-pill">
-                    <span>This period</span>
-                    <strong>+{fmtAmount(periodDepositedTotal, symbol)}</strong>
-                  </div>
-                )}
-              </div>
-
-              <div className="bank-vault-card-actions">
-                <button
-                  type="button"
-                  className="bank-vault-action-btn bank-vault-action-btn--primary"
-                  onClick={() => setVaultAddOpen(true)}
-                >
-                  + Add to Vault
-                </button>
-                <button
-                  type="button"
-                  className="bank-vault-action-btn bank-vault-action-btn--secondary"
-                  onClick={() => setMobileSection("leftover")}
-                >
-                  {availableLeftoverTotal > 0
-                    ? `Deposit Leftover (${fmtAmount(availableLeftoverTotal, symbol)})`
-                    : "View Leftover"}
-                </button>
-              </div>
-            </div>
-          );
-        })()}
       </div>
 
       {/* LEFTOVER SUMMARY PANEL */}

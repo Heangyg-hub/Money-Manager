@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLanguage } from "@shared/context/LanguageContext";
+import { useTheme } from "@shared/context/ThemeContext";
 import { fmtAmount } from "../utils/formatters";
 import CATEGORIES from "./categories";
 
@@ -16,6 +17,8 @@ export default function AddExpenseView({
   budgetCurrency = "USD",
 }) {
   const { t } = useLanguage();
+  const { theme } = useTheme();
+  const isNaga = theme === "naga";
   const [todayOpen, setTodayOpen] = useState(false);
   const prevTickRef = useRef(openTodayTick);
 
@@ -37,9 +40,14 @@ export default function AddExpenseView({
         <div className="expense-form-card expense-form-card--centered">
           <div className="expense-form-title">
             <img
-              src="/image/wallet.png"
+              src={isNaga ? "/theme-khmer/kbach-khmer-04.svg" : "/image/wallet.png"}
               alt=""
               className="expense-form-title-icon"
+              style={
+                isNaga
+                  ? { objectFit: "contain" }
+                  : undefined
+              }
             />
             <span>{t("addExpenseTitle")}</span>{" "}
             <span

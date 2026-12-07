@@ -1,4 +1,5 @@
 import React from "react";
+import { useTheme } from "@shared/context/ThemeContext";
 import { fmtAmount, fmtKHR } from "../utils/formatters";
 import { envelopeLeftover } from "../utils/expenseAffordability";
 
@@ -100,6 +101,8 @@ export function PaycheckPlanPanel({
   showKHR,
   khrRate,
 }) {
+  const { theme } = useTheme();
+  const isNaga = theme === "naga";
   const needs = salary * 0.5;
   const wants = salary * 0.3;
   const savings = salary * 0.2;
@@ -112,7 +115,7 @@ export function PaycheckPlanPanel({
   const buckets = [
     {
       type: "needs",
-      iconSrc: "/image/wallet.png",
+      iconSrc: isNaga ? "/theme-khmer/kbach-khmer-04.svg" : "/image/wallet.png",
       label: "Needs",
       pct: 50,
       amount: needs,
@@ -120,7 +123,7 @@ export function PaycheckPlanPanel({
     },
     {
       type: "wants",
-      iconSrc: "/image/dog.png",
+      iconSrc: isNaga ? "/theme-khmer/kbach-khmer-06.svg" : "/image/dog.png",
       label: "Wants",
       pct: 30,
       amount: wants,
@@ -128,7 +131,7 @@ export function PaycheckPlanPanel({
     },
     {
       type: "savings",
-      iconSrc: "/image/piggy-bank.png",
+      iconSrc: isNaga ? "/theme-khmer/kbach-khmer-40.svg" : "/image/piggy-bank.png",
       label: "Savings",
       pct: 20,
       amount: savings,

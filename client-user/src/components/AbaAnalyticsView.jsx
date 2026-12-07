@@ -32,13 +32,27 @@ export default function AbaAnalyticsView({
   const [displayCurrency, setDisplayCurrency] = useState(baseCurrency);
   const { theme } = useTheme();
   const isXmas = theme === 'christmas';
+  const isNaga = theme === 'naga';
   const getTypeColor = (type) => {
+    if (isNaga) {
+      if (type === 'needs') return '#b45309';
+      if (type === 'wants') return '#9a3412';
+      if (type === 'savings') return '#d4a843';
+    }
     if (isXmas) {
       if (type === 'needs') return '#34d399';
       if (type === 'wants') return '#fbbf24';
       if (type === 'savings') return '#7dd3fc';
     }
     return TYPE_META[type]?.color || '#38bdf8';
+  };
+  const getTypeIcon = (type) => {
+    if (isNaga) {
+      if (type === 'needs') return '/theme-khmer/kbach-khmer-04.svg';
+      if (type === 'wants') return '/theme-khmer/kbach-khmer-06.svg';
+      if (type === 'savings') return '/theme-khmer/kbach-khmer-40.svg';
+    }
+    return TYPE_META[type]?.icon || '/image/wallet.png';
   };
   const isKHR = displayCurrency === 'KHR';
   const rate = khrRate || 4000;
@@ -332,7 +346,7 @@ export default function AbaAnalyticsView({
             return (
               <div className="aba-an-cat-item" key={key}>
                 <div className="aba-an-cat-icon-box" style={{ borderColor: `${bucketColor}44` }}>
-                  <img src={meta.icon} alt="" className="aba-an-cat-img" />
+                  <img src={getTypeIcon(key)} alt="" className="aba-an-cat-img" />
                 </div>
                 <div className="aba-an-cat-main">
                   <div className="aba-an-cat-top">

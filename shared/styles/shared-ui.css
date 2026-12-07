@@ -2208,6 +2208,14 @@
   background: linear-gradient(180deg, #14532d 0%, #166534 100%);
 }
 
+.appearance-mini-phone--naga {
+  background: linear-gradient(180deg, #3b2b18 0%, #1c140c 100%);
+}
+
+.appearance-mini-phone--naga .appearance-mini-hero {
+  background: linear-gradient(135deg, #f3ead6 0%, #ccb07d 100%);
+}
+
 .appearance-mini-phone--gold {
   background: linear-gradient(180deg, #292118 0%, #111111 100%);
 }
@@ -2483,6 +2491,10 @@
 
 .theme-convert-orb--christmas {
   background: linear-gradient(135deg, #991b1b 0%, #14532d 100%);
+}
+
+.theme-convert-orb--naga {
+  background: linear-gradient(135deg, #b4822c 0%, #3b2b18 100%);
 }
 
 .theme-convert-ring {

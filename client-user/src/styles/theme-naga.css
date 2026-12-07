@@ -1,0 +1,279 @@
+/* =============================================
+   ANGKOR NAGA (KHMER HERITAGE) THEME OVERRIDES
+   ============================================= */
+
+[data-theme="naga"] {
+  --font-family: 'Kantumruy Pro', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --bg-primary: #14110e;
+  --bg-secondary: #1c1712;
+  --bg-card: rgba(34, 27, 20, 0.92);
+  --bg-card-hover: rgba(45, 36, 26, 0.98);
+  --bg-input: rgba(20, 17, 14, 0.9);
+  --bg-overlay: rgba(14, 11, 8, 0.76);
+  --border-subtle: rgba(212, 168, 67, 0.24);
+  --border-medium: rgba(212, 168, 67, 0.42);
+  --border-focus: #d4a843;
+  --gradient-bg: linear-gradient(160deg, #14110e 0%, #221b13 55%, #110e0b 100%);
+  --gradient-card: linear-gradient(145deg, rgba(36, 29, 21, 0.95), rgba(18, 14, 10, 0.88));
+  --hero-gradient: linear-gradient(135deg, #f5ecd9 0%, #e7d8ba 54%, #ccb07d 100%);
+  --hero-border: rgba(212, 168, 67, 0.72);
+  --hero-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
+  --accent: #d4a843;
+  --tile-bg: rgba(32, 26, 19, 0.94);
+}
+
+[data-theme="naga"] .main-content {
+  background-image:
+    radial-gradient(ellipse at 20% 100%, rgba(212, 168, 67, 0.14) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 0%, rgba(180, 130, 44, 0.14) 0%, transparent 50%);
+}
+
+/* Warm ivory-parchment hero card with high-contrast dark espresso typography */
+[data-theme="naga"] .aba-hero-card {
+  position: relative;
+  overflow: hidden;
+  color: #24170a;
+  box-shadow:
+    var(--hero-shadow),
+    inset 0 1px 0 rgba(255, 252, 244, 0.8),
+    inset 0 0 28px rgba(180, 130, 44, 0.18);
+}
+
+[data-theme="naga"] .aba-hero-card .aba-hero-label,
+[data-theme="naga"] .aba-hero-card .aba-hero-metric-lbl {
+  color: #6b4c26;
+  font-weight: 700;
+}
+
+[data-theme="naga"] .aba-hero-card .aba-hero-amount,
+[data-theme="naga"] .aba-hero-card .aba-hero-metric-val {
+  color: #24170a;
+  text-shadow: none;
+}
+
+[data-theme="naga"] .aba-hero-card .aba-hero-khr {
+  color: #7c5624;
+  font-weight: 700;
+}
+
+[data-theme="naga"] .aba-hero-card .aba-hero-empty {
+  color: #4a3113;
+}
+
+[data-theme="naga"] .aba-hero-badge {
+  background: rgba(124, 86, 36, 0.15);
+  color: #4a3113;
+  border: 1px solid rgba(124, 86, 36, 0.36);
+}
+
+[data-theme="naga"] .aba-service-tile {
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    inset 0 1px 0 rgba(245, 214, 138, 0.24),
+    inset 0 0 16px rgba(212, 168, 67, 0.06);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+[data-theme="naga"] .aba-service-tile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 0% 0%, rgba(212, 168, 67, 0.16) 0%, transparent 45%),
+    radial-gradient(circle at 100% 0%, rgba(212, 168, 67, 0.14) 0%, transparent 42%);
+  pointer-events: none;
+}
+
+[data-theme="naga"] .aba-service-tile::after {
+  content: '';
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 0;
+  height: 2.5px;
+  border-radius: 999px 999px 0 0;
+  background: linear-gradient(90deg, transparent, rgba(212, 168, 67, 0.75), rgba(253, 230, 138, 0.92), rgba(212, 168, 67, 0.75), transparent);
+  pointer-events: none;
+}
+
+[data-theme="naga"] .aba-service-tile:active {
+  border-color: #fbbf24;
+}
+
+/* Balance & Analytics subviews */
+[data-theme="naga"] .mobile-subpage-back {
+  background: rgba(34, 27, 20, 0.9);
+  border-color: rgba(212, 168, 67, 0.32);
+  color: #fde68a;
+}
+
+[data-theme="naga"] .aba-bal-hero {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #f5ecd9 0%, #e7d8ba 54%, #ccb07d 100%);
+  border-color: rgba(212, 168, 67, 0.72);
+  color: #24170a;
+}
+
+[data-theme="naga"] .aba-bal-hero .aba-bal-kicker,
+[data-theme="naga"] .aba-bal-hero .aba-bal-hero-label,
+[data-theme="naga"] .aba-bal-hero .aba-bal-khr {
+  color: #6b4c26;
+  font-weight: 700;
+}
+
+[data-theme="naga"] .aba-bal-hero .aba-bal-ring-lbl,
+[data-theme="naga"] .aba-bal-hero .aba-bal-ring-pct {
+  color: #3d2a14;
+  font-weight: 700;
+}
+
+[data-theme="naga"] .aba-bal-ring-svg circle:nth-of-type(1) {
+  stroke: rgba(124, 86, 36, 0.18) !important;
+}
+
+[data-theme="naga"] .aba-bal-ring-svg circle:nth-of-type(2) {
+  stroke: #b45309 !important;
+}
+
+[data-theme="naga"] .aba-bal-ring-svg circle:nth-of-type(3) {
+  stroke: #9a3412 !important;
+}
+
+[data-theme="naga"] .aba-bal-ring-svg circle:nth-of-type(4) {
+  stroke: #6b4c26 !important;
+}
+
+[data-theme="naga"] .aba-bal-hero .aba-bal-usd {
+  color: #24170a;
+  text-shadow: none;
+}
+
+[data-theme="naga"] .aba-bal-hero .aba-bal-divider {
+  background: rgba(124, 86, 36, 0.25);
+}
+
+[data-theme="naga"] .aba-bal-hero .aba-bal-acct-pill {
+  background: rgba(124, 86, 36, 0.14);
+  border: 1px solid rgba(124, 86, 36, 0.3);
+  color: #3d2a14;
+}
+
+[data-theme="naga"] .aba-bal-hero .aba-bal-ring-center strong,
+[data-theme="naga"] .aba-bal-hero .aba-bal-ring-center span {
+  color: #24170a;
+}
+
+[data-theme="naga"] .aba-bal-hero .aba-bal-analytics-toggle {
+  color: #3d2a14;
+  border-top-color: rgba(124, 86, 36, 0.24);
+}
+
+[data-theme="naga"] .aba-bal-mini-card,
+[data-theme="naga"] .aba-bal-account-row,
+[data-theme="naga"] .aba-an-stat-card,
+[data-theme="naga"] .aba-an-card {
+  background: rgba(32, 26, 19, 0.92);
+  border-color: rgba(212, 168, 67, 0.24);
+}
+
+[data-theme="naga"] .aba-bal-account-icon,
+[data-theme="naga"] .paycheck-bucket-icon-img,
+[data-theme="naga"] .bank-leftover-card-icon,
+[data-theme="naga"] .expense-form-title-icon,
+[data-theme="naga"] .aba-an-cat-img {
+  background: transparent;
+  border: none;
+  padding: 0;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  filter: brightness(0) saturate(100%) invert(82%) sepia(56%) saturate(750%) hue-rotate(358deg) brightness(104%) contrast(103%) drop-shadow(0 0 6px rgba(251, 191, 36, 0.3));
+}
+
+[data-theme="naga"] .aba-an-cat-icon-box {
+  background: transparent;
+  border-color: transparent !important;
+}
+
+/* Currency Bank (/accounts) Khmer Heritage Styling */
+[data-theme="naga"] .bank-mobile-seg {
+  background: rgba(34, 27, 20, 0.9);
+  border-color: rgba(212, 168, 67, 0.25);
+}
+
+[data-theme="naga"] .bank-mobile-seg-btn.active {
+  background: linear-gradient(135deg, #d4a843, #92631c);
+  color: #24170a;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgba(212, 168, 67, 0.3);
+}
+
+[data-theme="naga"] .bank-mobile-hero,
+[data-theme="naga"] .bank-leftover-card,
+[data-theme="naga"] .bank-leftover-total {
+  background: rgba(32, 26, 19, 0.92);
+  border-color: rgba(212, 168, 67, 0.28);
+}
+
+[data-theme="naga"] .bank-mobile-pill,
+[data-theme="naga"] .bank-vault-card-balance-row {
+  background: rgba(20, 17, 14, 0.82);
+  border-color: rgba(212, 168, 67, 0.24);
+}
+
+[data-theme="naga"] .bank-vault-card {
+  background: linear-gradient(145deg, rgba(212, 168, 67, 0.14), rgba(20, 17, 14, 0.9));
+  border-color: rgba(212, 168, 67, 0.45);
+}
+
+[data-theme="naga"] .bank-vault-card-icon {
+  background: transparent;
+  border: none;
+  width: auto;
+  height: auto;
+}
+
+/* Gold filter applied via shared rule above */
+
+/* Carved Kbach Khmer Watermark */
+.naga-hero-emblem {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 148px;
+  height: 148px;
+  object-fit: contain;
+  pointer-events: none;
+  opacity: 0.34;
+  z-index: 0;
+}
+
+.aba-bal-hero .naga-hero-emblem {
+  width: 132px;
+  height: 132px;
+  right: 12px;
+  opacity: 0.16;
+}
+
+.naga-kbach-corner {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  pointer-events: none;
+  opacity: 0.22;
+  z-index: 0;
+}
+
+.naga-kbach-corner--tl {
+  top: 6px;
+  left: 6px;
+}
+
+[data-theme="naga"] .aba-hero-card > *:not(.naga-hero-emblem):not(.naga-kbach-corner),
+[data-theme="naga"] .aba-bal-hero > *:not(.naga-hero-emblem):not(.naga-kbach-corner) {
+  position: relative;
+  z-index: 1;
+}

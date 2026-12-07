@@ -7,6 +7,13 @@ const DOWNLOADED_THEMES_KEY = 'mm_downloaded_themes';
 const SNOW_STORAGE_KEY = 'mm_christmas_snow';
 const SOUND_STORAGE_KEY = 'mm_christmas_sound';
 const MUSIC_STORAGE_KEY = 'mm_christmas_music';
+const NAGA_FONT_STORAGE_KEY = 'mm_naga_font';
+const NAGA_EMBLEM_STORAGE_KEY = 'mm_naga_emblem';
+
+const NAGA_FONT_FAMILIES = {
+  kantumruy: "'Kantumruy Pro', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+  battambang: "'Battambang', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+};
 
 function loadDownloadedThemes() {
   try {
@@ -30,6 +37,10 @@ const ThemeContext = createContext({
   setSoundEnabled: () => {},
   musicEnabled: true,
   setMusicEnabled: () => {},
+  nagaFont: 'kantumruy',
+  setNagaFont: () => {},
+  nagaEmblem: 'naga',
+  setNagaEmblem: () => {},
 });
 
 export function ThemeProvider({ children, allowBgMusic = true }) {
@@ -73,6 +84,45 @@ export function ThemeProvider({ children, allowBgMusic = true }) {
       return true;
     }
   });
+
+  const [nagaFont, setNagaFontState] = useState(() => {
+    try {
+      const saved = localStorage.getItem(NAGA_FONT_STORAGE_KEY);
+      return saved && NAGA_FONT_FAMILIES[saved] ? saved : 'kantumruy';
+    } catch {
+      return 'kantumruy';
+    }
+  });
+
+  const [nagaEmblem, setNagaEmblemState] = useState(() => {
+    try {
+      return localStorage.getItem(NAGA_EMBLEM_STORAGE_KEY) || 'naga';
+    } catch {
+      return 'naga';
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(NAGA_EMBLEM_STORAGE_KEY, nagaEmblem);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [nagaEmblem]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'naga') {
+      root.style.setProperty('--font-family', NAGA_FONT_FAMILIES[nagaFont] || NAGA_FONT_FAMILIES.kantumruy);
+    } else {
+      root.style.removeProperty('--font-family');
+    }
+    try {
+      localStorage.setItem(NAGA_FONT_STORAGE_KEY, nagaFont);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [theme, nagaFont]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -171,6 +221,10 @@ export function ThemeProvider({ children, allowBgMusic = true }) {
         setSoundEnabled: setSoundEnabledState,
         musicEnabled,
         setMusicEnabled: setMusicEnabledState,
+        nagaFont,
+        setNagaFont: setNagaFontState,
+        nagaEmblem,
+        setNagaEmblem: setNagaEmblemState,
       }}
     >
       {children}

@@ -26,6 +26,12 @@ import {
   XmasMefRateIcon,
   XmasRulePieIcon,
   XmasHistoryIcon,
+  NagaAddExpenseIcon,
+  NagaAccountsIcon,
+  NagaGoalsIcon,
+  NagaMefRateIcon,
+  NagaRulePieIcon,
+  NagaHistoryIcon,
   ServiceTile,
 } from "../components/ServiceIcons";
 import { useAuth } from "@shared/context/AuthContext";
@@ -75,6 +81,7 @@ import {
 } from "../utils/expenseAffordability";
 
 import AddExpenseView from "../components/AddExpenseView";
+import NagaHeroEmblem from "../components/NagaHeroEmblem";
 import { MONTHS, fmtAmount, fmtKHR, fmtDate, todayISO, dateToLocalKey } from "../utils/formatters";
 import { ConfirmDialog, ExpenseConfirmDialog, ReceivedMoneyDialog } from "../components/HomeDialogs";
 import { BudgetCard, PaycheckPlanPanel, SummaryBar } from "../components/BudgetWidgets";
@@ -1877,6 +1884,7 @@ export default function HomePage() {
                 }}
               >
                 {theme === "christmas" && <XmasCardSnowCap />}
+                {theme === "naga" && <NagaHeroEmblem />}
                 <div className="aba-hero-top">
                   <span className="aba-hero-label">{t("availableBalance")}</span>
                   <span className="aba-hero-badge">
@@ -1935,18 +1943,19 @@ export default function HomePage() {
 
               <div className="aba-services-grid" aria-label="Quick Services">
                 {[
-                  { view: "expenses", label: t("svcAddExpense"), Icon: AddExpenseIcon, XmasIcon: XmasAddExpenseIcon },
-                  { view: "bank", label: t("svcAccounts"), Icon: AccountsIcon, XmasIcon: XmasAccountsIcon },
-                  { view: "goals", label: t("svcGoals"), Icon: GoalsIcon, XmasIcon: XmasGoalsIcon },
-                  { view: "exchange", label: t("svcMefRate"), Icon: MefRateIcon, XmasIcon: XmasMefRateIcon },
-                  { view: "formula", label: t("svcRule"), Icon: RulePieIcon, XmasIcon: XmasRulePieIcon },
-                  { view: "history", label: t("svcHistory"), Icon: HistoryIcon, XmasIcon: XmasHistoryIcon },
-                ].map(({ view, label, Icon, XmasIcon }) => (
+                  { view: "expenses", label: t("svcAddExpense"), Icon: AddExpenseIcon, XmasIcon: XmasAddExpenseIcon, NagaIcon: NagaAddExpenseIcon },
+                  { view: "bank", label: t("svcAccounts"), Icon: AccountsIcon, XmasIcon: XmasAccountsIcon, NagaIcon: NagaAccountsIcon },
+                  { view: "goals", label: t("svcGoals"), Icon: GoalsIcon, XmasIcon: XmasGoalsIcon, NagaIcon: NagaGoalsIcon },
+                  { view: "exchange", label: t("svcMefRate"), Icon: MefRateIcon, XmasIcon: XmasMefRateIcon, NagaIcon: NagaMefRateIcon },
+                  { view: "formula", label: t("svcRule"), Icon: RulePieIcon, XmasIcon: XmasRulePieIcon, NagaIcon: NagaRulePieIcon },
+                  { view: "history", label: t("svcHistory"), Icon: HistoryIcon, XmasIcon: XmasHistoryIcon, NagaIcon: NagaHistoryIcon },
+                ].map(({ view, label, Icon, XmasIcon, NagaIcon }) => (
                   <ServiceTile
                     key={view}
                     label={label}
                     Icon={Icon}
                     XmasIcon={XmasIcon}
+                    NagaIcon={NagaIcon}
                     onClick={() => setActiveView(view)}
                   />
                 ))}

@@ -263,12 +263,134 @@ export function XmasHistoryIcon() {
   );
 }
 
-export function ServiceTile({ label, Icon, XmasIcon, onClick }) {
+export function NagaAddExpenseIcon() {
+  return (
+    <svg viewBox="0 0 56 56" className="aba-svc-svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="nagaGoldA" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#fde68a" />
+          <stop offset="55%" stopColor="#d4a843" />
+          <stop offset="100%" stopColor="#92631c" />
+        </linearGradient>
+      </defs>
+      {/* Kbach outer lotus frame */}
+      <path d="M28 7c5 6 12 8 15 15 6 3 6 11 0 14-3 7-10 9-15 13-5-4-12-6-15-13-6-3-6-11 0-14 3-7 10-9 15-15z" fill="rgba(212,168,67,0.16)" stroke="url(#nagaGoldA)" strokeWidth="2.2" />
+      <circle cx="28" cy="28" r="11" fill="url(#nagaGoldA)" />
+      <path d="M28 22.5v11M22.5 28h11" stroke="#24170a" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function NagaAccountsIcon() {
+  return (
+    <svg viewBox="0 0 56 56" className="aba-svc-svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="nagaGoldB" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#fde68a" />
+          <stop offset="55%" stopColor="#d4a843" />
+          <stop offset="100%" stopColor="#92631c" />
+        </linearGradient>
+      </defs>
+      {/* Angkor Prasat Temple Spire */}
+      <path d="M28 8l6 9h-12l6-9z" fill="url(#nagaGoldB)" />
+      <path d="M18 19h20l4 5H14l4-5z" fill="#f5ecd9" />
+      <rect x="17" y="25" width="4" height="14" rx="1.2" fill="url(#nagaGoldB)" />
+      <rect x="26" y="25" width="4" height="14" rx="1.2" fill="url(#nagaGoldB)" />
+      <rect x="35" y="25" width="4" height="14" rx="1.2" fill="url(#nagaGoldB)" />
+      <rect x="11" y="40" width="34" height="5" rx="2.5" fill="url(#nagaGoldB)" />
+    </svg>
+  );
+}
+
+export function NagaGoalsIcon() {
+  return (
+    <svg viewBox="0 0 56 56" className="aba-svc-svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="nagaGoldC" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#fde68a" />
+          <stop offset="55%" stopColor="#d4a843" />
+          <stop offset="100%" stopColor="#92631c" />
+        </linearGradient>
+      </defs>
+      {/* Kbach Mandala Target */}
+      <circle cx="28" cy="28" r="17" fill="rgba(212,168,67,0.14)" stroke="url(#nagaGoldC)" strokeWidth="2.4" />
+      <circle cx="28" cy="28" r="11" fill="none" stroke="#f5ecd9" strokeWidth="2" strokeDasharray="3 2.5" />
+      <circle cx="28" cy="28" r="5" fill="url(#nagaGoldC)" />
+      <path d="M28 28L42 14" stroke="#fde68a" strokeWidth="2.8" strokeLinecap="round" />
+      <path d="M38 14h4v4" fill="none" stroke="#fde68a" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function NagaMefRateIcon() {
+  return (
+    <svg viewBox="0 0 56 56" className="aba-svc-svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="nagaGoldD" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#fde68a" />
+          <stop offset="55%" stopColor="#d4a843" />
+          <stop offset="100%" stopColor="#92631c" />
+        </linearGradient>
+      </defs>
+      {/* Kbach Diamond Rosette + Currency Arrows */}
+      <polygon points="28,9 47,28 28,47 9,28" fill="rgba(212,168,67,0.16)" stroke="url(#nagaGoldD)" strokeWidth="2.2" />
+      <circle cx="28" cy="28" r="10" fill="url(#nagaGoldD)" />
+      <text x="28" y="32" textAnchor="middle" fontWeight="900" fontSize="13" fill="#24170a">៛</text>
+    </svg>
+  );
+}
+
+export function NagaRulePieIcon() {
+  return (
+    <svg viewBox="0 0 56 56" className="aba-svc-svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="nagaGoldE" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#fde68a" />
+          <stop offset="55%" stopColor="#d4a843" />
+          <stop offset="100%" stopColor="#92631c" />
+        </linearGradient>
+      </defs>
+      {/* Kbach Lotus Wheel 50/30/20 */}
+      <circle cx="28" cy="28" r="17" fill="rgba(212,168,67,0.12)" stroke="url(#nagaGoldE)" strokeWidth="2" />
+      <path d="M28 28V13A15 15 0 1 1 15 35.5z" fill="#d4a843" />
+      <path d="M28 28L15 35.5A15 15 0 0 1 28 13z" fill="#f5ecd9" />
+      <circle cx="28" cy="28" r="4.5" fill="#24170a" stroke="#fde68a" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+export function NagaHistoryIcon() {
+  return (
+    <svg viewBox="0 0 56 56" className="aba-svc-svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="nagaGoldF" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#fde68a" />
+          <stop offset="55%" stopColor="#d4a843" />
+          <stop offset="100%" stopColor="#92631c" />
+        </linearGradient>
+      </defs>
+      {/* Khmer Palm-Leaf Manuscript Scroll */}
+      <rect x="13" y="13" width="30" height="30" rx="5" fill="#f5ecd9" stroke="url(#nagaGoldF)" strokeWidth="2" />
+      <rect x="10" y="10" width="36" height="6" rx="3" fill="url(#nagaGoldF)" />
+      <rect x="10" y="40" width="36" height="6" rx="3" fill="url(#nagaGoldF)" />
+      <line x1="18" y1="22" x2="38" y2="22" stroke="#6b4c26" strokeWidth="2.4" strokeLinecap="round" />
+      <line x1="18" y1="28" x2="34" y2="28" stroke="#6b4c26" strokeWidth="2.4" strokeLinecap="round" />
+      <line x1="18" y1="34" x2="29" y2="34" stroke="#6b4c26" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function ServiceTile({ label, Icon, XmasIcon, NagaIcon, onClick }) {
   const { theme, soundEnabled } = useTheme();
   const [pop, setPop] = useState(false);
   const popTimerRef = useRef(null);
   const navTimerRef = useRef(null);
-  const ActiveIcon = theme === 'christmas' && XmasIcon ? XmasIcon : Icon;
+  const ActiveIcon =
+    theme === 'christmas' && XmasIcon
+      ? XmasIcon
+      : theme === 'naga' && NagaIcon
+        ? NagaIcon
+        : Icon;
 
   useEffect(() => {
     return () => {

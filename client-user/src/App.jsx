@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import './App.css';
 import './styles/theme-christmas.css';
+import './styles/theme-naga.css';
 import { AuthProvider, useAuth } from '@shared/context/AuthContext';
 import { ThemeProvider } from '@shared/context/ThemeContext';
 import { LanguageProvider } from '@shared/context/LanguageContext';

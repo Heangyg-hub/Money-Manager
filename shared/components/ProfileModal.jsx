@@ -6,7 +6,7 @@ import {
   MAX_AVATAR_INPUT_BYTES,
   MAX_AVATAR_INPUT_MB,
 } from '../utils/compressImage';
-import { THEMES, THEME_BY_ID } from '../constants/themes';
+import { KHMER_EMBLEMS, THEMES, THEME_BY_ID } from '../constants/themes';
 import { useTheme } from '../context/ThemeContext';
 import { LANGUAGE_OPTIONS, useLanguage } from '../context/LanguageContext';
 import { useSecurity } from '../context/SecurityContext';
@@ -1128,8 +1128,57 @@ function AppearanceSheet({
   soonNotice,
   onSelectSoon,
 }) {
+  const { nagaFont, setNagaFont, nagaEmblem, setNagaEmblem } = useTheme();
   const [activeTab, setActiveTab] = useState('themes');
+  const [homescreenIcon, setHomescreenIcon] = useState(() => {
+    try {
+      return localStorage.getItem('mm_homescreen_icon') || 'classic';
+    } catch {
+      return 'classic';
+    }
+  });
   const [expanded, setExpanded] = useState(false);
+
+  const HOMESCREEN_ICONS = [
+    {
+      id: 'classic',
+      name: 'Classic',
+      bg: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+      border: 'rgba(56, 189, 248, 0.45)',
+      badge: '💼',
+    },
+    {
+      id: 'gold',
+      name: 'Gold Vault',
+      bg: 'linear-gradient(135deg, #292118 0%, #453216 100%)',
+      border: 'rgba(245, 158, 11, 0.55)',
+      badge: '🪙',
+    },
+    {
+      id: 'christmas',
+      name: 'Christmas',
+      bg: 'linear-gradient(135deg, #7f1d1d 0%, #14532d 100%)',
+      border: 'rgba(251, 191, 36, 0.5)',
+      badge: '🎄',
+    },
+    {
+      id: 'naga',
+      name: 'Angkor Naga',
+      bg: 'linear-gradient(135deg, #f4ebda 0%, #c7a974 100%)',
+      border: 'rgba(212, 168, 67, 0.7)',
+      badge: '🏛️',
+      darkText: true,
+    },
+  ];
+
+  const handleSelectHomescreenIcon = (iconId) => {
+    setHomescreenIcon(iconId);
+    try {
+      localStorage.setItem('mm_homescreen_icon', iconId);
+    } catch {
+      // ignore storage errors
+    }
+  };
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
   const startYRef = useRef(0);
@@ -1383,8 +1432,102 @@ function AppearanceSheet({
             </div>
           </>
         )}
+
+        {activeTheme === 'naga' && (
+          <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#fde68a', marginBottom: 8 }}>
+                🪷 Card Emblem (Kbach Khmer)
+              </div>
+              <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
+                {KHMER_EMBLEMS.map((em, idx) => {
+                  const isSel =
+                    nagaEmblem === em.id ||
+                    (!KHMER_EMBLEMS.some((x) => x.id === nagaEmblem) && idx === 0);
+                  return (
+                    <button
+                      key={em.id}
+                      type="button"
+                      onClick={() => setNagaEmblem(em.id)}
+                      style={{
+                        minWidth: 66,
+                        padding: '8px 6px',
+                        borderRadius: 12,
+                        border: `1.5px solid ${isSel ? 'rgba(212, 168, 67, 0.82)' : 'rgba(255, 255, 255, 0.1)'}`,
+                        background: isSel ? 'rgba(212, 168, 67, 0.2)' : 'rgba(255, 255, 255, 0.04)',
+                        color: isSel ? '#fde68a' : '#cbd5e1',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 5,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 38,
+                          height: 38,
+                          borderRadius: 10,
+                          background: '#f5ecd9',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          padding: 4,
+                        }}
+                      >
+                        <img
+                          src={em.src}
+                          alt={em.label}
+                          style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                          draggable={false}
+                        />
+                      </span>
+                      <span style={{ fontSize: 10, fontWeight: 700, whiteSpace: 'nowrap' }}>
+                        {em.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#fde68a', marginBottom: 8 }}>
+                🏛️ Khmer Typography
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+              {[
+                { id: 'kantumruy', label: 'Kantumruy', sub: 'Modern' },
+                { id: 'battambang', label: 'Battambang', sub: 'Classic' },
+              ].map((f) => {
+                const isSel = nagaFont === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setNagaFont(f.id)}
+                    style={{
+                      padding: '8px 6px',
+                      borderRadius: 10,
+                      border: `1.5px solid ${isSel ? 'rgba(212, 168, 67, 0.7)' : 'rgba(255, 255, 255, 0.1)'}`,
+                      background: isSel ? 'rgba(212, 168, 67, 0.18)' : 'rgba(255, 255, 255, 0.04)',
+                      color: isSel ? '#fde68a' : '#cbd5e1',
+                      cursor: 'pointer',
+                      textAlign: 'center',
+                    }}
+                  >
+                    <div style={{ fontSize: 12, fontWeight: 700 }}>{f.label}</div>
+                    <div style={{ fontSize: 10, opacity: 0.75 }}>{f.sub}</div>
+                  </button>
+                );
+              })}
+              </div>
+            </div>
+          </div>
+        )}
           </>
-        ) : (
+        ) : activeTab === 'dark' ? (
           <div
             style={{
               marginTop: 14,
@@ -1413,10 +1556,10 @@ function AppearanceSheet({
               }}
               aria-hidden="true"
             >
-              {activeTab === 'dark' ? '🌙' : '📱'}
+              🌙
             </div>
             <div style={{ fontSize: 15, fontWeight: 800, color: '#f8fafc' }}>
-              {activeTab === 'dark' ? 'Dark Mode' : 'Homescreen'}
+              Dark Mode
             </div>
             <span
               style={{
@@ -1434,10 +1577,78 @@ function AppearanceSheet({
               Coming Soon
             </span>
             <p style={{ margin: '4px 0 0', fontSize: 12, color: '#94a3b8', maxWidth: 260, lineHeight: 1.45 }}>
-              {activeTab === 'dark'
-                ? 'Custom dark & light display options are coming soon.'
-                : 'Custom homescreen app icons will be available here soon.'}
+              Custom dark &amp; light display options are coming soon.
             </p>
+          </div>
+        ) : (
+          <div style={{ marginTop: 8 }}>
+            <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 12 }}>
+              Choose your preferred Money Manager launcher icon style.
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+              {HOMESCREEN_ICONS.map((ic) => {
+                const isSelected = homescreenIcon === ic.id;
+                return (
+                  <button
+                    key={ic.id}
+                    type="button"
+                    onClick={() => handleSelectHomescreenIcon(ic.id)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: 10,
+                      borderRadius: 14,
+                      background: isSelected ? 'rgba(99, 102, 241, 0.16)' : 'rgba(255, 255, 255, 0.04)',
+                      border: `1.5px solid ${isSelected ? 'rgba(129, 140, 248, 0.65)' : 'rgba(255, 255, 255, 0.09)'}`,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 42,
+                        height: 42,
+                        borderRadius: 11,
+                        background: ic.bg,
+                        border: `1px solid ${ic.border}`,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: 20,
+                        flexShrink: 0,
+                        boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+                      }}
+                      aria-hidden="true"
+                    >
+                      {ic.badge}
+                    </span>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#f8fafc' }}>
+                        {ic.name}
+                      </div>
+                      <div style={{ fontSize: 11, color: isSelected ? '#a5b4fc' : '#94a3b8' }}>
+                        {isSelected ? '✓ Selected' : 'Tap to choose'}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              style={{
+                marginTop: 12,
+                padding: '9px 12px',
+                borderRadius: 10,
+                background: 'rgba(255,255,255,0.03)',
+                border: '1px solid rgba(255,255,255,0.07)',
+                fontSize: 11,
+                color: '#94a3b8',
+                lineHeight: 1.4,
+              }}
+            >
+              ⓘ Browser Add to Home Screen icons are cached by iOS/Android at install time. Re-add the shortcut to apply a new launcher icon.
+            </div>
           </div>
         )}
 
@@ -1458,7 +1669,7 @@ function ThemeConvertOverlay({ convertingTheme }) {
         <div className={`theme-convert-orb theme-convert-orb--${convertingTheme.variant}`}>
           <span className="theme-convert-ring" />
           <span className="theme-convert-icon" aria-hidden="true">
-            {convertingTheme.id === 'christmas' ? '🎄' : '✨'}
+            {convertingTheme.id === 'christmas' ? '🎄' : convertingTheme.id === 'naga' ? '🏛️' : '✨'}
           </span>
         </div>
         <h4 className="theme-convert-title">Switching to {convertingTheme.name}</h4>

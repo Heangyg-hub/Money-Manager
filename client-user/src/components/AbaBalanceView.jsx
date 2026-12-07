@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { useTheme } from '@shared/context/ThemeContext';
+import { KHMER_EMBLEMS } from '@shared/constants/themes';
 import { useAuth } from '@shared/context/AuthContext';
 import AbaAnalyticsView from './AbaAnalyticsView';
 import { XmasCardSnowCap } from './Snowfall';
+import NagaHeroEmblem from './NagaHeroEmblem';
 
 export default function AbaBalanceView({
   salary,
@@ -24,17 +26,38 @@ export default function AbaBalanceView({
 }) {
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [selectedBucket, setSelectedBucket] = useState(null);
-  const { theme } = useTheme();
+  const { theme, nagaEmblem } = useTheme();
   const { user } = useAuth();
   const isXmas = theme === 'christmas';
+  const isNaga = theme === 'naga';
+  const activeKhmerEmblem =
+    KHMER_EMBLEMS.find((e) => e.id === nagaEmblem) || KHMER_EMBLEMS[0];
 
   const rate = khrRate || 4000;
   const isBaseKHR = baseCurrency === 'KHR';
 
   const BUCKETS = [
-    { key: 'needs', label: 'Needs', pct: 50, color: isXmas ? '#34d399' : '#38bdf8', icon: '/image/wallet.png' },
-    { key: 'wants', label: 'Wants', pct: 30, color: isXmas ? '#fbbf24' : '#a855f7', icon: '/image/dog.png' },
-    { key: 'savings', label: 'Savings', pct: 20, color: isXmas ? '#7dd3fc' : '#ec4899', icon: '/image/piggy-bank.png' },
+    {
+      key: 'needs',
+      label: 'Needs',
+      pct: 50,
+      color: isNaga ? '#b45309' : isXmas ? '#34d399' : '#38bdf8',
+      icon: isNaga ? '/theme-khmer/kbach-khmer-04.svg' : '/image/wallet.png',
+    },
+    {
+      key: 'wants',
+      label: 'Wants',
+      pct: 30,
+      color: isNaga ? '#9a3412' : isXmas ? '#fbbf24' : '#a855f7',
+      icon: isNaga ? '/theme-khmer/kbach-khmer-06.svg' : '/image/dog.png',
+    },
+    {
+      key: 'savings',
+      label: 'Savings',
+      pct: 20,
+      color: isNaga ? '#d4a843' : isXmas ? '#7dd3fc' : '#ec4899',
+      icon: isNaga ? '/theme-khmer/kbach-khmer-40.svg' : '/image/piggy-bank.png',
+    },
   ];
 
   const activeBucketMeta = BUCKETS.find((b) => b.key === selectedBucket) || null;
@@ -95,6 +118,7 @@ export default function AbaBalanceView({
       {/* ABA-style Hero Card (collapses to compact bar when Analytics is open) */}
       <div className={`aba-bal-hero${showAnalytics ? ' is-analytics-open' : ''}`}>
         {isXmas && !showAnalytics && <XmasCardSnowCap />}
+        {theme === 'naga' && !showAnalytics && <NagaHeroEmblem />}
         <div className={`aba-bal-collapse aba-bal-hero-collapse${!showAnalytics ? ' is-open' : ''}`}>
           <div className="aba-bal-collapse-inner">
             <div className="aba-bal-hero-main">
@@ -170,6 +194,15 @@ export default function AbaBalanceView({
                       <circle cx="16.5" cy="16.5" r="1.2" fill="#7dd3fc" />
                       <circle cx="10.5" cy="18.5" r="1.2" fill="#fbbf24" />
                     </svg>
+                  ) : isNaga ? (
+                    <img
+                      src={activeKhmerEmblem.src}
+                      alt=""
+                      className="aba-bal-center-svg aba-bal-center-svg--naga"
+                      style={{ width: 28, height: 28, objectFit: 'contain' }}
+                      draggable={false}
+                      aria-hidden="true"
+                    />
                   ) : (
                     <svg viewBox="0 0 28 22" className="aba-bal-center-svg" aria-hidden="true">
                       <defs>
@@ -299,14 +332,14 @@ export default function AbaBalanceView({
 
           <div className="aba-bal-accounts-section">
             <div className="aba-bal-section-head">
-              <span>{isXmas ? '🎁' : '💼'}</span>
+              <span>{isXmas ? '🎁' : isNaga ? '🏛️' : '💼'}</span>
               <span>Accounts</span>
             </div>
-            {[
-              { key: 'needs', label: 'Needs (50%)', color: '#38bdf8', icon: '/image/wallet.png' },
-              { key: 'wants', label: 'Wants (30%)', color: '#a855f7', icon: '/image/dog.png' },
-              { key: 'savings', label: 'Savings & Debt (20%)', color: '#ec4899', icon: '/image/piggy-bank.png' },
-            ].map((acc) => {
+            {BUCKETS.map((b) => ({
+              ...b,
+              label: b.key === 'savings' ? 'Savings & Debt (20%)' : `${b.label} (${b.pct}%)`,
+              color: isNaga ? b.color : b.key === 'needs' ? '#38bdf8' : b.key === 'wants' ? '#a855f7' : '#ec4899',
+            })).map((acc) => {
               const alloc = allocated?.[acc.key] || 0;
               const sp = spent?.[acc.key] || 0;
               const left = Math.max(0, alloc - sp);
