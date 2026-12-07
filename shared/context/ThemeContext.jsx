@@ -32,7 +32,7 @@ const ThemeContext = createContext({
   setMusicEnabled: () => {},
 });
 
-export function ThemeProvider({ children }) {
+export function ThemeProvider({ children, allowBgMusic = true }) {
   const [downloadedThemes, setDownloadedThemes] = useState(loadDownloadedThemes);
 
   const [theme, setThemeState] = useState(() => {
@@ -113,7 +113,7 @@ export function ThemeProvider({ children }) {
   }, [musicEnabled]);
 
   useEffect(() => {
-    if (theme !== 'christmas' || !musicEnabled) {
+    if (theme !== 'christmas' || !musicEnabled || !allowBgMusic) {
       stopBgMusic();
       return undefined;
     }
@@ -137,7 +137,7 @@ export function ThemeProvider({ children }) {
       window.removeEventListener('keydown', tryStart);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [theme, musicEnabled]);
+  }, [theme, musicEnabled, allowBgMusic]);
 
   useEffect(() => {
     try {

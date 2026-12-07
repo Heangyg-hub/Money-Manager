@@ -53,16 +53,26 @@ function AppInner() {
   return <HomePage />;
 }
 
+function ThemeWithAuth({ children }) {
+  const { user, loading } = useAuth();
+  const { locked } = useSecurity();
+  return (
+    <ThemeProvider allowBgMusic={Boolean(!loading && user && !locked)}>
+      {children}
+    </ThemeProvider>
+  );
+}
+
 export default function App() {
   return (
     <LanguageProvider>
-      <ThemeProvider>
-        <AuthProvider>
-          <SecurityProvider>
+      <AuthProvider>
+        <SecurityProvider>
+          <ThemeWithAuth>
             <AppInner />
-          </SecurityProvider>
-        </AuthProvider>
-      </ThemeProvider>
+          </ThemeWithAuth>
+        </SecurityProvider>
+      </AuthProvider>
     </LanguageProvider>
   );
 }
