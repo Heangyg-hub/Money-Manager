@@ -1128,6 +1128,7 @@ function AppearanceSheet({
   soonNotice,
   onSelectSoon,
 }) {
+  const [activeTab, setActiveTab] = useState('themes');
   const [expanded, setExpanded] = useState(false);
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -1224,30 +1225,41 @@ function AppearanceSheet({
         </div>
 
         <div className="appearance-tabs" role="tablist">
-          <button type="button" className="appearance-tab is-active" role="tab" aria-selected="true">
-            Themes
+          <button
+            type="button"
+            className={`appearance-tab${activeTab === 'themes' ? ' is-active' : ''}`}
+            role="tab"
+            aria-selected={activeTab === 'themes'}
+            onClick={() => setActiveTab('themes')}
+          >
+            <span aria-hidden="true">🎨</span>
+            <span>Themes</span>
           </button>
           <button
             type="button"
-            className="appearance-tab"
+            className={`appearance-tab${activeTab === 'dark' ? ' is-active' : ''}`}
             role="tab"
-            aria-selected="false"
-            onClick={() => onSelectSoon('Dark Mode')}
+            aria-selected={activeTab === 'dark'}
+            onClick={() => setActiveTab('dark')}
           >
-            Dark Mode
+            <span aria-hidden="true">🌙</span>
+            <span>Dark Mode</span>
           </button>
           <button
             type="button"
-            className="appearance-tab"
+            className={`appearance-tab${activeTab === 'homescreen' ? ' is-active' : ''}`}
             role="tab"
-            aria-selected="false"
-            onClick={() => onSelectSoon('Homescreen')}
+            aria-selected={activeTab === 'homescreen'}
+            onClick={() => setActiveTab('homescreen')}
           >
-            Homescreen
+            <span aria-hidden="true">📱</span>
+            <span>Homescreen</span>
           </button>
         </div>
 
-        <div className="appearance-themes-row">
+        {activeTab === 'themes' ? (
+          <>
+            <div className="appearance-themes-row">
           {THEMES.map((t) => {
             const isSelected = activeTheme === t.id;
             const isAvailable = t.status === 'active';
@@ -1370,6 +1382,63 @@ function AppearanceSheet({
               </button>
             </div>
           </>
+        )}
+          </>
+        ) : (
+          <div
+            style={{
+              marginTop: 14,
+              padding: '28px 18px',
+              borderRadius: 16,
+              background: 'rgba(255, 255, 255, 0.04)',
+              border: '1px solid rgba(255, 255, 255, 0.09)',
+              textAlign: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <div
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: '50%',
+                background: 'rgba(99, 102, 241, 0.16)',
+                border: '1px solid rgba(129, 140, 248, 0.35)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 22,
+              }}
+              aria-hidden="true"
+            >
+              {activeTab === 'dark' ? '🌙' : '📱'}
+            </div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: '#f8fafc' }}>
+              {activeTab === 'dark' ? 'Dark Mode' : 'Homescreen'}
+            </div>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: 0.6,
+                padding: '3px 10px',
+                borderRadius: 999,
+                background: 'rgba(245, 158, 11, 0.16)',
+                border: '1px solid rgba(245, 158, 11, 0.35)',
+                color: '#fbbf24',
+              }}
+            >
+              Coming Soon
+            </span>
+            <p style={{ margin: '4px 0 0', fontSize: 12, color: '#94a3b8', maxWidth: 260, lineHeight: 1.45 }}>
+              {activeTab === 'dark'
+                ? 'Custom dark & light display options are coming soon.'
+                : 'Custom homescreen app icons will be available here soon.'}
+            </p>
+          </div>
         )}
 
         {soonNotice && (
