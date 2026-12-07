@@ -46,5 +46,18 @@ export default defineConfig({
         secure: false
       }
     }
+  },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-qr', test: /node_modules[\\/](html5-qrcode|qrcode)/ },
+            { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|react-router)/ },
+            { name: 'vendor', test: /node_modules/ }
+          ]
+        }
+      }
+    }
   }
 })
