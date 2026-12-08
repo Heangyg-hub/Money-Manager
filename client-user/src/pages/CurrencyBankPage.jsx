@@ -104,7 +104,7 @@ function LeftoverPanel({
     {
       id: "wants",
       label: "Wants",
-      iconSrc: isNaga ? "/theme-khmer/kbach-khmer-06.svg" : "/image/dog.png",
+      iconSrc: isNaga ? "/theme-khmer/kbach-khmer-41.svg" : "/image/dog.png",
       color: "var(--color-wants)",
       bg: "var(--color-wants-bg)",
       allocated: allocated?.wants || 0,
@@ -782,7 +782,7 @@ export default function CurrencyBankPage({
     {
       id: "wants",
       label: "Wants",
-      iconSrc: isNaga ? "/theme-khmer/kbach-khmer-06.svg" : "/image/dog.png",
+      iconSrc: isNaga ? "/theme-khmer/kbach-khmer-41.svg" : "/image/dog.png",
     },
     {
       id: "savings",

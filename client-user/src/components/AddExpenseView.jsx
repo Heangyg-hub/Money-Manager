@@ -15,12 +15,19 @@ export default function AddExpenseView({
   openTodayTick = 0,
   banks = [],
   budgetCurrency = "USD",
+  khrRate = 4000,
 }) {
   const { t } = useLanguage();
   const { theme } = useTheme();
   const isNaga = theme === "naga";
+  const baseCurrency = budgetCurrency === "KHR" ? "KHR" : "USD";
   const [todayOpen, setTodayOpen] = useState(false);
+  const [todayCurrency, setTodayCurrency] = useState(baseCurrency);
   const prevTickRef = useRef(openTodayTick);
+
+  useEffect(() => {
+    setTodayCurrency(baseCurrency);
+  }, [baseCurrency]);
 
   useEffect(() => {
     if (openTodayTick > prevTickRef.current) {
@@ -33,6 +40,22 @@ export default function AddExpenseView({
     () => todayExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0),
     [todayExpenses],
   );
+
+  const isTodayKHR = todayCurrency === "KHR";
+  const effectiveRate = Number(khrRate) > 0 ? Number(khrRate) : 4000;
+  const fmtTodayAmount = (val) => {
+    const n = Number(val) || 0;
+    const converted =
+      baseCurrency === todayCurrency
+        ? n
+        : baseCurrency === "USD" && isTodayKHR
+          ? n * effectiveRate
+          : n / effectiveRate;
+    if (isTodayKHR) {
+      return `${Math.round(converted).toLocaleString("en-US")} ៛`;
+    }
+    return fmtAmount(converted, "$");
+  };
 
   return (
     <div className="expenses-view">
@@ -230,9 +253,38 @@ export default function AddExpenseView({
                 <h3 className="shake-sheet-title" style={{ margin: 0 }}>
                   {t("todayHistory")}
                 </h3>
-                <span className="addexp-today-total-pill">
-                  {fmtAmount(todayTotal, symbol)}
-                </span>
+                <div className="addexp-today-head-actions">
+                  <button
+                    type="button"
+                    className="addexp-today-currency-btn"
+                    onClick={() =>
+                      setTodayCurrency((prev) => (prev === "USD" ? "KHR" : "USD"))
+                    }
+                    title={`Switch to ${isTodayKHR ? "USD ($)" : "KHR (៛)"}`}
+                    aria-label={`Switch currency to ${isTodayKHR ? "USD" : "KHR"}`}
+                  >
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M17 2l4 4-4 4" />
+                      <path d="M3 6h18" />
+                      <path d="M7 22l-4-4 4-4" />
+                      <path d="M21 18H3" />
+                    </svg>
+                    <span>{isTodayKHR ? "៛" : "$"}</span>
+                  </button>
+                  <span className="addexp-today-total-pill">
+                    {fmtTodayAmount(todayTotal)}
+                  </span>
+                </div>
               </div>
 
               {todayExpenses.length === 0 ? (
@@ -253,7 +305,7 @@ export default function AddExpenseView({
                           </div>
                         </div>
                         <span className="addexp-today-amt">
-                          -{fmtAmount(exp.amount, symbol)}
+                          -{fmtTodayAmount(exp.amount)}
                         </span>
                       </div>
                     );

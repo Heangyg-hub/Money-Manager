@@ -1270,6 +1270,35 @@
   gap: 10px;
 }
 
+.addexp-today-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.addexp-today-currency-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #e0f2fe;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.addexp-today-currency-btn:hover {
+  background: rgba(56, 189, 248, 0.24);
+}
+
+.addexp-today-currency-btn:active {
+  transform: scale(0.94);
+}
+
 .addexp-today-total-pill {
   padding: 5px 12px;
   border-radius: 999px;

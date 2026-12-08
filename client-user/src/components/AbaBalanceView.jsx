@@ -49,7 +49,7 @@ export default function AbaBalanceView({
       label: 'Wants',
       pct: 30,
       color: isNaga ? '#9a3412' : isXmas ? '#fbbf24' : '#a855f7',
-      icon: isNaga ? '/theme-khmer/kbach-khmer-06.svg' : '/image/dog.png',
+      icon: isNaga ? '/theme-khmer/kbach-khmer-41.svg' : '/image/dog.png',
     },
     {
       key: 'savings',

@@ -123,7 +123,7 @@ export function PaycheckPlanPanel({
     },
     {
       type: "wants",
-      iconSrc: isNaga ? "/theme-khmer/kbach-khmer-06.svg" : "/image/dog.png",
+      iconSrc: isNaga ? "/theme-khmer/kbach-khmer-41.svg" : "/image/dog.png",
       label: "Wants",
       pct: 30,
       amount: wants,

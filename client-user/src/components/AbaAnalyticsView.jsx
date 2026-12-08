@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTheme } from '@shared/context/ThemeContext';
 import CATEGORIES from './categories';
-import SpendingPredictions from './SpendingPredictions';
 
 const TYPE_META = {
   needs: { label: 'Needs', targetPct: 50, color: '#38bdf8', icon: '/image/wallet.png' },
@@ -49,7 +48,7 @@ export default function AbaAnalyticsView({
   const getTypeIcon = (type) => {
     if (isNaga) {
       if (type === 'needs') return '/theme-khmer/kbach-khmer-04.svg';
-      if (type === 'wants') return '/theme-khmer/kbach-khmer-06.svg';
+      if (type === 'wants') return '/theme-khmer/kbach-khmer-41.svg';
       if (type === 'savings') return '/theme-khmer/kbach-khmer-40.svg';
     }
     return TYPE_META[type]?.icon || '/image/wallet.png';
@@ -418,20 +417,6 @@ export default function AbaAnalyticsView({
           </div>
         )}
       </div>
-
-      {scopedAllExpenses.length > 0 && scopedBudget > 0 && (
-        <SpendingPredictions
-          expenses={scopedAllExpenses}
-          symbol={isKHR ? '៛' : '$'}
-          forecastDays={totalPeriodDays}
-          isBimonthly={isBimonthly}
-          payrollType={payrollType}
-          periodLabel={periodInfo?.label}
-          periodBudget={scopedBudget}
-          showKHR={isKHR}
-          khrRate={rate}
-        />
-      )}
     </div>
   );
 }

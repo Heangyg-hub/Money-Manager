@@ -2292,6 +2292,7 @@ export default function HomePage() {
             openTodayTick={todayHistoryTick}
             banks={adminBanks}
             budgetCurrency={salaryInfo.currency}
+            khrRate={effectiveKhrRate}
           />
         )}
 
