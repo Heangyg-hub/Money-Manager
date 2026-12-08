@@ -78,9 +78,13 @@ router.delete('/bank/:id', protect, CurrencyBankController.deleteEntry);
 
 //goals
 router.get('/goals', protect, GoalController.getGoals);
+router.get('/goals/:id', protect, GoalController.getGoalById);
 router.post('/goals', protect, GoalController.addGoal);
 router.put('/goals/:id', protect, GoalController.updateGoal);
 router.delete('/goals/:id', protect, GoalController.deleteGoal);
+router.post('/goals/:id/deposits', protect, GoalController.createDeposit);
+router.get('/goals/:id/deposits', protect, GoalController.getDeposits);
+router.post('/goals/:id/deposits/:depositId/place', protect, GoalController.placeDeposit);
 
 //reports
 router.get('/report/periods', protect, PeriodSnapshotController.getPeriods);

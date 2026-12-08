@@ -1,0 +1,509 @@
+/* Saving Goals — Manage & Play (3D Piggy Bank) */
+.goals-shell {
+  --g-bg: #14110d;
+  --g-card: #1d1812;
+  --g-border: #3a2f1c;
+  --g-pink: #ec4899;
+  --g-gold: #facc15;
+  --g-blue: #3b82f6;
+  --g-text: #f8f5f0;
+  --g-muted: #a89f91;
+  color: var(--g-text);
+}
+
+/* Segmented Toggle (Manage | Play) */
+.goals-mode-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.goals-segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--g-card);
+  border: 1px solid var(--g-border);
+  gap: 4px;
+}
+
+.goals-seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--g-muted);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.goals-seg-btn:hover:not(:disabled) {
+  color: var(--g-text);
+}
+
+.goals-seg-btn.active {
+  background: var(--g-pink);
+  color: #fff;
+  box-shadow: 0 2px 12px rgba(236, 72, 153, 0.35);
+}
+
+.goals-seg-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.goals-seg-btn:focus-visible,
+.goals-btn:focus-visible,
+.goals-chip:focus-visible,
+.goals-ctrl-btn:focus-visible,
+.goals-tray-coin:focus-visible {
+  outline: 2px solid var(--g-pink);
+  outline-offset: 2px;
+}
+
+/* Manage card additions */
+.goals-waiting-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(250, 204, 21, 0.14);
+  color: var(--g-gold);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  margin-top: 8px;
+}
+
+.goals-card-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.goals-btn {
+  border: none;
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: filter 0.15s ease, transform 0.1s ease;
+}
+
+.goals-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.goals-btn-primary {
+  background: var(--g-pink);
+  color: #fff;
+}
+
+.goals-btn-secondary {
+  background: var(--g-blue);
+  color: #fff;
+}
+
+.goals-btn-ghost {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--g-text);
+  border: 1px solid var(--g-border);
+}
+
+.goals-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Dialog */
+.goals-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.goals-dialog {
+  width: 100%;
+  max-width: 420px;
+  background: var(--g-card);
+  border: 1px solid var(--g-border);
+  border-radius: 20px;
+  padding: 20px;
+  color: var(--g-text);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+.goals-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.goals-dialog-title {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.goals-chips-row {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+
+.goals-chip {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--g-border);
+  background: rgba(250, 204, 21, 0.08);
+  color: var(--g-gold);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.goals-chip:hover {
+  background: rgba(250, 204, 21, 0.16);
+}
+
+/* Toast with Play link */
+.goals-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1300;
+  background: var(--g-card);
+  border: 1px solid var(--g-pink);
+  color: var(--g-text);
+  padding: 10px 14px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.goals-toast-link {
+  background: var(--g-pink);
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* PLAY VIEW */
+.play-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.play-hud-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.play-hud-card {
+  background: var(--g-card);
+  border: 1px solid var(--g-border);
+  border-radius: 14px;
+  padding: 10px 14px;
+  min-width: 96px;
+}
+
+.play-hud-label {
+  font-size: 11px;
+  color: var(--g-muted);
+  margin-bottom: 2px;
+}
+
+.play-hud-value {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.play-hud-value.gold {
+  color: var(--g-gold);
+}
+
+.play-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  border: 1px solid var(--g-border);
+}
+
+.play-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--g-pink), var(--g-gold));
+  transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 3D Stage */
+.play-stage {
+  position: relative;
+  width: 100%;
+  height: 430px;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 1px solid var(--g-border);
+  background: radial-gradient(circle at 50% 42%, #192234 0%, #0d121d 72%, #080b12 100%);
+  user-select: none;
+  touch-action: none;
+}
+
+.play-stage-label {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 10;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--g-gold);
+  background: rgba(13, 18, 29, 0.65);
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 204, 21, 0.25);
+  pointer-events: none;
+}
+
+.play-view-controls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.play-mode-switch {
+  display: inline-flex;
+  background: rgba(13, 18, 29, 0.85);
+  border: 1px solid var(--g-border);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.play-ctrl-btn {
+  border: 1px solid var(--g-border);
+  background: rgba(20, 17, 13, 0.82);
+  color: var(--g-text);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.play-ctrl-btn.active {
+  background: var(--g-pink);
+  border-color: var(--g-pink);
+  color: #fff;
+}
+
+.play-ctrl-btn.chip-plain {
+  border: none;
+  background: transparent;
+  color: var(--g-muted);
+}
+
+.play-ctrl-btn.chip-plain.active {
+  background: var(--g-pink);
+  color: #fff;
+}
+
+/* Coin Tray inside bottom of stage */
+.play-tray {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 12;
+  border-top: 1px dashed rgba(255, 255, 255, 0.16);
+  background: linear-gradient(to top, rgba(8, 11, 18, 0.92), rgba(8, 11, 18, 0.55));
+  padding: 10px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.play-tray-coins {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 4px 2px;
+  min-height: 54px;
+}
+
+.play-tray-coin {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2px solid #fef08a;
+  background: radial-gradient(circle at 32% 30%, #fef08a 0%, #facc15 48%, #ca8a04 100%);
+  color: #422006;
+  font-size: 12px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(250, 204, 21, 0.35), inset 0 -2px 4px rgba(0, 0, 0, 0.25);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.play-tray-coin:active {
+  cursor: grabbing;
+}
+
+.play-tray-hint {
+  font-size: 11px;
+  color: var(--g-muted);
+}
+
+.play-tray-empty {
+  font-size: 12px;
+  color: var(--g-muted);
+  text-align: center;
+  padding: 10px 0;
+}
+
+.play-floating-coin {
+  position: fixed;
+  z-index: 1500;
+  width: 52px;
+  height: 52px;
+  margin-left: -26px;
+  margin-top: -26px;
+  border-radius: 50%;
+  border: 2px solid #fef08a;
+  background: radial-gradient(circle at 32% 30%, #fef08a 0%, #facc15 48%, #ca8a04 100%);
+  color: #422006;
+  font-size: 13px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 12px 26px rgba(250, 204, 21, 0.55);
+  pointer-events: none;
+}
+
+.play-drop-ring {
+  position: absolute;
+  width: 68px;
+  height: 68px;
+  margin-left: -34px;
+  margin-top: -34px;
+  border-radius: 50%;
+  border: 2px dashed rgba(250, 204, 21, 0.75);
+  background: rgba(250, 204, 21, 0.12);
+  pointer-events: none;
+  z-index: 9;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.play-drop-ring.hot {
+  border-color: #ec4899;
+  background: rgba(236, 72, 153, 0.2);
+  transform: scale(1.16);
+}
+
+.play-float-label {
+  position: absolute;
+  z-index: 15;
+  pointer-events: none;
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--g-gold);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+
+.play-bottom-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.play-milestone-banner {
+  background: linear-gradient(90deg, rgba(236, 72, 153, 0.22), rgba(250, 204, 21, 0.2));
+  border: 1px solid var(--g-gold);
+  border-radius: 14px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--g-gold);
+}
+
+/* Screen-reader / keyboard accessible waiting coin list */
+.play-a11y-list {
+  background: var(--g-card);
+  border: 1px solid var(--g-border);
+  border-radius: 14px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.play-a11y-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+@media (max-width: 480px) {
+  .play-stage {
+    height: 390px;
+  }
+  .play-hud-card {
+    flex: 1 1 calc(50% - 10px);
+    min-width: 0;
+  }
+}

@@ -11,7 +11,7 @@ import ProfileAvatar from "@shared/components/ProfileAvatar";
 import ProfileModal from "@shared/components/ProfileModal";
 import SidebarStorage from "../components/SidebarStorage";
 import CurrencyBankPage from "./CurrencyBankPage";
-import GoalsView from "../components/GoalsView";
+import GoalsView, { GoalsHeaderToggle } from "../components/GoalsView";
 import AbaBalanceView from "../components/AbaBalanceView";
 import {
   AddExpenseIcon,
@@ -116,14 +116,25 @@ const PATH_TO_VIEW = Object.fromEntries(
   Object.entries(VIEW_TO_PATH).map(([view, path]) => [path, view]),
 );
 
+function parseGoalsPlayId(pathname) {
+  const match = String(pathname || "").match(/^\/goals\/([^/]+)\/play\/?$/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 function resolveInitialView() {
   if (typeof window !== "undefined") {
     const cleanPath = window.location.pathname.replace(/\/+$/, "") || "/";
     if (cleanPath === "/login") return "dashboard";
+    if (parseGoalsPlayId(cleanPath)) return "goals";
     if (PATH_TO_VIEW[cleanPath]) return PATH_TO_VIEW[cleanPath];
   }
   const saved = localStorage.getItem("activeView");
   return saved && VIEW_TO_PATH[saved] ? saved : "dashboard";
+}
+
+function resolveInitialPlayGoalId() {
+  if (typeof window === "undefined") return null;
+  return parseGoalsPlayId(window.location.pathname);
 }
 
 export default function HomePage() {
@@ -164,6 +175,7 @@ export default function HomePage() {
   const [expensePage, setExpensePage] = useState(1);
   const [expensePageSize, setExpensePageSize] = useState(10);
   const [activeView, setActiveView] = useState(resolveInitialView);
+  const [playGoalId, setPlayGoalId] = useState(resolveInitialPlayGoalId);
   const skipPushRef = useRef(false);
   const [hideSalary, setHideSalary] = useState(
     () => localStorage.getItem("hideSalary") === "true",
@@ -172,23 +184,28 @@ export default function HomePage() {
   useEffect(() => {
     localStorage.setItem("activeView", activeView);
     if (typeof window === "undefined") return;
-    const targetPath = VIEW_TO_PATH[activeView] || "/";
+    const targetPath =
+      activeView === "goals" && playGoalId
+        ? `/goals/${encodeURIComponent(playGoalId)}/play`
+        : VIEW_TO_PATH[activeView] || "/";
     const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
     if (skipPushRef.current) {
       skipPushRef.current = false;
       return;
     }
     if (currentPath !== targetPath) {
-      window.history.pushState({ view: activeView }, "", targetPath);
+      window.history.pushState({ view: activeView, playGoalId }, "", targetPath);
     }
-  }, [activeView]);
+  }, [activeView, playGoalId]);
 
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
     const onPopState = () => {
       const cleanPath = window.location.pathname.replace(/\/+$/, "") || "/";
-      const nextView = PATH_TO_VIEW[cleanPath] || "dashboard";
+      const nextPlayId = parseGoalsPlayId(cleanPath);
+      const nextView = nextPlayId ? "goals" : PATH_TO_VIEW[cleanPath] || "dashboard";
       skipPushRef.current = true;
+      setPlayGoalId(nextPlayId);
       setActiveView(nextView);
     };
     window.addEventListener("popstate", onPopState);
@@ -1651,13 +1668,10 @@ export default function HomePage() {
                             : t("subExchange")}
             </span>
             {activeView === "goals" && (
-              <button
-                type="button"
-                className="mobile-subpage-action"
-                onClick={() => setGoalsAddTick((n) => n + 1)}
-              >
-                + {t("newGoal")}
-              </button>
+              <GoalsHeaderToggle
+                playGoalId={playGoalId}
+                onChangePlayGoal={setPlayGoalId}
+              />
             )}
             {activeView === "expenses" && (() => {
               const todayKey = todayISO();
@@ -2329,6 +2343,9 @@ export default function HomePage() {
             khrRate={salaryInfo.khrRate}
             pushNotification={push}
             openNewGoalTick={goalsAddTick}
+            newGoalLabel={`+ ${t("newGoal")}`}
+            playGoalId={playGoalId}
+            onChangePlayGoal={setPlayGoalId}
           />
         )}
       </div>

@@ -1,9 +1,109 @@
+const mongoose = require('mongoose');
+const { z } = require('zod');
 const Goal = require('../models/Goal');
+const Deposit = require('../models/Deposit');
+const { computeGoalMetrics, computePlacementUpdate } = require('../utils/goalLogic');
+
+const amountSchema = z.number()
+    .finite()
+    .positive('Amount must be greater than 0')
+    .refine((val) => Math.abs(Math.round(val * 100) - val * 100) < 1e-6, {
+        message: 'Amount can have at most 2 decimal places'
+    });
+
+const createDepositSchema = z.object({
+    amount: z.preprocess((v) => (typeof v === 'string' ? Number(v) : v), amountSchema)
+});
+
+const createGoalSchema = z.object({
+    id: z.number().optional(),
+    name: z.string().trim().min(1, 'Goal name is required').max(120),
+    targetAmount: z.preprocess((v) => (typeof v === 'string' ? Number(v) : v), amountSchema),
+    targetDate: z.string().optional().nullable(),
+    icon: z.string().optional(),
+    currency: z.string().optional(),
+    image: z.string().optional().nullable()
+});
+
+function buildGoalFilter(idParam, userId) {
+    const orConditions = [];
+    if (mongoose.isValidObjectId(idParam)) {
+        orConditions.push({ _id: idParam });
+    }
+    const numericId = Number(idParam);
+    if (Number.isFinite(numericId) && String(numericId) === String(idParam).trim()) {
+        orConditions.push({ id: numericId });
+    }
+    if (orConditions.length === 0) return null;
+    return {
+        userId,
+        ...(orConditions.length === 1 ? orConditions[0] : { $or: orConditions })
+    };
+}
+
+function enrichGoal(goalDoc, counts = { pendingCount: 0, placedCount: 0 }) {
+    const raw = goalDoc.toObject ? goalDoc.toObject() : { ...goalDoc };
+    const metrics = computeGoalMetrics(raw);
+    return {
+        ...raw,
+        id: raw.id ?? String(raw._id),
+        savedAmount: metrics.savedAmount,
+        currentAmount: metrics.savedAmount,
+        displaySaved: metrics.displaySaved,
+        progressPct: metrics.progressPct,
+        remaining: metrics.remaining,
+        daysLeft: metrics.daysLeft,
+        perDay: metrics.perDay,
+        perWeek: metrics.perWeek,
+        pendingCount: counts.pendingCount || 0,
+        placedCount: counts.placedCount || 0
+    };
+}
+
+async function getDepositCountsForGoals(goalObjectIds, userId) {
+    if (!goalObjectIds.length) return new Map();
+    const userObjectId = new mongoose.Types.ObjectId(userId);
+    const rows = await Deposit.aggregate([
+        { $match: { goalId: { $in: goalObjectIds }, userId: userObjectId } },
+        {
+            $group: {
+                _id: { goalId: '$goalId', placed: '$placed' },
+                count: { $sum: 1 }
+            }
+        }
+    ]);
+    const map = new Map();
+    for (const row of rows) {
+        const key = String(row._id.goalId);
+        const entry = map.get(key) || { pendingCount: 0, placedCount: 0 };
+        if (row._id.placed) entry.placedCount += row.count;
+        else entry.pendingCount += row.count;
+        map.set(key, entry);
+    }
+    return map;
+}
 
 exports.getGoals = async (req, res) => {
     try {
         const goals = await Goal.find({ userId: req.user.id }).sort({ createdAt: -1 });
-        res.json(goals);
+        const countsMap = await getDepositCountsForGoals(goals.map((g) => g._id), req.user.id);
+        const enriched = goals.map((g) => enrichGoal(g, countsMap.get(String(g._id))));
+        res.json(enriched);
+    } catch (err) {
+        res.status(500).json({ message: err.message });
+    }
+};
+
+exports.getGoalById = async (req, res) => {
+    try {
+        const filter = buildGoalFilter(req.params.id, req.user.id);
+        if (!filter) return res.status(404).json({ message: 'Goal not found' });
+
+        const goal = await Goal.findOne(filter);
+        if (!goal) return res.status(404).json({ message: 'Goal not found' });
+
+        const countsMap = await getDepositCountsForGoals([goal._id], req.user.id);
+        res.json(enrichGoal(goal, countsMap.get(String(goal._id))));
     } catch (err) {
         res.status(500).json({ message: err.message });
     }
@@ -11,12 +111,25 @@ exports.getGoals = async (req, res) => {
 
 exports.addGoal = async (req, res) => {
     try {
+        const parsed = createGoalSchema.safeParse(req.body);
+        if (!parsed.success) {
+            return res.status(400).json({ message: parsed.error.issues[0]?.message || 'Invalid goal data' });
+        }
+        const data = parsed.data;
         const newGoal = new Goal({
-            ...req.body,
-            userId: req.user.id
+            userId: req.user.id,
+            id: data.id || Date.now(),
+            name: data.name,
+            targetAmount: Math.round(data.targetAmount * 100) / 100,
+            savedAmount: 0,
+            currentAmount: 0,
+            icon: data.icon || '🎯',
+            currency: data.currency || 'USD',
+            targetDate: data.targetDate || undefined,
+            image: data.image || undefined
         });
         const savedGoal = await newGoal.save();
-        res.status(201).json(savedGoal);
+        res.status(201).json(enrichGoal(savedGoal));
     } catch (err) {
         res.status(400).json({ message: err.message });
     }
@@ -24,13 +137,26 @@ exports.addGoal = async (req, res) => {
 
 exports.updateGoal = async (req, res) => {
     try {
+        const filter = buildGoalFilter(req.params.id, req.user.id);
+        if (!filter) return res.status(404).json({ message: 'Goal not found' });
+
+        const updateData = { ...req.body };
+        if (updateData.currentAmount !== undefined && updateData.savedAmount === undefined) {
+            updateData.savedAmount = updateData.currentAmount;
+        }
+        if (updateData.savedAmount !== undefined && updateData.currentAmount === undefined) {
+            updateData.currentAmount = updateData.savedAmount;
+        }
+
         const updatedGoal = await Goal.findOneAndUpdate(
-            { id: req.params.id, userId: req.user.id },
-            req.body,
+            filter,
+            updateData,
             { returnDocument: 'after' }
         );
         if (!updatedGoal) return res.status(404).json({ message: 'Goal not found' });
-        res.json(updatedGoal);
+
+        const countsMap = await getDepositCountsForGoals([updatedGoal._id], req.user.id);
+        res.json(enrichGoal(updatedGoal, countsMap.get(String(updatedGoal._id))));
     } catch (err) {
         res.status(400).json({ message: err.message });
     }
@@ -38,9 +164,148 @@ exports.updateGoal = async (req, res) => {
 
 exports.deleteGoal = async (req, res) => {
     try {
-        const deletedGoal = await Goal.findOneAndDelete({ id: req.params.id, userId: req.user.id });
+        const filter = buildGoalFilter(req.params.id, req.user.id);
+        if (!filter) return res.status(404).json({ message: 'Goal not found' });
+
+        const deletedGoal = await Goal.findOneAndDelete(filter);
         if (!deletedGoal) return res.status(404).json({ message: 'Goal not found' });
+
+        await Deposit.deleteMany({ goalId: deletedGoal._id, userId: req.user.id });
         res.json({ message: 'Goal deleted' });
+    } catch (err) {
+        res.status(500).json({ message: err.message });
+    }
+};
+
+exports.createDeposit = async (req, res) => {
+    try {
+        const filter = buildGoalFilter(req.params.id, req.user.id);
+        if (!filter) return res.status(404).json({ message: 'Goal not found' });
+
+        const parsed = createDepositSchema.safeParse(req.body);
+        if (!parsed.success) {
+            return res.status(400).json({ message: parsed.error.issues[0]?.message || 'Invalid deposit amount' });
+        }
+
+        const goal = await Goal.findOne(filter);
+        if (!goal) return res.status(404).json({ message: 'Goal not found' });
+
+        const amount = Math.round(parsed.data.amount * 100) / 100;
+        const deposit = await Deposit.create({
+            goalId: goal._id,
+            userId: req.user.id,
+            amount,
+            placed: false,
+            depositedAt: new Date()
+        });
+
+        res.status(201).json({ deposit });
+    } catch (err) {
+        res.status(500).json({ message: err.message });
+    }
+};
+
+exports.getDeposits = async (req, res) => {
+    try {
+        const filter = buildGoalFilter(req.params.id, req.user.id);
+        if (!filter) return res.status(404).json({ message: 'Goal not found' });
+
+        const goal = await Goal.findOne(filter);
+        if (!goal) return res.status(404).json({ message: 'Goal not found' });
+
+        const query = { goalId: goal._id, userId: req.user.id };
+        if (req.query.placed === 'true') query.placed = true;
+        else if (req.query.placed === 'false') query.placed = false;
+
+        const sort = req.query.placed === 'true' ? { placedAt: -1, depositedAt: -1 } : { depositedAt: 1 };
+        let q = Deposit.find(query).sort(sort);
+
+        const limit = Number(req.query.limit);
+        if (Number.isInteger(limit) && limit > 0) {
+            q = q.limit(Math.min(limit, 200));
+        }
+
+        const deposits = await q.exec();
+        res.json({ deposits });
+    } catch (err) {
+        res.status(500).json({ message: err.message });
+    }
+};
+
+exports.placeDeposit = async (req, res) => {
+    try {
+        const filter = buildGoalFilter(req.params.id, req.user.id);
+        if (!filter) return res.status(404).json({ message: 'Goal not found' });
+
+        const { depositId } = req.params;
+        if (!mongoose.isValidObjectId(depositId)) {
+            return res.status(400).json({ message: 'Invalid deposit id' });
+        }
+
+        const goal = await Goal.findOne(filter);
+        if (!goal) return res.status(404).json({ message: 'Goal not found' });
+
+        const now = new Date();
+        // Atomic claim on { placed: false } prevents double-counting on concurrent or duplicate calls
+        const claimed = await Deposit.findOneAndUpdate(
+            { _id: depositId, goalId: goal._id, userId: req.user.id, placed: false },
+            { $set: { placed: true, placedAt: now } },
+            { returnDocument: 'before' }
+        );
+
+        if (!claimed) {
+            const existing = await Deposit.findOne({
+                _id: depositId,
+                goalId: goal._id,
+                userId: req.user.id
+            });
+            if (!existing) {
+                return res.status(404).json({ message: 'Deposit not found' });
+            }
+            const countsMap = await getDepositCountsForGoals([goal._id], req.user.id);
+            return res.json({
+                goal: enrichGoal(goal, countsMap.get(String(goal._id))),
+                deposit: existing,
+                pointsAwarded: existing.pointsAwarded || 0,
+                milestoneHit: null
+            });
+        }
+
+        const update = computePlacementUpdate(goal, claimed.amount, now);
+
+        const updatedDeposit = await Deposit.findOneAndUpdate(
+            { _id: claimed._id },
+            { $set: { pointsAwarded: update.pointsAwarded } },
+            { returnDocument: 'after' }
+        );
+
+        const goalUpdateOps = {
+            $set: {
+                savedAmount: update.newSaved,
+                currentAmount: update.newSaved,
+                streak: update.nextStreak,
+                status: update.status
+            },
+            $inc: { points: update.pointsAwarded }
+        };
+        if (update.newlyCrossed.length > 0) {
+            goalUpdateOps.$addToSet = { milestonesReached: { $each: update.newlyCrossed } };
+        }
+
+        const updatedGoal = await Goal.findOneAndUpdate(
+            { _id: goal._id, userId: req.user.id },
+            goalUpdateOps,
+            { returnDocument: 'after' }
+        );
+
+        const countsMap = await getDepositCountsForGoals([updatedGoal._id], req.user.id);
+
+        res.json({
+            goal: enrichGoal(updatedGoal, countsMap.get(String(updatedGoal._id))),
+            deposit: updatedDeposit,
+            pointsAwarded: update.pointsAwarded,
+            milestoneHit: update.milestoneHit
+        });
     } catch (err) {
         res.status(500).json({ message: err.message });
     }

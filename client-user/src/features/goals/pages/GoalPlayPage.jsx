@@ -1,0 +1,608 @@
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import confetti from 'canvas-confetti';
+import { useGoal } from '../hooks/useGoal';
+import { useDeposits, usePlaceDeposit } from '../hooks/useDeposits';
+import PiggyScene from '../components/PiggyScene';
+import CoinTray from '../components/CoinTray';
+import ViewControls from '../components/ViewControls';
+import {
+  playCoinSound,
+  playOinkSound,
+  playRattleSound,
+  playMilestoneSound,
+} from '../lib/audio';
+
+class WebGLErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
+}
+
+function checkWebGLSupport() {
+  if (typeof window === 'undefined') return false;
+  try {
+    const canvas = document.createElement('canvas');
+    return Boolean(
+      window.WebGLRenderingContext &&
+        (canvas.getContext('webgl') || canvas.getContext('webgl2'))
+    );
+  } catch {
+    return false;
+  }
+}
+
+function usePrefersReducedMotion() {
+  const [reduced, setReduced] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      : false
+  );
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!mq) return undefined;
+    const onChange = (e) => setReduced(e.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+  return reduced;
+}
+
+function getSolidFillLabel(count) {
+  if (count <= 0) return 'Empty';
+  if (count < 8) return 'Feels light';
+  if (count < 18) return 'Feels heavy';
+  return 'Stuffed full!';
+}
+
+export default function GoalPlayPage({
+  goalId,
+  symbol = '$',
+  pushNotification,
+  onBackToManage,
+}) {
+  const { data: goal, isLoading: goalLoading, isError: goalError } = useGoal(goalId);
+  const { data: pendingDeposits = [] } = useDeposits(goalId, { placed: false });
+  const {
+    data: placedDeposits = [],
+    isFetched: placedFetched,
+  } = useDeposits(goalId, { placed: true, limit: 60 });
+  const placeDeposit = usePlaceDeposit(goalId);
+
+  const reducedMotion = usePrefersReducedMotion();
+  const [webglFailed, setWebglFailed] = useState(() => !checkWebGLSupport());
+  const [isTabHidden, setIsTabHidden] = useState(() =>
+    typeof document !== 'undefined' ? document.hidden : false
+  );
+
+  // Visual / HUD state (updates on coin entry y < slot-line)
+  const [hudOverride, setHudOverride] = useState(null);
+  const [hiddenPendingIds, setHiddenPendingIds] = useState(() => new Set());
+  const [simCoins, setSimCoins] = useState([]);
+  const initializedGoalRef = useRef(null);
+
+  const viewMode = 'xray';
+  const [autoSpin, setAutoSpin] = useState(false);
+  const [presetCommand, setPresetCommand] = useState({ name: 'side', id: 0 });
+  const [squashSignal, setSquashSignal] = useState(0);
+  const [hopSignal, setHopSignal] = useState(0);
+  const [glowSignal, setGlowSignal] = useState(0);
+  const [shakeSignal, setShakeSignal] = useState(0);
+  const [sparkleKey, setSparkleKey] = useState(0);
+  const [cracked, setCracked] = useState(false);
+
+  const [floatLabels, setFloatLabels] = useState([]);
+  const [milestoneBanner, setMilestoneBanner] = useState(null);
+  const [goalReachedModal, setGoalReachedModal] = useState(false);
+  const [dragIndicator, setDragIndicator] = useState({ active: false, nearSlot: false });
+
+  const stageRef = useRef(null);
+  const slotScreenPosRef = useRef({ x: 200, y: 90 });
+  const [slotScreenPos, setSlotScreenPos] = useState({ x: 200, y: 90 });
+
+  // Track in-flight /place results keyed by depositId so landing waits for server response
+  const pendingPlacementsRef = useRef(new Map());
+  const enteredCoinsRef = useRef(new Set());
+
+  useEffect(() => {
+    const onVis = () => setIsTabHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  // Reset per-goal state when goalId changes
+  useEffect(() => {
+    initializedGoalRef.current = null;
+    setHudOverride(null);
+    setHiddenPendingIds(new Set());
+    setSimCoins([]);
+    setCracked(false);
+    setMilestoneBanner(null);
+    setGoalReachedModal(false);
+    pendingPlacementsRef.current.clear();
+    enteredCoinsRef.current.clear();
+  }, [goalId]);
+
+  // Spawn up to 60 most recent placed coins on initial load once placedDeposits has fetched
+  useEffect(() => {
+    if (!goalId || initializedGoalRef.current === goalId) return;
+    if (!placedFetched) return;
+
+    initializedGoalRef.current = goalId;
+    const initial = placedDeposits.slice(0, 60).map((d) => ({
+      key: `init-${d._id}`,
+      depositId: d._id,
+      amount: d.amount,
+      isInitial: true,
+      position: [
+        (Math.random() - 0.5) * 1.1,
+        -0.55 + Math.random() * 0.6,
+        (Math.random() - 0.5) * 0.9,
+      ],
+      rotation: [
+        (Math.random() - 0.5) * 0.8,
+        Math.random() * Math.PI,
+        (Math.random() - 0.5) * 0.8,
+      ],
+    }));
+    setSimCoins(initial);
+  }, [goalId, placedDeposits, placedFetched]);
+
+  const visiblePendingCoins = useMemo(
+    () => pendingDeposits.filter((c) => !hiddenPendingIds.has(c._id)),
+    [pendingDeposits, hiddenPendingIds]
+  );
+
+  const activeGoal = hudOverride || goal;
+  const savedDisplay = Number(
+    activeGoal?.displaySaved ??
+      Math.min(Number(activeGoal?.savedAmount || 0), Number(activeGoal?.targetAmount || 0))
+  );
+  const points = Number(activeGoal?.points || 0);
+  const streakDays = Number(activeGoal?.streak?.current || 0);
+  const progressPct = Number(activeGoal?.progressPct || 0);
+  const totalInsideCount = Math.max(simCoins.length, Number(activeGoal?.placedCount || 0));
+
+  const applyServerLanding = useCallback(
+    (depositId, amount, result) => {
+      if (result?.goal) {
+        setHudOverride(result.goal);
+      }
+      setSquashSignal((s) => s + 1);
+      setSparkleKey((k) => k + 1);
+      playCoinSound();
+      if (typeof navigator !== 'undefined' && navigator.vibrate) {
+        navigator.vibrate(30);
+      }
+
+      const lid = `${depositId}-${Date.now()}`;
+      setFloatLabels((prev) => [
+        ...prev,
+        {
+          id: lid,
+          text: `+${symbol}${amount}`,
+          x: slotScreenPosRef.current.x,
+          y: Math.max(40, slotScreenPosRef.current.y - 16),
+        },
+      ]);
+      setTimeout(() => {
+        setFloatLabels((prev) => prev.filter((item) => item.id !== lid));
+      }, 1100);
+
+      if (result?.milestoneHit) {
+        const hit = result.milestoneHit;
+        setMilestoneBanner(`🎉 Piggy is ${hit}% full!`);
+        setGlowSignal((g) => g + 1);
+        playMilestoneSound();
+        if (!reducedMotion) {
+          confetti({
+            particleCount: hit === 100 ? 110 : 60,
+            spread: 70,
+            origin: { y: 0.55 },
+          });
+        }
+        if (hit === 100) {
+          setGoalReachedModal(true);
+        }
+      }
+    },
+    [reducedMotion, symbol]
+  );
+
+  const handleAcceptCoin = useCallback(
+    (coin) => {
+      const depositId = coin._id;
+      // 1. Remove from tray immediately
+      setHiddenPendingIds((prev) => {
+        const next = new Set(prev);
+        next.add(depositId);
+        return next;
+      });
+
+      // If WebGL failed, place directly without 3D simulation
+      if (webglFailed) {
+        placeDeposit
+          .mutateAsync({ depositId })
+          .then((res) => {
+            applyServerLanding(depositId, coin.amount, res);
+          })
+          .catch((err) => {
+            setHiddenPendingIds((prev) => {
+              const next = new Set(prev);
+              next.delete(depositId);
+              return next;
+            });
+            pushNotification?.(err.message || 'Failed to place coin', 'error');
+          });
+        return;
+      }
+
+      // 2. Spawn 3D coin above slot, vertical (edge-on), keeping max 70 coins
+      const simKey = `drop-${depositId}-${Date.now()}`;
+      setSimCoins((prev) => {
+        const next = [
+          ...prev,
+          {
+            key: simKey,
+            depositId,
+            amount: coin.amount,
+            isInitial: false,
+            position: [0, 2.05, 0],
+            rotation: [Math.PI / 2, 0, (Math.random() - 0.5) * 0.25],
+          },
+        ];
+        return next.length > 70 ? next.slice(next.length - 70) : next;
+      });
+
+      // 3. Call POST /place right away (optimistic)
+      const promise = placeDeposit
+        .mutateAsync({ depositId })
+        .then((res) => {
+          const entry = pendingPlacementsRef.current.get(depositId);
+          if (entry) {
+            entry.result = res;
+            if (entry.entered) {
+              pendingPlacementsRef.current.delete(depositId);
+              applyServerLanding(depositId, coin.amount, res);
+            }
+          }
+          return res;
+        })
+        .catch((err) => {
+          pendingPlacementsRef.current.delete(depositId);
+          // Poof: remove coin from simulation & restore to tray
+          setSimCoins((prev) => prev.filter((c) => c.depositId !== depositId));
+          setHiddenPendingIds((prev) => {
+            const next = new Set(prev);
+            next.delete(depositId);
+            return next;
+          });
+          pushNotification?.(err.message || 'Failed to place coin', 'error');
+        });
+
+      pendingPlacementsRef.current.set(depositId, {
+        entered: false,
+        result: null,
+        amount: coin.amount,
+        promise,
+      });
+    },
+    [applyServerLanding, placeDeposit, pushNotification, webglFailed]
+  );
+
+  const handleCoinEntered = useCallback(
+    (coin) => {
+      const depositId = coin.depositId;
+      if (enteredCoinsRef.current.has(depositId)) return;
+      enteredCoinsRef.current.add(depositId);
+
+      const entry = pendingPlacementsRef.current.get(depositId);
+      if (!entry) return;
+      entry.entered = true;
+      if (entry.result) {
+        pendingPlacementsRef.current.delete(depositId);
+        applyServerLanding(depositId, entry.amount, entry.result);
+      }
+    },
+    [applyServerLanding]
+  );
+
+  const handleSlotScreenPos = useCallback((sx, sy) => {
+    slotScreenPosRef.current = { x: sx, y: sy };
+    setSlotScreenPos((prev) =>
+      Math.abs(prev.x - sx) > 2 || Math.abs(prev.y - sy) > 2 ? { x: sx, y: sy } : prev
+    );
+  }, []);
+
+  const handleShake = () => {
+    setShakeSignal((s) => s + 1);
+    setHopSignal((h) => h + 1);
+    playRattleSound(Math.max(1, totalInsideCount));
+  };
+
+  const handleTapPig = useCallback(() => {
+    setHopSignal((h) => h + 1);
+    playOinkSound();
+  }, []);
+
+  if (goalLoading) {
+    return (
+      <div className="play-page goals-shell">
+        <div className="play-hud-card">Loading piggy bank...</div>
+      </div>
+    );
+  }
+
+  if (goalError || !activeGoal) {
+    return (
+      <div className="play-page goals-shell">
+        <div className="goals-dialog" style={{ maxWidth: 480, margin: '24px auto' }}>
+          <h3 style={{ marginTop: 0 }}>Goal not found</h3>
+          <p style={{ color: 'var(--g-muted)' }}>
+            We couldn&apos;t load this saving goal. Return to Manage to pick a goal.
+          </p>
+          <button type="button" className="goals-btn goals-btn-primary" onClick={onBackToManage}>
+            Back to Manage
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const webglFallbackCard = (
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 20,
+        textAlign: 'center',
+        gap: 10,
+      }}
+    >
+      <div style={{ fontSize: 42 }}>🐷</div>
+      <div style={{ fontWeight: 700, fontSize: 16 }}>3D view unavailable on this device</div>
+      <div style={{ fontSize: 13, color: 'var(--g-muted)', maxWidth: 320 }}>
+        WebGL could not be initialized. You can still drop your waiting coins directly below.
+      </div>
+      {visiblePendingCoins[0] && (
+        <button
+          type="button"
+          className="goals-btn goals-btn-primary"
+          onClick={() => handleAcceptCoin(visiblePendingCoins[0])}
+        >
+          Add coin directly ({symbol}
+          {visiblePendingCoins[0].amount})
+        </button>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="play-page goals-shell">
+      {/* HUD */}
+      <div className="play-hud-grid">
+        <div className="play-hud-card">
+          <div className="play-hud-label">Saved</div>
+          <div className="play-hud-value">
+            {savedDisplay.toLocaleString('en-US', { maximumFractionDigits: 2 })} {symbol}
+          </div>
+        </div>
+        <div className="play-hud-card">
+          <div className="play-hud-label">Points</div>
+          <div className="play-hud-value gold">{points.toLocaleString()}</div>
+        </div>
+        <div className="play-hud-card">
+          <div className="play-hud-label">Streak</div>
+          <div className="play-hud-value">
+            🔥 {streakDays} {streakDays === 1 ? 'day' : 'days'}
+          </div>
+        </div>
+        <div className="play-hud-card">
+          <div className="play-hud-label">Coins waiting</div>
+          <div className="play-hud-value">{visiblePendingCoins.length}</div>
+        </div>
+      </div>
+
+      {/* Progress bar */}
+      <div className="play-progress-track" aria-label={`Goal progress ${progressPct.toFixed(1)}%`}>
+        <div className="play-progress-fill" style={{ width: `${Math.min(100, progressPct)}%` }} />
+      </div>
+
+      {/* Milestone Banner */}
+      <AnimatePresence>
+        {milestoneBanner && (
+          <motion.div
+            className="play-milestone-banner"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+          >
+            <span>{milestoneBanner}</span>
+            <button
+              type="button"
+              className="btn-icon"
+              onClick={() => setMilestoneBanner(null)}
+              aria-label="Dismiss milestone banner"
+            >
+              ✕
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* 3D Stage */}
+      <div ref={stageRef} className="play-stage">
+        <div className="play-stage-label">
+          {totalInsideCount} {totalInsideCount === 1 ? 'coin' : 'coins'} inside
+        </div>
+
+        <ViewControls
+          autoSpin={autoSpin}
+          onToggleSpin={() => setAutoSpin((s) => !s)}
+          onSelectPreset={(name) => {
+            setAutoSpin(false);
+            setPresetCommand((prev) => ({ name, id: prev.id + 1 }));
+          }}
+          reducedMotion={reducedMotion}
+        />
+
+        {dragIndicator.active && (
+          <div
+            className={`play-drop-ring ${dragIndicator.nearSlot ? 'hot' : ''}`}
+            style={{ left: slotScreenPos.x, top: slotScreenPos.y }}
+          />
+        )}
+
+        <AnimatePresence>
+          {floatLabels.map((lbl) => (
+            <motion.div
+              key={lbl.id}
+              className="play-float-label"
+              initial={{ opacity: 1, left: lbl.x, top: lbl.y, scale: 0.9 }}
+              animate={{ opacity: 0, top: lbl.y - 44, scale: 1.15 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.95 }}
+            >
+              {lbl.text}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+
+        {webglFailed ? (
+          webglFallbackCard
+        ) : (
+          <WebGLErrorBoundary fallback={webglFallbackCard}>
+            <PiggyScene
+              viewMode={viewMode}
+              coins={simCoins}
+              autoSpin={autoSpin}
+              onStopAutoSpin={() => setAutoSpin(false)}
+              presetCommand={presetCommand}
+              squashSignal={squashSignal}
+              hopSignal={hopSignal}
+              glowSignal={glowSignal}
+              isHoldingCoin={dragIndicator.active}
+              isCoinNearSlot={dragIndicator.nearSlot}
+              shakeSignal={shakeSignal}
+              sparkleKey={sparkleKey}
+              cracked={cracked}
+              reducedMotion={reducedMotion}
+              isPaused={isTabHidden}
+              onTapPig={handleTapPig}
+              onCoinEntered={handleCoinEntered}
+              onSlotScreenPos={handleSlotScreenPos}
+              onWebGLError={() => setWebglFailed(true)}
+            />
+          </WebGLErrorBoundary>
+        )}
+
+        <CoinTray
+          pendingCoins={visiblePendingCoins}
+          symbol={symbol}
+          slotScreenPos={slotScreenPos}
+          stageRef={stageRef}
+          onAcceptCoin={handleAcceptCoin}
+          onDragStateChange={(active, nearSlot) => setDragIndicator({ active, nearSlot })}
+        />
+      </div>
+
+      {/* Bottom Controls */}
+      <div className="play-bottom-actions">
+        <button
+          type="button"
+          className="goals-btn goals-btn-ghost"
+          style={{ width: '100%' }}
+          onClick={handleShake}
+        >
+          🫨 Shake piggy
+        </button>
+      </div>
+
+      {/* Keyboard / Screen-reader accessible alternative to dragging */}
+      {visiblePendingCoins.length > 0 && (
+        <div className="play-a11y-list" aria-label="Waiting coins list">
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--g-muted)' }}>
+            Waiting coins (keyboard &amp; screen-reader drop)
+          </div>
+          {visiblePendingCoins.map((coin) => (
+            <div key={coin._id} className="play-a11y-row">
+              <span>
+                🪙 {symbol}
+                {coin.amount} coin
+              </span>
+              <button
+                type="button"
+                className="goals-btn goals-btn-primary"
+                style={{ padding: '5px 12px', fontSize: 12 }}
+                onClick={() => handleAcceptCoin(coin)}
+              >
+                Drop in piggy
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Goal Reached Modal */}
+      {goalReachedModal && (
+        <div
+          className="goals-dialog-overlay"
+          onClick={(e) => e.target === e.currentTarget && setGoalReachedModal(false)}
+        >
+          <div className="goals-dialog" role="dialog" aria-modal="true" aria-labelledby="goal-reached-title">
+            <div className="goals-dialog-header">
+              <h2 id="goal-reached-title" className="goals-dialog-title">
+                🎉 Goal Reached!
+              </h2>
+              <button
+                type="button"
+                className="btn-icon"
+                onClick={() => setGoalReachedModal(false)}
+                aria-label="Close modal"
+              >
+                ✕
+              </button>
+            </div>
+            <p style={{ color: 'var(--g-muted)', fontSize: 14, marginTop: 0 }}>
+              You hit 100% of <strong>{activeGoal.name}</strong>! Want to crack open the piggy bank and celebrate?
+            </p>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="goals-btn goals-btn-ghost"
+                onClick={() => setGoalReachedModal(false)}
+              >
+                Keep Piggy Intact
+              </button>
+              <button
+                type="button"
+                className="goals-btn goals-btn-primary"
+                onClick={() => {
+                  setCracked(true);
+                  setGoalReachedModal(false);
+                  playRattleSound(14);
+                }}
+              >
+                🔨 Crack open
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
