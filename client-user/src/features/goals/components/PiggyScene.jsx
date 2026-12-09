@@ -288,10 +288,9 @@ export default function PiggyScene({
           });
         }}
       >
-        <ambientLight intensity={0.75} />
-        <directionalLight position={[4, 6, 5]} intensity={1.35} color="#fff7ed" />
-        <pointLight position={[-4, -2, 3]} intensity={0.65} color="#ec4899" />
-        <pointLight position={[2, 3, -4]} intensity={0.55} color="#38bdf8" />
+        <ambientLight color="#ffffff" intensity={0.75} />
+        <directionalLight position={[3, 5, 4]} intensity={0.9} color="#ffffff" />
+        <pointLight position={[0, 0, 1.5]} intensity={0.8} distance={8} color="#ec4899" />
 
         <Suspense fallback={null}>
           <SceneRig

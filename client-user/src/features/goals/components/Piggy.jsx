@@ -5,7 +5,9 @@ import { useFrame } from '@react-three/fiber';
 const FRESNEL_VERTEX = `
   varying vec3 vNormalW;
   varying vec3 vViewDirW;
+  varying vec3 vLocalPos;
   void main() {
+    vLocalPos = position;
     vec4 worldPos = modelMatrix * vec4(position, 1.0);
     vNormalW = normalize(mat3(modelMatrix) * normal);
     vViewDirW = normalize(cameraPosition - worldPos.xyz);
@@ -18,21 +20,30 @@ const FRESNEL_FRAGMENT = `
   uniform float uSolidMix;
   varying vec3 vNormalW;
   varying vec3 vViewDirW;
+  varying vec3 vLocalPos;
   void main() {
-    vec3 n = normalize(vNormalW);
-    vec3 v = normalize(vViewDirW);
-    float ndotv = abs(dot(n, v));
-    float fresnel = pow(1.0 - clamp(ndotv, 0.0, 1.0), 2.4);
-    vec3 lightDir = normalize(vec3(0.35, 0.85, 0.55));
-    vec3 halfDir = normalize(v + lightDir);
-    float spec = pow(max(dot(n, halfDir), 0.0), 42.0) * 0.42;
-    vec3 pink = vec3(0.92, 0.34, 0.62);
-    vec3 rimPink = vec3(0.96, 0.62, 0.82);
-    vec3 xrayCol = mix(pink, rimPink, fresnel * 0.7) + vec3(spec) + vec3(0.35, 0.25, 0.05) * uGlow;
-    float diffuse = 0.45 + 0.55 * max(dot(n, lightDir), 0.0);
-    vec3 solidCol = pink * diffuse + vec3(spec * 0.65) + vec3(0.35, 0.25, 0.05) * uGlow;
-    vec3 col = mix(xrayCol, solidCol, uSolidMix);
-    float xrayAlpha = clamp(0.14 + fresnel * 0.48 + spec * 0.3 + uGlow * 0.25, 0.0, 0.92);
+    if (vLocalPos.y > 0.5 && (vLocalPos.x * vLocalPos.x * 1.9 + vLocalPos.z * vLocalPos.z * 1.44) < 0.15) {
+      discard;
+    }
+
+    vec3 N = normalize(vNormalW);
+    vec3 V = normalize(vViewDirW);
+    vec3 L = normalize(vec3(0.4, 0.8, 0.6));
+
+    float d = dot(N, L) * 0.5 + 0.5;
+    vec3 glassCol = mix(vec3(0.62, 0.16, 0.40), vec3(1.0, 0.62, 0.82), d);
+
+    float sp = gl_FrontFacing ? pow(max(dot(reflect(-L, N), V), 0.0), 50.0) : 0.0;
+    glassCol = mix(glassCol, vec3(1.0), clamp(sp, 0.0, 1.0));
+    glassCol += vec3(0.35, 0.25, 0.05) * uGlow;
+
+    float fresnel = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 2.5);
+    float xrayAlpha = clamp(0.12 + fresnel * 0.3 + (1.0 - d) * 0.12 + sp * 0.7 + uGlow * 0.15, 0.0, 1.0);
+
+    vec3 solidBase = vec3(0.941, 0.345, 0.624);
+    vec3 solidCol = solidBase * (0.45 + 0.55 * max(dot(N, L), 0.0)) + vec3(sp * 0.7) + vec3(0.35, 0.25, 0.05) * uGlow;
+
+    vec3 col = mix(glassCol, solidCol, uSolidMix);
     float alpha = mix(xrayAlpha, 1.0, uSolidMix);
     gl_FragColor = vec4(col, alpha);
   }
@@ -57,9 +68,7 @@ export default function Piggy({
   const eyeLeftRef = useRef();
   const eyeRightRef = useRef();
   const haloRef = useRef();
-  const lidLeftRef = useRef();
-  const lidRightRef = useRef();
-  const lidOpenRef = useRef(0);
+  const slotHoleRef = useRef();
 
   const squashVelRef = useRef(0);
   const squashAmtRef = useRef(0);
@@ -76,16 +85,6 @@ export default function Piggy({
   const lastGlowRef = useRef(glowSignal);
   const isFrontSolidRef = useRef(viewMode === 'solid');
 
-  const frontVecs = useMemo(
-    () => ({
-      worldQuat: new THREE.Quaternion(),
-      worldPos: new THREE.Vector3(),
-      frontDir: new THREE.Vector3(),
-      toCam: new THREE.Vector3(),
-    }),
-    []
-  );
-
   const xrayMaterial = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -95,6 +94,7 @@ export default function Piggy({
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
+        blending: THREE.NormalBlending,
       }),
     []
   );
@@ -102,30 +102,30 @@ export default function Piggy({
   const solidMaterial = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#ec4899'),
-        roughness: 0.24,
-        metalness: 0.12,
+        color: new THREE.Color('#f0589f'),
+        roughness: 0.3,
+        metalness: 0.05,
         emissive: new THREE.Color('#ec4899'),
-        emissiveIntensity: 0.04,
+        emissiveIntensity: 0,
       }),
     []
   );
 
   const darkMaterial = useMemo(
     () =>
-      new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#14110d'),
-        roughness: 0.6,
-        metalness: 0.2,
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#1a0a12'),
       }),
     []
   );
 
   const slotMaterial = useMemo(
     () =>
-      new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#090705'),
-        roughness: 0.9,
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#0b0408'),
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
       }),
     []
   );
@@ -133,11 +133,11 @@ export default function Piggy({
   const haloMaterial = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#facc15'),
-        emissive: new THREE.Color('#f59e0b'),
-        emissiveIntensity: 0.28,
-        metalness: 0.65,
-        roughness: 0.22,
+        color: new THREE.Color('#e3b30b'),
+        metalness: 0.3,
+        roughness: 0.3,
+        emissive: new THREE.Color(0.4, 0.28, 0),
+        emissiveIntensity: 0,
       }),
     []
   );
@@ -209,7 +209,7 @@ export default function Piggy({
       glowRef.current = Math.max(0, glowRef.current - dt * 0.9);
     }
     xrayMaterial.uniforms.uGlow.value = glowRef.current;
-    solidMaterial.emissiveIntensity = 0.04 + glowRef.current * 0.65;
+    solidMaterial.emissiveIntensity = glowRef.current * 0.55;
 
     if (rootRef.current) {
       const base = scaleRef.current;
@@ -220,16 +220,8 @@ export default function Piggy({
         base * (1 + sq * 0.65)
       );
 
-      // Show full solid pig (no x-ray) when viewing the front face side
-      rootRef.current.getWorldQuaternion(frontVecs.worldQuat);
-      frontVecs.frontDir.set(1, 0, 0).applyQuaternion(frontVecs.worldQuat).normalize();
-      rootRef.current.getWorldPosition(frontVecs.worldPos);
-      frontVecs.toCam.subVectors(state.camera.position, frontVecs.worldPos).normalize();
-      const frontDot = frontVecs.frontDir.dot(frontVecs.toCam);
-
-      const shouldBeSolid = viewMode === 'solid' || frontDot >= 0.82;
-      xrayMaterial.uniforms.uSolidMix.value =
-        viewMode === 'solid' ? 1 : THREE.MathUtils.smoothstep(frontDot, 0.62, 0.82);
+      const shouldBeSolid = viewMode === 'solid';
+      xrayMaterial.uniforms.uSolidMix.value = shouldBeSolid ? 1 : 0;
 
       if (shouldBeSolid !== isFrontSolidRef.current) {
         isFrontSolidRef.current = shouldBeSolid;
@@ -241,6 +233,9 @@ export default function Piggy({
             obj.renderOrder = nextOrder;
           }
         });
+      }
+      if (slotHoleRef.current) {
+        slotHoleRef.current.visible = shouldBeSolid;
       }
     }
 
@@ -267,25 +262,22 @@ export default function Piggy({
       eyeRightRef.current.scale.set(eyeScaleXZ, eyeScaleY, eyeScaleXZ);
     }
 
-    // Slot collar glow & animated shutter lid (opens while holding/dragging a coin)
-    const targetOpen = isHoldingCoin || isCoinNearSlot ? 1 : 0;
-    lidOpenRef.current = THREE.MathUtils.lerp(lidOpenRef.current, targetOpen, Math.min(1, dt * 10));
-    if (lidLeftRef.current && lidRightRef.current) {
-      lidLeftRef.current.position.z = -0.032 - lidOpenRef.current * 0.075;
-      lidRightRef.current.position.z = 0.032 + lidOpenRef.current * 0.075;
-      lidLeftRef.current.scale.z = Math.max(0.05, 1 - lidOpenRef.current * 0.75);
-      lidRightRef.current.scale.z = Math.max(0.05, 1 - lidOpenRef.current * 0.75);
-    }
+    // Gold slot ring scale & emissive glow when coin is near
     if (haloRef.current) {
       const targetHaloScale = isCoinNearSlot ? 1.08 : isHoldingCoin ? 1.03 : 1;
       haloRef.current.scale.setScalar(
         THREE.MathUtils.lerp(haloRef.current.scale.x, targetHaloScale, Math.min(1, dt * 8))
       );
-      haloMaterial.emissiveIntensity = isCoinNearSlot
-        ? 0.65
+      const targetEmissive = isCoinNearSlot
+        ? 1.0
         : isHoldingCoin
-          ? 0.42
-          : 0.22 + glowRef.current * 0.5;
+          ? 0.45
+          : glowRef.current * 0.85;
+      haloMaterial.emissiveIntensity = THREE.MathUtils.lerp(
+        haloMaterial.emissiveIntensity,
+        targetEmissive,
+        Math.min(1, dt * 10)
+      );
     }
 
     // Crack open animation
@@ -432,22 +424,19 @@ export default function Piggy({
           <torusGeometry args={[0.2, 0.042, 12, 24, Math.PI * 1.45]} />
         </mesh>
 
-        {/* Seated realistic Coin-Slot Collar + Animated Shutter Lid on top */}
-        <group ref={haloRef} position={[0, 1.09, 0]}>
-          {/* Golden oval bezel seated flush into the pig's curved back */}
-          <mesh rotation={[Math.PI / 2, 0, 0]} scale={[1.35, 0.55, 0.72]} material={haloMaterial}>
-            <torusGeometry args={[0.32, 0.052, 16, 40]} />
+        {/* Gold slot ring (torus r=0.46, tube=0.07) + flat dark disc in solid view only */}
+        <group ref={haloRef} position={[0, 1.07, 0]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]} material={haloMaterial}>
+            <torusGeometry args={[0.46, 0.07, 16, 40]} />
           </mesh>
-          {/* Dark recessed coin slot mouth */}
-          <mesh position={[0, 0.015, 0]} material={slotMaterial}>
-            <boxGeometry args={[0.64, 0.045, 0.13]} />
-          </mesh>
-          {/* Animated shutter flaps (closed when idle, slide open while holding a coin) */}
-          <mesh ref={lidLeftRef} position={[0, 0.042, -0.032]} material={haloMaterial}>
-            <boxGeometry args={[0.62, 0.018, 0.064]} />
-          </mesh>
-          <mesh ref={lidRightRef} position={[0, 0.042, 0.032]} material={haloMaterial}>
-            <boxGeometry args={[0.62, 0.018, 0.064]} />
+          <mesh
+            ref={slotHoleRef}
+            position={[0, 0.005, 0]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            material={slotMaterial}
+            visible={viewMode === 'solid'}
+          >
+            <circleGeometry args={[0.42, 32]} />
           </mesh>
         </group>
       </group>

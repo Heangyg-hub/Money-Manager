@@ -180,6 +180,7 @@ export default function CoinPile({
         color: new THREE.Color('#facc15'),
         metalness: 0.6,
         roughness: 0.35,
+        envMapIntensity: 0,
       }),
     []
   );

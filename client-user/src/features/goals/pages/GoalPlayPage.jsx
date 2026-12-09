@@ -91,7 +91,7 @@ export default function GoalPlayPage({
   const [simCoins, setSimCoins] = useState([]);
   const initializedGoalRef = useRef(null);
 
-  const viewMode = 'xray';
+  const [viewMode, setViewMode] = useState('xray');
   const [autoSpin, setAutoSpin] = useState(false);
   const [presetCommand, setPresetCommand] = useState({ name: 'side', id: 0 });
   const [squashSignal, setSquashSignal] = useState(0);
@@ -451,6 +451,8 @@ export default function GoalPlayPage({
         </div>
 
         <ViewControls
+          viewMode={viewMode}
+          onToggleViewMode={() => setViewMode((m) => (m === 'xray' ? 'solid' : 'xray'))}
           autoSpin={autoSpin}
           onToggleSpin={() => setAutoSpin((s) => !s)}
           onSelectPreset={(name) => {
