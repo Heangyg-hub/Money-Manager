@@ -4,11 +4,25 @@ const SalaryInfo = require('../models/SalaryInfo');
 const HistoryClaimSalary = require('../models/HistoryClaimSalary');
 const { getPeriodBounds, periodLabelFor } = require('../utils/payPeriod');
 
-function expensesInRange(expenses, periodStart, periodEnd) {
+function expensesInRange(expenses, periodStart, periodEnd, earlyClaim = null) {
+    const earlyStart =
+        earlyClaim?.claimType === 'early' && earlyClaim?.actualPayDate && earlyClaim.actualPayDate < periodStart
+            ? earlyClaim.actualPayDate
+            : null;
+    const earlyClaimedAtMs = earlyClaim?.claimedAt ? new Date(earlyClaim.claimedAt).getTime() : NaN;
+
     return expenses.filter((e) => {
         if (!e.date) return false;
         const d = String(e.date).slice(0, 10);
-        return d >= periodStart && d <= periodEnd;
+        if (d >= periodStart && d <= periodEnd) return true;
+        if (earlyStart && d >= earlyStart && d < periodStart) {
+            if (d === earlyStart && Number.isFinite(earlyClaimedAtMs) && e.createdAt) {
+                const expCreatedMs = new Date(e.createdAt).getTime();
+                if (Number.isFinite(expCreatedMs)) return expCreatedMs >= earlyClaimedAtMs;
+            }
+            return true;
+        }
+        return false;
     });
 }
 
@@ -63,16 +77,16 @@ async function rebuildSnapshot(periodKey, userId) {
             periodEnd = formatIso(bounds.end);
         }
 
+        const existing = await PeriodSnapshot.findOne({ periodKey, userId });
+        const claimed = await HistoryClaimSalary.findOne({ periodKey, userId }).lean();
         const allExpenses = await Expense.find({ userId });
-        const expenses = expensesInRange(allExpenses, periodStart, periodEnd);
+        const expenses = expensesInRange(allExpenses, periodStart, periodEnd, claimed);
 
         const needsSpent = expenses.filter((e) => e.type === 'needs').reduce((s, e) => s + e.amount, 0);
         const wantsSpent = expenses.filter((e) => e.type === 'wants').reduce((s, e) => s + e.amount, 0);
         const savingsSpent = expenses.filter((e) => e.type === 'savings').reduce((s, e) => s + e.amount, 0);
         const totalSpent = needsSpent + wantsSpent + savingsSpent;
 
-        const existing = await PeriodSnapshot.findOne({ periodKey, userId });
-        const claimed = await HistoryClaimSalary.findOne({ periodKey, userId }).lean();
         const claimedAmount = Number(claimed?.amount) || 0;
         const salary =
             claimedAmount > 0

@@ -185,6 +185,7 @@ export default function HomePage() {
   useEffect(() => {
     localStorage.setItem("activeView", activeView);
     if (typeof window === "undefined") return;
+    window.scrollTo(0, 0);
     const targetPath =
       activeView === "goals" && playGoalId
         ? `/goals/${encodeURIComponent(playGoalId)}/play`
@@ -809,6 +810,13 @@ export default function HomePage() {
   const claimedSalaryRecord = (payrollGate?.claimHistory || []).find(
     (c) => c.periodKey === currentBudgetPeriodKey && Number(c.amount) > 0,
   );
+  const earlyClaimInfo =
+    claimedSalaryRecord?.claimType === "early" && claimedSalaryRecord?.actualPayDate
+      ? {
+          actualPayDate: claimedSalaryRecord.actualPayDate,
+          claimedAt: claimedSalaryRecord.claimedAt || null,
+        }
+      : null;
   const effectivePaycheck = claimedSalaryRecord
     ? Number(claimedSalaryRecord.amount)
     : paycheck;
@@ -835,6 +843,7 @@ export default function HomePage() {
       budgetBimonthly,
       periodInfo.label,
       payDays,
+      earlyClaimInfo,
     );
 
     const todayMidnight = new Date(
@@ -868,14 +877,23 @@ export default function HomePage() {
     budgetMonth,
     "A",
     `${MONTHS[budgetMonth]} ${budgetYear}`,
+    payDays,
+    earlyClaimInfo,
   );
 
   const activeExpenses = isBimonthly ? periodExpenses : monthExpenses;
 
-  const periodStartDate =
+  const calendarPeriodStart =
     isBimonthly && periodInfo
       ? periodInfo.start
       : new Date(budgetYear, budgetMonth, 1);
+  const earlyStartDate = earlyClaimInfo?.actualPayDate
+    ? new Date(`${earlyClaimInfo.actualPayDate}T00:00:00`)
+    : null;
+  const periodStartDate =
+    earlyStartDate && !Number.isNaN(earlyStartDate.getTime()) && earlyStartDate < calendarPeriodStart
+      ? earlyStartDate
+      : calendarPeriodStart;
   const periodEndDate =
     isBimonthly && periodInfo
       ? periodInfo.end
@@ -1065,7 +1083,19 @@ export default function HomePage() {
     let expYear = expDate.getFullYear();
     let expPeriodLabel = "";
 
-    if (salaryInfo.payrollType === "bimonthly") {
+    const isInEarlyClaimedBudgetPeriod =
+      Boolean(earlyClaimInfo?.actualPayDate) &&
+      formData.date >= earlyClaimInfo.actualPayDate &&
+      formData.date <= periodDayMaxKey;
+
+    if (isInEarlyClaimedBudgetPeriod) {
+      expMonth = budgetMonth;
+      expYear = budgetYear;
+      expPeriodLabel =
+        isBimonthly && periodInfo
+          ? periodInfo.label
+          : `${MONTHS[budgetMonth]} ${budgetYear}`;
+    } else if (salaryInfo.payrollType === "bimonthly") {
       const p = getBimonthlyPeriod(expDate, payDays);
       expPeriodLabel = p.label;
       expMonth = p.end.getMonth();

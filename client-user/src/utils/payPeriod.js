@@ -402,7 +402,7 @@ function periodHasExpenses(expenses, payrollType, year, month, bimonthlyPeriod, 
   return filterExpensesForPeriod(expenses, payrollType, year, month, bimonthlyPeriod, label, payDays).length > 0;
 }
 
-/** Match expenses to a pay period by date range, stamped label, or month/year. */
+/** Match expenses to a pay period by date range, early-claim window, stamped label, or month/year. */
 export function filterExpensesForPeriod(
   expenses,
   payrollType,
@@ -411,13 +411,26 @@ export function filterExpensesForPeriod(
   bimonthlyPeriod = 'A',
   periodLabel = '',
   payDays = {},
+  earlyClaim = null,
 ) {
   const bounds = getPeriodBounds(payrollType, year, month, bimonthlyPeriod, payDays);
   const label = periodLabel || periodLabelFor(payrollType, year, month, bimonthlyPeriod, payDays);
+  const earlyStart =
+    earlyClaim?.actualPayDate ? new Date(`${earlyClaim.actualPayDate}T00:00:00`) : null;
+  const hasEarlyWindow =
+    earlyStart && !Number.isNaN(earlyStart.getTime()) && earlyStart < bounds.start;
+  const earlyClaimedAtMs = earlyClaim?.claimedAt ? new Date(earlyClaim.claimedAt).getTime() : NaN;
 
   return expenses.filter((e) => {
     const d = new Date(e.date + 'T00:00:00');
     if (d >= bounds.start && d <= bounds.end) return true;
+    if (hasEarlyWindow && d >= earlyStart && d < bounds.start) {
+      if (e.date === earlyClaim.actualPayDate && Number.isFinite(earlyClaimedAtMs) && e.createdAt) {
+        const expCreatedMs = new Date(e.createdAt).getTime();
+        if (Number.isFinite(expCreatedMs)) return expCreatedMs >= earlyClaimedAtMs;
+      }
+      return true;
+    }
     if (label && e.periodLabel === label) return true;
     if (e.year != null && e.month != null && e.year === year && e.month === month) {
       if (payrollType !== 'bimonthly') return true;

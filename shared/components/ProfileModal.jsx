@@ -164,7 +164,7 @@ export default function ProfileModal({
       } catch {
         // ignore storage errors
       }
-      window.location.reload();
+      window.location.replace('/');
     } catch (err) {
       clearResetTimers();
       setResetProgress(null);

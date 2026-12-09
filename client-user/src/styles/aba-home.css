@@ -73,10 +73,17 @@
 }
 
 .mobile-subpage-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 14px;
+  padding: 8px 0 10px;
+  margin-bottom: 10px;
+  background: linear-gradient(180deg, rgba(10, 15, 28, 0.92) 70%, rgba(10, 15, 28, 0));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .mobile-subpage-back {
