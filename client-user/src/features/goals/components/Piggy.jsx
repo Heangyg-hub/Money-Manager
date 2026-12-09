@@ -15,6 +15,7 @@ const FRESNEL_VERTEX = `
 
 const FRESNEL_FRAGMENT = `
   uniform float uGlow;
+  uniform float uSolidMix;
   varying vec3 vNormalW;
   varying vec3 vViewDirW;
   void main() {
@@ -22,12 +23,17 @@ const FRESNEL_FRAGMENT = `
     vec3 v = normalize(vViewDirW);
     float ndotv = abs(dot(n, v));
     float fresnel = pow(1.0 - clamp(ndotv, 0.0, 1.0), 2.4);
-    vec3 halfDir = normalize(v + normalize(vec3(0.35, 0.85, 0.55)));
+    vec3 lightDir = normalize(vec3(0.35, 0.85, 0.55));
+    vec3 halfDir = normalize(v + lightDir);
     float spec = pow(max(dot(n, halfDir), 0.0), 42.0) * 0.42;
     vec3 pink = vec3(0.92, 0.34, 0.62);
     vec3 rimPink = vec3(0.96, 0.62, 0.82);
-    vec3 col = mix(pink, rimPink, fresnel * 0.7) + vec3(spec) + vec3(0.35, 0.25, 0.05) * uGlow;
-    float alpha = clamp(0.14 + fresnel * 0.48 + spec * 0.3 + uGlow * 0.25, 0.0, 0.92);
+    vec3 xrayCol = mix(pink, rimPink, fresnel * 0.7) + vec3(spec) + vec3(0.35, 0.25, 0.05) * uGlow;
+    float diffuse = 0.45 + 0.55 * max(dot(n, lightDir), 0.0);
+    vec3 solidCol = pink * diffuse + vec3(spec * 0.65) + vec3(0.35, 0.25, 0.05) * uGlow;
+    vec3 col = mix(xrayCol, solidCol, uSolidMix);
+    float xrayAlpha = clamp(0.14 + fresnel * 0.48 + spec * 0.3 + uGlow * 0.25, 0.0, 0.92);
+    float alpha = mix(xrayAlpha, 1.0, uSolidMix);
     gl_FragColor = vec4(col, alpha);
   }
 `;
@@ -68,11 +74,22 @@ export default function Piggy({
   const lastSquashRef = useRef(squashSignal);
   const lastHopRef = useRef(hopSignal);
   const lastGlowRef = useRef(glowSignal);
+  const isFrontSolidRef = useRef(viewMode === 'solid');
+
+  const frontVecs = useMemo(
+    () => ({
+      worldQuat: new THREE.Quaternion(),
+      worldPos: new THREE.Vector3(),
+      frontDir: new THREE.Vector3(),
+      toCam: new THREE.Vector3(),
+    }),
+    []
+  );
 
   const xrayMaterial = useMemo(
     () =>
       new THREE.ShaderMaterial({
-        uniforms: { uGlow: { value: 0 } },
+        uniforms: { uGlow: { value: 0 }, uSolidMix: { value: 0 } },
         vertexShader: FRESNEL_VERTEX,
         fragmentShader: FRESNEL_FRAGMENT,
         transparent: true,
@@ -202,6 +219,29 @@ export default function Piggy({
         base * (1 - sq),
         base * (1 + sq * 0.65)
       );
+
+      // Show full solid pig (no x-ray) when viewing the front face side
+      rootRef.current.getWorldQuaternion(frontVecs.worldQuat);
+      frontVecs.frontDir.set(1, 0, 0).applyQuaternion(frontVecs.worldQuat).normalize();
+      rootRef.current.getWorldPosition(frontVecs.worldPos);
+      frontVecs.toCam.subVectors(state.camera.position, frontVecs.worldPos).normalize();
+      const frontDot = frontVecs.frontDir.dot(frontVecs.toCam);
+
+      const shouldBeSolid = viewMode === 'solid' || frontDot >= 0.82;
+      xrayMaterial.uniforms.uSolidMix.value =
+        viewMode === 'solid' ? 1 : THREE.MathUtils.smoothstep(frontDot, 0.62, 0.82);
+
+      if (shouldBeSolid !== isFrontSolidRef.current) {
+        isFrontSolidRef.current = shouldBeSolid;
+        const nextMat = shouldBeSolid ? solidMaterial : xrayMaterial;
+        const nextOrder = shouldBeSolid ? 0 : 2;
+        rootRef.current.traverse((obj) => {
+          if (obj.isMesh && obj.userData?.piggyBody) {
+            obj.material = nextMat;
+            obj.renderOrder = nextOrder;
+          }
+        });
+      }
     }
 
     // Ear wiggle
@@ -267,7 +307,12 @@ export default function Piggy({
       {/* Left/Right split groups for crack-open animation */}
       <group ref={leftHalfRef}>
         {/* Main ellipsoid body */}
-        <mesh scale={[1.5, 1.1, 1.1]} material={activeBodyMat} renderOrder={renderOrder}>
+        <mesh
+          scale={[1.5, 1.1, 1.1]}
+          material={activeBodyMat}
+          renderOrder={renderOrder}
+          userData={{ piggyBody: true }}
+        >
           <sphereGeometry args={[1, 36, 28]} />
         </mesh>
 
@@ -278,20 +323,31 @@ export default function Piggy({
           rotation={[0.24, 0, -0.22]}
           material={activeBodyMat}
           renderOrder={renderOrder}
+          userData={{ piggyBody: true }}
         >
           <coneGeometry args={[0.25, 0.46, 20]} />
         </mesh>
 
         {/* Left Legs */}
-        <mesh position={[0.68, -0.96, -0.44]} material={activeBodyMat} renderOrder={renderOrder}>
+        <mesh
+          position={[0.68, -0.96, -0.44]}
+          material={activeBodyMat}
+          renderOrder={renderOrder}
+          userData={{ piggyBody: true }}
+        >
           <cylinderGeometry args={[0.19, 0.17, 0.38, 20]} />
         </mesh>
-        <mesh position={[-0.68, -0.96, -0.44]} material={activeBodyMat} renderOrder={renderOrder}>
+        <mesh
+          position={[-0.68, -0.96, -0.44]}
+          material={activeBodyMat}
+          renderOrder={renderOrder}
+          userData={{ piggyBody: true }}
+        >
           <cylinderGeometry args={[0.19, 0.17, 0.38, 20]} />
         </mesh>
 
         {/* Left Eye (curved happy ^ arch or wide excited when coin near slot) */}
-        <group ref={eyeLeftRef} position={[1.15, 0.34, -0.44]} rotation={[0, Math.PI / 2, 0]}>
+        <group ref={eyeLeftRef} position={[1.32, 0.34, -0.44]} rotation={[0, Math.PI / 2 + 0.45, 0]}>
           {isCoinNearSlot ? (
             <mesh material={darkMaterial}>
               <sphereGeometry args={[0.085, 14, 14]} />
@@ -312,20 +368,31 @@ export default function Piggy({
           rotation={[-0.24, 0, -0.22]}
           material={activeBodyMat}
           renderOrder={renderOrder}
+          userData={{ piggyBody: true }}
         >
           <coneGeometry args={[0.25, 0.46, 20]} />
         </mesh>
 
         {/* Right Legs */}
-        <mesh position={[0.68, -0.96, 0.44]} material={activeBodyMat} renderOrder={renderOrder}>
+        <mesh
+          position={[0.68, -0.96, 0.44]}
+          material={activeBodyMat}
+          renderOrder={renderOrder}
+          userData={{ piggyBody: true }}
+        >
           <cylinderGeometry args={[0.19, 0.17, 0.38, 20]} />
         </mesh>
-        <mesh position={[-0.68, -0.96, 0.44]} material={activeBodyMat} renderOrder={renderOrder}>
+        <mesh
+          position={[-0.68, -0.96, 0.44]}
+          material={activeBodyMat}
+          renderOrder={renderOrder}
+          userData={{ piggyBody: true }}
+        >
           <cylinderGeometry args={[0.19, 0.17, 0.38, 20]} />
         </mesh>
 
         {/* Right Eye (curved happy ^ arch or wide excited when coin near slot) */}
-        <group ref={eyeRightRef} position={[1.15, 0.34, 0.44]} rotation={[0, Math.PI / 2, 0]}>
+        <group ref={eyeRightRef} position={[1.32, 0.34, 0.44]} rotation={[0, Math.PI / 2 - 0.45, 0]}>
           {isCoinNearSlot ? (
             <mesh material={darkMaterial}>
               <sphereGeometry args={[0.085, 14, 14]} />
@@ -343,6 +410,7 @@ export default function Piggy({
           rotation={[0, 0, Math.PI / 2]}
           material={activeBodyMat}
           renderOrder={renderOrder}
+          userData={{ piggyBody: true }}
         >
           <cylinderGeometry args={[0.38, 0.41, 0.26, 28]} />
         </mesh>
@@ -359,12 +427,13 @@ export default function Piggy({
           rotation={[0, Math.PI / 2, 0.3]}
           material={activeBodyMat}
           renderOrder={renderOrder}
+          userData={{ piggyBody: true }}
         >
           <torusGeometry args={[0.2, 0.042, 12, 24, Math.PI * 1.45]} />
         </mesh>
 
         {/* Seated realistic Coin-Slot Collar + Animated Shutter Lid on top */}
-        <group ref={haloRef} position={[0, 1.03, 0]}>
+        <group ref={haloRef} position={[0, 1.09, 0]}>
           {/* Golden oval bezel seated flush into the pig's curved back */}
           <mesh rotation={[Math.PI / 2, 0, 0]} scale={[1.35, 0.55, 0.72]} material={haloMaterial}>
             <torusGeometry args={[0.32, 0.052, 16, 40]} />

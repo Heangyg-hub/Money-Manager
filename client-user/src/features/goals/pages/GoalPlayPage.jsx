@@ -521,7 +521,7 @@ export default function GoalPlayPage({
       </div>
 
       {/* Bottom Controls */}
-      <div className="play-bottom-actions">
+      {/* <div className="play-bottom-actions">
         <button
           type="button"
           className="goals-btn goals-btn-ghost"
@@ -530,7 +530,7 @@ export default function GoalPlayPage({
         >
           🫨 Shake piggy
         </button>
-      </div>
+      </div> */}
 
       {/* Keyboard / Screen-reader accessible alternative to dragging */}
       {visiblePendingCoins.length > 0 && (
