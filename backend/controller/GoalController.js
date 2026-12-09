@@ -2,7 +2,15 @@ const mongoose = require('mongoose');
 const { z } = require('zod');
 const Goal = require('../models/Goal');
 const Deposit = require('../models/Deposit');
-const { computeGoalMetrics, computePlacementUpdate } = require('../utils/goalLogic');
+const User = require('../models/User');
+const { computeGoalMetrics, computePlacementUpdate, getPhnomPenhDateString, getPreviousDayString } = require('../utils/goalLogic');
+const {
+    GOAL_COMPLETION_BONUS_POINTS,
+    evaluateAutoUnlocks,
+    evaluatePointsUnlock,
+    validateGoalThemeSelection,
+    buildThemesCatalogResponse
+} = require('../utils/themeLogic');
 
 const amountSchema = z.number()
     .finite()
@@ -47,6 +55,7 @@ function enrichGoal(goalDoc, counts = { pendingCount: 0, placedCount: 0 }) {
     return {
         ...raw,
         id: raw.id ?? String(raw._id),
+        themeId: raw.themeId || 'classic',
         savedAmount: metrics.savedAmount,
         currentAmount: metrics.savedAmount,
         displaySaved: metrics.displaySaved,
@@ -141,6 +150,7 @@ exports.updateGoal = async (req, res) => {
         if (!filter) return res.status(404).json({ message: 'Goal not found' });
 
         const updateData = { ...req.body };
+        delete updateData.themeId; // Theme changes must go through PATCH /api/goals/:id/theme
         if (updateData.currentAmount !== undefined && updateData.savedAmount === undefined) {
             updateData.savedAmount = updateData.currentAmount;
         }
@@ -272,10 +282,12 @@ exports.placeDeposit = async (req, res) => {
         }
 
         const update = computePlacementUpdate(goal, claimed.amount, now);
+        const justCompleted = goal.status !== 'completed' && update.status === 'completed';
+        const totalPointsAwarded = update.pointsAwarded + (justCompleted ? GOAL_COMPLETION_BONUS_POINTS : 0);
 
         const updatedDeposit = await Deposit.findOneAndUpdate(
             { _id: claimed._id },
-            { $set: { pointsAwarded: update.pointsAwarded } },
+            { $set: { pointsAwarded: totalPointsAwarded } },
             { returnDocument: 'after' }
         );
 
@@ -286,7 +298,7 @@ exports.placeDeposit = async (req, res) => {
                 streak: update.nextStreak,
                 status: update.status
             },
-            $inc: { points: update.pointsAwarded }
+            $inc: { points: totalPointsAwarded }
         };
         if (update.newlyCrossed.length > 0) {
             goalUpdateOps.$addToSet = { milestonesReached: { $each: update.newlyCrossed } };
@@ -298,14 +310,224 @@ exports.placeDeposit = async (req, res) => {
             { returnDocument: 'after' }
         );
 
+        // Sync user-level points, streak, saved money, and evaluate automatic theme unlocks
+        const userDoc = await User.findById(req.user.id);
+        let newlyUnlocked = [];
+        let userPoints = 0;
+
+        if (userDoc) {
+            const today = getPhnomPenhDateString(now);
+            const yesterday = getPreviousDayString(today);
+            const prevUserStreak = userDoc.streak || { current: 0, best: 0, lastPlacedDay: null };
+
+            let nextUserCurrent;
+            if (prevUserStreak.lastPlacedDay === today) {
+                nextUserCurrent = prevUserStreak.current > 0 ? prevUserStreak.current : 1;
+            } else if (prevUserStreak.lastPlacedDay === yesterday) {
+                nextUserCurrent = (prevUserStreak.current || 0) + 1;
+            } else {
+                nextUserCurrent = 1;
+            }
+            const nextUserBest = Math.max(prevUserStreak.best || 0, nextUserCurrent, update.nextStreak.best || 0);
+            const effectiveStreakDays = Math.max(nextUserCurrent, update.nextStreak.current || 0);
+
+            const targetAmount = Number(updatedGoal.targetAmount || 0);
+            const progressPct = targetAmount > 0 ? Math.min(100, (update.newSaved / targetAmount) * 100) : 0;
+
+            newlyUnlocked = evaluateAutoUnlocks({
+                currentUnlocked: userDoc.unlockedThemes || ['classic'],
+                streakDays: effectiveStreakDays,
+                progressPct,
+                goalCompleted: update.status === 'completed'
+            });
+
+            const userUpdateOps = {
+                $set: {
+                    streak: {
+                        current: nextUserCurrent,
+                        best: nextUserBest,
+                        lastPlacedDay: today
+                    }
+                },
+                $inc: {
+                    points: totalPointsAwarded,
+                    totalSavedMoney: Math.round(Number(claimed.amount) * 100) / 100,
+                    ...(justCompleted ? { completedGoalsCount: 1 } : {})
+                }
+            };
+            if (newlyUnlocked.length > 0) {
+                userUpdateOps.$addToSet = { unlockedThemes: { $each: newlyUnlocked } };
+            }
+
+            const updatedUser = await User.findByIdAndUpdate(req.user.id, userUpdateOps, { returnDocument: 'after' });
+            userPoints = updatedUser?.points || 0;
+        }
+
         const countsMap = await getDepositCountsForGoals([updatedGoal._id], req.user.id);
 
         res.json({
             goal: enrichGoal(updatedGoal, countsMap.get(String(updatedGoal._id))),
             deposit: updatedDeposit,
-            pointsAwarded: update.pointsAwarded,
-            milestoneHit: update.milestoneHit
+            pointsAwarded: totalPointsAwarded,
+            milestoneHit: update.milestoneHit,
+            newlyUnlocked,
+            userPoints
         });
+    } catch (err) {
+        res.status(500).json({ message: err.message });
+    }
+};
+
+exports.getThemes = async (req, res) => {
+    try {
+        let userDoc = await User.findById(req.user.id);
+        if (!userDoc) return res.status(404).json({ message: 'User not found' });
+
+        // Sync existing goal progress/points into user record on first load if user hasn't been backfilled yet
+        const goals = await Goal.find({ userId: req.user.id });
+        const maxGoalStreak = goals.reduce((m, g) => Math.max(m, g.streak?.current || 0, g.streak?.best || 0), 0);
+        const maxGoalProgress = goals.reduce((m, g) => {
+            const pct = g.targetAmount > 0 ? Math.min(100, ((g.savedAmount || 0) / g.targetAmount) * 100) : 0;
+            return Math.max(m, pct);
+        }, 0);
+        const anyGoalCompleted = goals.some((g) => g.status === 'completed' || (g.targetAmount > 0 && (g.savedAmount || 0) >= g.targetAmount));
+        const totalGoalPoints = goals.reduce((sum, g) => sum + (g.points || 0), 0);
+
+        const effectiveStreak = Math.max(userDoc.streak?.current || 0, userDoc.streak?.best || 0, maxGoalStreak);
+        const autoUnlocked = evaluateAutoUnlocks({
+            currentUnlocked: userDoc.unlockedThemes || ['classic'],
+            streakDays: effectiveStreak,
+            progressPct: maxGoalProgress,
+            goalCompleted: anyGoalCompleted
+        });
+
+        const needsPointsBackfill = (userDoc.points || 0) === 0 && totalGoalPoints > 0;
+        if (autoUnlocked.length > 0 || needsPointsBackfill) {
+            const ops = {};
+            if (autoUnlocked.length > 0) {
+                ops.$addToSet = { unlockedThemes: { $each: autoUnlocked } };
+            }
+            if (needsPointsBackfill) {
+                ops.$set = { points: totalGoalPoints };
+            }
+            userDoc = await User.findByIdAndUpdate(req.user.id, ops, { returnDocument: 'after' });
+        }
+
+        res.json(
+            buildThemesCatalogResponse({
+                userUnlocked: userDoc.unlockedThemes || ['classic'],
+                userPoints: userDoc.points || 0,
+                userStreak: effectiveStreak
+            })
+        );
+    } catch (err) {
+        res.status(500).json({ message: err.message });
+    }
+};
+
+exports.unlockTheme = async (req, res) => {
+    try {
+        const themeId = String(req.params.id || '').trim();
+        const userDoc = await User.findById(req.user.id);
+        if (!userDoc) return res.status(404).json({ message: 'User not found' });
+
+        const check = evaluatePointsUnlock({
+            themeId,
+            currentUnlocked: userDoc.unlockedThemes || ['classic'],
+            userPoints: userDoc.points || 0
+        });
+
+        if (!check.ok) {
+            return res.status(check.status).json({ message: check.message });
+        }
+
+        if (check.alreadyUnlocked) {
+            return res.json({
+                unlocked: true,
+                alreadyUnlocked: true,
+                themeId,
+                ...buildThemesCatalogResponse({
+                    userUnlocked: userDoc.unlockedThemes || ['classic'],
+                    userPoints: userDoc.points || 0,
+                    userStreak: Math.max(userDoc.streak?.current || 0, userDoc.streak?.best || 0)
+                })
+            });
+        }
+
+        // Atomic spend: only deduct points and add theme if points >= cost and theme not yet unlocked
+        const updatedUser = await User.findOneAndUpdate(
+            {
+                _id: req.user.id,
+                points: { $gte: check.cost },
+                unlockedThemes: { $ne: themeId }
+            },
+            {
+                $inc: { points: -check.cost },
+                $addToSet: { unlockedThemes: themeId }
+            },
+            { returnDocument: 'after' }
+        );
+
+        if (!updatedUser) {
+            // Re-check in case of concurrent idempotent unlock vs insufficient points
+            const latest = await User.findById(req.user.id);
+            if (latest && Array.isArray(latest.unlockedThemes) && latest.unlockedThemes.includes(themeId)) {
+                return res.json({
+                    unlocked: true,
+                    alreadyUnlocked: true,
+                    themeId,
+                    ...buildThemesCatalogResponse({
+                        userUnlocked: latest.unlockedThemes,
+                        userPoints: latest.points || 0,
+                        userStreak: Math.max(latest.streak?.current || 0, latest.streak?.best || 0)
+                    })
+                });
+            }
+            return res.status(400).json({ message: 'Not enough points to unlock this theme' });
+        }
+
+        res.json({
+            unlocked: true,
+            alreadyUnlocked: false,
+            themeId,
+            ...buildThemesCatalogResponse({
+                userUnlocked: updatedUser.unlockedThemes,
+                userPoints: updatedUser.points || 0,
+                userStreak: Math.max(updatedUser.streak?.current || 0, updatedUser.streak?.best || 0)
+            })
+        });
+    } catch (err) {
+        res.status(500).json({ message: err.message });
+    }
+};
+
+exports.updateGoalTheme = async (req, res) => {
+    try {
+        const filter = buildGoalFilter(req.params.id, req.user.id);
+        if (!filter) return res.status(404).json({ message: 'Goal not found' });
+
+        const themeId = String(req.body?.themeId || '').trim();
+        const userDoc = await User.findById(req.user.id);
+        if (!userDoc) return res.status(404).json({ message: 'User not found' });
+
+        const check = validateGoalThemeSelection({
+            themeId,
+            currentUnlocked: userDoc.unlockedThemes || ['classic']
+        });
+
+        if (!check.ok) {
+            return res.status(check.status).json({ message: check.message });
+        }
+
+        const updatedGoal = await Goal.findOneAndUpdate(
+            filter,
+            { $set: { themeId } },
+            { returnDocument: 'after' }
+        );
+        if (!updatedGoal) return res.status(404).json({ message: 'Goal not found' });
+
+        const countsMap = await getDepositCountsForGoals([updatedGoal._id], req.user.id);
+        res.json(enrichGoal(updatedGoal, countsMap.get(String(updatedGoal._id))));
     } catch (err) {
         res.status(500).json({ message: err.message });
     }

@@ -4,6 +4,8 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Physics } from '@react-three/rapier';
 import Piggy from './Piggy';
 import CoinPile from './CoinPile';
+import SnowParticles from './SnowParticles';
+import { getTheme } from '../themes';
 
 const PRESET_TARGETS = {
   side: { yaw: 0, pitch: 0.14 },
@@ -73,6 +75,7 @@ function SparkleBurst({ burstKey, reducedMotion }) {
 }
 
 function SceneRig({
+  themeId,
   viewMode,
   coins,
   autoSpin,
@@ -186,6 +189,7 @@ function SceneRig({
         />
       </Physics>
       <Piggy
+        themeId={themeId}
         viewMode={viewMode}
         coinCount={coins.length}
         squashSignal={squashSignal}
@@ -202,6 +206,7 @@ function SceneRig({
 }
 
 export default function PiggyScene({
+  themeId = 'classic',
   viewMode,
   coins,
   autoSpin,
@@ -292,8 +297,11 @@ export default function PiggyScene({
         <directionalLight position={[3, 5, 4]} intensity={0.9} color="#ffffff" />
         <pointLight position={[0, 0, 1.5]} intensity={0.8} distance={8} color="#ec4899" />
 
+        <SnowParticles visible={Boolean(getTheme(themeId).snow)} reducedMotion={reducedMotion} />
+
         <Suspense fallback={null}>
           <SceneRig
+            themeId={themeId}
             viewMode={viewMode}
             coins={coins}
             autoSpin={autoSpin}

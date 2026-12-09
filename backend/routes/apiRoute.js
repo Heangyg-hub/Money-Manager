@@ -81,10 +81,15 @@ router.get('/goals', protect, GoalController.getGoals);
 router.get('/goals/:id', protect, GoalController.getGoalById);
 router.post('/goals', protect, GoalController.addGoal);
 router.put('/goals/:id', protect, GoalController.updateGoal);
+router.patch('/goals/:id/theme', protect, GoalController.updateGoalTheme);
 router.delete('/goals/:id', protect, GoalController.deleteGoal);
 router.post('/goals/:id/deposits', protect, GoalController.createDeposit);
 router.get('/goals/:id/deposits', protect, GoalController.getDeposits);
 router.post('/goals/:id/deposits/:depositId/place', protect, GoalController.placeDeposit);
+
+//piggy bank themes
+router.get('/themes', protect, GoalController.getThemes);
+router.post('/themes/:id/unlock', protect, GoalController.unlockTheme);
 
 //reports
 router.get('/report/periods', protect, PeriodSnapshotController.getPeriods);

@@ -42,6 +42,30 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: true,
   },
+  unlockedThemes: {
+    type: [String],
+    default: ['classic'],
+  },
+  points: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  streak: {
+    current: { type: Number, default: 0 },
+    best: { type: Number, default: 0 },
+    lastPlacedDay: { type: String, default: null },
+  },
+  totalSavedMoney: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  completedGoalsCount: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
 }, { timestamps: true });
 
 // Hash password before save

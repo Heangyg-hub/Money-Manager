@@ -1,6 +1,8 @@
 import React, { useMemo, useRef, useEffect } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { getTheme } from '../themes';
+import PiggyAccessories from './PiggyAccessories';
 
 const FRESNEL_VERTEX = `
   varying vec3 vNormalW;
@@ -16,6 +18,9 @@ const FRESNEL_VERTEX = `
 const FRESNEL_FRAGMENT = `
   uniform float uGlow;
   uniform float uSolidMix;
+  uniform vec3 uGlassDark;
+  uniform vec3 uGlassLight;
+  uniform vec3 uSolidBase;
   varying vec3 vNormalW;
   varying vec3 vViewDirW;
   void main() {
@@ -24,7 +29,7 @@ const FRESNEL_FRAGMENT = `
     vec3 L = normalize(vec3(0.4, 0.8, 0.6));
 
     float d = dot(N, L) * 0.5 + 0.5;
-    vec3 glassCol = mix(vec3(0.62, 0.16, 0.40), vec3(1.0, 0.62, 0.82), d);
+    vec3 glassCol = mix(uGlassDark, uGlassLight, d);
 
     float sp = gl_FrontFacing ? pow(max(dot(reflect(-L, N), V), 0.0), 50.0) : 0.0;
     glassCol = mix(glassCol, vec3(1.0), clamp(sp, 0.0, 1.0));
@@ -33,8 +38,7 @@ const FRESNEL_FRAGMENT = `
     float fresnel = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 2.5);
     float xrayAlpha = clamp(0.12 + fresnel * 0.3 + (1.0 - d) * 0.12 + sp * 0.7 + uGlow * 0.15, 0.0, 1.0);
 
-    vec3 solidBase = vec3(0.941, 0.345, 0.624);
-    vec3 solidCol = solidBase * (0.45 + 0.55 * max(dot(N, L), 0.0)) + vec3(sp * 0.7) + vec3(0.35, 0.25, 0.05) * uGlow;
+    vec3 solidCol = uSolidBase * (0.45 + 0.55 * max(dot(N, L), 0.0)) + vec3(sp * 0.7) + vec3(0.35, 0.25, 0.05) * uGlow;
 
     vec3 col = mix(glassCol, solidCol, uSolidMix);
     float alpha = mix(xrayAlpha, 1.0, uSolidMix);
@@ -43,6 +47,7 @@ const FRESNEL_FRAGMENT = `
 `;
 
 export default function Piggy({
+  themeId = 'classic',
   viewMode = 'xray',
   coinCount = 0,
   squashSignal = 0,
@@ -53,6 +58,11 @@ export default function Piggy({
   cracked = false,
   reducedMotion = false,
 }) {
+  const theme = getTheme(themeId);
+  const initialThemeRef = useRef(theme);
+  const targetDarkRef = useRef(new THREE.Vector3(...theme.glassDark));
+  const targetLightRef = useRef(new THREE.Vector3(...theme.glassLight));
+  const targetSolidRef = useRef(new THREE.Color(theme.solid));
   const rootRef = useRef();
   const leftHalfRef = useRef();
   const rightHalfRef = useRef();
@@ -80,31 +90,54 @@ export default function Piggy({
   const lastGlowRef = useRef(glowSignal);
   const isFrontSolidRef = useRef(viewMode === 'solid');
 
-  const xrayMaterial = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        uniforms: { uGlow: { value: 0 }, uSolidMix: { value: 0 } },
-        vertexShader: FRESNEL_VERTEX,
-        fragmentShader: FRESNEL_FRAGMENT,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        blending: THREE.NormalBlending,
-      }),
-    []
-  );
+  const xrayMaterial = useMemo(() => {
+    const init = initialThemeRef.current;
+    const solidCol = new THREE.Color(init.solid);
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uGlow: { value: 0 },
+        uSolidMix: { value: 0 },
+        uGlassDark: { value: new THREE.Vector3(...init.glassDark) },
+        uGlassLight: { value: new THREE.Vector3(...init.glassLight) },
+        uSolidBase: { value: new THREE.Vector3(solidCol.r, solidCol.g, solidCol.b) },
+      },
+      vertexShader: FRESNEL_VERTEX,
+      fragmentShader: FRESNEL_FRAGMENT,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.NormalBlending,
+    });
+  }, []);
 
   const solidMaterial = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#f0589f'),
+        color: new THREE.Color(initialThemeRef.current.solid),
         roughness: 0.3,
         metalness: 0.05,
-        emissive: new THREE.Color('#ec4899'),
+        emissive: new THREE.Color(initialThemeRef.current.solid),
         emissiveIntensity: 0,
       }),
     []
   );
+
+  useEffect(() => {
+    targetDarkRef.current.set(...theme.glassDark);
+    targetLightRef.current.set(...theme.glassLight);
+    targetSolidRef.current.set(theme.solid);
+    if (reducedMotion) {
+      xrayMaterial.uniforms.uGlassDark.value.copy(targetDarkRef.current);
+      xrayMaterial.uniforms.uGlassLight.value.copy(targetLightRef.current);
+      xrayMaterial.uniforms.uSolidBase.value.set(
+        targetSolidRef.current.r,
+        targetSolidRef.current.g,
+        targetSolidRef.current.b
+      );
+      solidMaterial.color.copy(targetSolidRef.current);
+      solidMaterial.emissive.copy(targetSolidRef.current);
+    }
+  }, [theme, reducedMotion, xrayMaterial, solidMaterial]);
 
   const darkMaterial = useMemo(
     () =>
@@ -196,6 +229,18 @@ export default function Piggy({
     // Solid mode fill scale (+14% max)
     const targetFillScale = viewMode === 'solid' ? 1 + 0.14 * Math.min(1, coinCount / 30) : 1;
     scaleRef.current = THREE.MathUtils.lerp(scaleRef.current, targetFillScale, Math.min(1, dt * 5));
+
+    // Smooth ~400ms color transition between themes (zero per-frame allocations)
+    const colorLerp = reducedMotion ? 1 : Math.min(1, dt * 8.5);
+    xrayMaterial.uniforms.uGlassDark.value.lerp(targetDarkRef.current, colorLerp);
+    xrayMaterial.uniforms.uGlassLight.value.lerp(targetLightRef.current, colorLerp);
+    solidMaterial.color.lerp(targetSolidRef.current, colorLerp);
+    solidMaterial.emissive.lerp(targetSolidRef.current, colorLerp);
+    xrayMaterial.uniforms.uSolidBase.value.set(
+      solidMaterial.color.r,
+      solidMaterial.color.g,
+      solidMaterial.color.b
+    );
 
     // Glow decay
     if (glowRef.current > 0.001) {
@@ -441,6 +486,8 @@ export default function Piggy({
           </mesh>
         </group>
       </group>
+      {/* Theme accessories rendered inside pig group so they rotate & bounce with the pig */}
+      <PiggyAccessories accessories={theme.accessories} />
     </group>
   );
 }

@@ -3,14 +3,18 @@ import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { useGoal } from '../hooks/useGoal';
 import { useDeposits, usePlaceDeposit } from '../hooks/useDeposits';
+import { useThemes, useUnlockTheme, useSetGoalTheme } from '../hooks/useThemes';
+import { getTheme, THEMES } from '../themes';
 import PiggyScene from '../components/PiggyScene';
 import CoinTray from '../components/CoinTray';
 import ViewControls from '../components/ViewControls';
+import ThemePicker from '../components/ThemePicker';
 import {
   playCoinSound,
   playOinkSound,
   playRattleSound,
   playMilestoneSound,
+  playJingleBellsSound,
 } from '../lib/audio';
 
 class WebGLErrorBoundary extends React.Component {
@@ -78,6 +82,27 @@ export default function GoalPlayPage({
     isFetched: placedFetched,
   } = useDeposits(goalId, { placed: true, limit: 60 });
   const placeDeposit = usePlaceDeposit(goalId);
+  const { data: themesData } = useThemes();
+  const unlockThemeMutation = useUnlockTheme();
+  const setGoalThemeMutation = useSetGoalTheme(goalId);
+
+  const [optimisticThemeId, setOptimisticThemeId] = useState(null);
+  const [previewThemeId, setPreviewThemeId] = useState(null);
+  const [themeUnlockToast, setThemeUnlockToast] = useState(null);
+  const previewTimerRef = useRef(null);
+
+  useEffect(() => {
+    setOptimisticThemeId(null);
+    setPreviewThemeId(null);
+    if (previewTimerRef.current) {
+      clearTimeout(previewTimerRef.current);
+      previewTimerRef.current = null;
+    }
+  }, [goalId]);
+
+  useEffect(() => () => {
+    if (previewTimerRef.current) clearTimeout(previewTimerRef.current);
+  }, []);
 
   const reducedMotion = usePrefersReducedMotion();
   const [webglFailed, setWebglFailed] = useState(() => !checkWebGLSupport());
@@ -231,8 +256,75 @@ export default function GoalPlayPage({
           setGoalReachedModal(true);
         }
       }
+
+      if (Array.isArray(result?.newlyUnlocked) && result.newlyUnlocked.length > 0) {
+        const firstId = result.newlyUnlocked[0];
+        const unlockedTheme = THEMES[firstId];
+        if (unlockedTheme) {
+          setSparkleKey((k) => k + 1);
+          setGlowSignal((g) => g + 1);
+          setThemeUnlockToast({
+            themeId: firstId,
+            label: `Unlocked ${unlockedTheme.emoji} ${unlockedTheme.name} theme!`,
+          });
+          setTimeout(() => {
+            setThemeUnlockToast((cur) => (cur?.themeId === firstId ? null : cur));
+          }, 7000);
+        }
+      }
     },
     [reducedMotion, symbol]
+  );
+
+  const playThemeSwitchFeedback = useCallback((themeId) => {
+    if (themeId === 'santa' || themeId === 'globe') {
+      playJingleBellsSound();
+    } else {
+      playOinkSound();
+    }
+    setHopSignal((h) => h + 1);
+    setGlowSignal((g) => g + 1);
+  }, []);
+
+  const handleSelectTheme = useCallback(
+    (themeId) => {
+      if (previewTimerRef.current) {
+        clearTimeout(previewTimerRef.current);
+        previewTimerRef.current = null;
+      }
+      setPreviewThemeId(null);
+      setOptimisticThemeId(themeId);
+      playThemeSwitchFeedback(themeId);
+      setGoalThemeMutation.mutate(themeId, {
+        onError: (err) => {
+          setOptimisticThemeId(null);
+          pushNotification?.(err.message || 'Could not change theme', 'error');
+        },
+      });
+    },
+    [playThemeSwitchFeedback, setGoalThemeMutation, pushNotification]
+  );
+
+  const handlePreviewTheme = useCallback(
+    (themeId) => {
+      if (previewTimerRef.current) clearTimeout(previewTimerRef.current);
+      setPreviewThemeId(themeId);
+      playThemeSwitchFeedback(themeId);
+      previewTimerRef.current = setTimeout(() => {
+        setPreviewThemeId(null);
+        previewTimerRef.current = null;
+      }, 5000);
+    },
+    [playThemeSwitchFeedback]
+  );
+
+  const handleUnlockThemeWithPoints = useCallback(
+    async (themeId) => {
+      await unlockThemeMutation.mutateAsync(themeId);
+      setSparkleKey((k) => k + 1);
+      handleSelectTheme(themeId);
+    },
+    [unlockThemeMutation, handleSelectTheme]
   );
 
   const handleAcceptCoin = useCallback(
@@ -407,6 +499,10 @@ export default function GoalPlayPage({
     </div>
   );
 
+  const savedThemeId = optimisticThemeId || goal?.themeId || 'classic';
+  const effectiveThemeId = previewThemeId || savedThemeId;
+  const activeTheme = getTheme(effectiveThemeId);
+
   return (
     <div className="play-page goals-shell">
       {/* HUD */}
@@ -461,10 +557,20 @@ export default function GoalPlayPage({
       </AnimatePresence>
 
       {/* 3D Stage */}
-      <div ref={stageRef} className={`play-stage ${isFullscreen ? 'is-fullscreen' : ''}`}>
+      <div
+        ref={stageRef}
+        className={`play-stage ${isFullscreen ? 'is-fullscreen' : ''}`}
+        style={{ background: activeTheme.bg }}
+      >
         <div className="play-stage-label">
           {totalInsideCount} {totalInsideCount === 1 ? 'coin' : 'coins'} inside
         </div>
+
+        {previewThemeId && (
+          <div className="play-preview-badge" role="status" aria-live="polite">
+            👀 Preview · {activeTheme.name}
+          </div>
+        )}
 
         <ViewControls
           viewMode={viewMode}
@@ -507,6 +613,7 @@ export default function GoalPlayPage({
         ) : (
           <WebGLErrorBoundary fallback={webglFallbackCard}>
             <PiggyScene
+              themeId={effectiveThemeId}
               viewMode={viewMode}
               coins={simCoins}
               autoSpin={autoSpin}
@@ -539,6 +646,41 @@ export default function GoalPlayPage({
           onDragStateChange={(active, nearSlot) => setDragIndicator({ active, nearSlot })}
         />
       </div>
+
+      {/* Theme Picker */}
+      <ThemePicker
+        activeThemeId={savedThemeId}
+        previewThemeId={previewThemeId}
+        unlockedThemes={themesData?.unlockedThemes || ['classic']}
+        userPoints={themesData?.points ?? points}
+        userStreak={Math.max(themesData?.streak || 0, streakDays)}
+        goalProgressPct={progressPct}
+        goalSaved={savedDisplay}
+        goalTarget={Number(activeGoal?.targetAmount || 0)}
+        currencySymbol={symbol}
+        isUnlocking={unlockThemeMutation.isPending}
+        onSelectTheme={handleSelectTheme}
+        onPreviewTheme={handlePreviewTheme}
+        onUnlockWithPoints={handleUnlockThemeWithPoints}
+      />
+
+      {/* Newly Unlocked Theme Toast */}
+      {themeUnlockToast && (
+        <div className="goals-toast" role="status" aria-live="polite">
+          <span>🎉 {themeUnlockToast.label}</span>
+          <button
+            type="button"
+            className="goals-toast-link"
+            onClick={() => {
+              const id = themeUnlockToast.themeId;
+              setThemeUnlockToast(null);
+              handleSelectTheme(id);
+            }}
+          >
+            Wear now
+          </button>
+        </div>
+      )}
 
       {/* Bottom Controls */}
       {/* <div className="play-bottom-actions">

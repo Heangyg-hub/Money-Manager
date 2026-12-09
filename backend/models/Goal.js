@@ -24,6 +24,7 @@ const GoalSchema = new mongoose.Schema({
     },
     icon: { type: String, default: '🎯' },
     currency: { type: String, default: 'USD' },
+    themeId: { type: String, default: 'classic' },
     targetDate: { type: String },
     image: { type: String }
 }, { timestamps: true });

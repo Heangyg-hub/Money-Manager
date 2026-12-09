@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { goalKeys } from './useGoal';
+import { themeKeys } from './useThemes';
 
 export const depositKeys = {
   list: (goalId, placed, limit) => ['goals', String(goalId), 'deposits', { placed, limit }],
@@ -65,6 +66,7 @@ export function usePlaceDeposit(goalId) {
       }
       qc.invalidateQueries({ queryKey: goalKeys.all });
       qc.invalidateQueries({ queryKey: depositKeys.allForGoal(goalId) });
+      qc.invalidateQueries({ queryKey: themeKeys.catalog });
     },
   });
 }
