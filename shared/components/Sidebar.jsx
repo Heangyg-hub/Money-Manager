@@ -29,6 +29,7 @@ export default function Sidebar({
   setActiveView,
   user: userProp,
   onLogout,
+  onResetAccount,
   items = DEFAULT_USER_ITEMS,
   renderExtra,
   renderProfileSettings,
@@ -122,6 +123,7 @@ export default function Sidebar({
               onRefresh={refreshUser}
               renderSettings={renderProfileSettings}
               onLogout={hideMobileBottomNav ? onLogout : undefined}
+              onResetAccount={onResetAccount}
             />
 
             <button

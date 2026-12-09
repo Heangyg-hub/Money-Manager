@@ -1,4 +1,5 @@
 const UserPayrollState = require('../models/UserPayrollState');
+const HistoryClaimSalary = require('../models/HistoryClaimSalary');
 const SalaryInfo = require('../models/SalaryInfo');
 const { rebuildSnapshot } = require('./PeriodSnapshotController');
 const {
@@ -21,13 +22,98 @@ function paycheckAmount(monthlySalary, payrollType) {
     return payrollType === 'bimonthly' ? monthly / 2 : monthly;
 }
 
+function resolveClaimedAmount(rawAmount, defaultPaycheck) {
+    const expected = Math.round((Number(defaultPaycheck) || 0) * 100) / 100;
+    if (rawAmount === undefined || rawAmount === null || rawAmount === '') {
+        return { amount: expected, expectedAmount: expected, isCustomAmount: false };
+    }
+    const parsed = Number(rawAmount);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+        return { error: 'Please enter a valid salary amount greater than 0.' };
+    }
+    const amount = Math.round(parsed * 100) / 100;
+    const isCustomAmount = Math.abs(amount - expected) > 0.005;
+    return { amount, expectedAmount: expected, isCustomAmount };
+}
+
+/** One-time lazy migration of any legacy embedded UserPayrollState.claimHistory items into history_claim_salary. */
+async function migrateLegacyClaimHistory(userId, stateDoc) {
+    const raw = stateDoc?.toObject ? stateDoc.toObject() : stateDoc;
+    const legacy = Array.isArray(raw?.claimHistory) ? raw.claimHistory : [];
+    if (legacy.length === 0) return;
+
+    for (const item of legacy) {
+        if (!item?.periodKey) continue;
+        await HistoryClaimSalary.findOneAndUpdate(
+            { userId, periodKey: item.periodKey },
+            {
+                $setOnInsert: {
+                    userId,
+                    periodKey: item.periodKey,
+                    periodLabel: item.periodLabel || '',
+                    amount: Number(item.amount || 0),
+                    symbol: item.symbol || '$',
+                    currency: item.currency || 'USD',
+                    actualPayDate: item.actualPayDate || '',
+                    claimType: item.claimType || 'on_time',
+                    claimedAt: item.claimedAt || new Date(),
+                },
+            },
+            { upsert: true },
+        );
+    }
+
+    await UserPayrollState.updateOne(
+        { userId },
+        { $unset: { claimHistory: '' } },
+        { strict: false },
+    );
+}
+
+async function recordClaimHistory({
+    userId,
+    periodKey,
+    periodLabel,
+    amount,
+    expectedAmount,
+    isCustomAmount,
+    note,
+    symbol,
+    currency,
+    actualPayDate,
+    claimType,
+    claimedAt,
+}) {
+    return HistoryClaimSalary.findOneAndUpdate(
+        { userId, periodKey },
+        {
+            $set: {
+                periodLabel,
+                amount,
+                expectedAmount: expectedAmount ?? amount,
+                isCustomAmount: Boolean(isCustomAmount),
+                note: note || '',
+                symbol,
+                currency,
+                actualPayDate,
+                claimType,
+                claimedAt,
+            },
+        },
+        { upsert: true, returnDocument: 'after' },
+    );
+}
+
 /** GET /api/payroll/claim-status */
 exports.getClaimStatus = async (req, res) => {
     try {
         const salaryInfo = await getSalaryForUser(req.user.id);
         const payrollType = salaryInfo.payrollType || 'monthly';
         const payDays = { payDay1: salaryInfo.payDay1, payDay2: salaryInfo.payDay2 };
-        const state = await UserPayrollState.findOne({ userId: req.user.id });
+        const state = await UserPayrollState.findOne({ userId: req.user.id }).lean();
+        if (Array.isArray(state?.claimHistory) && state.claimHistory.length > 0) {
+            await migrateLegacyClaimHistory(req.user.id, state);
+        }
         const lastClaimedPeriodKey = state?.lastClaimedPeriodKey || '';
 
         const viewYear = req.query.viewYear != null ? Number(req.query.viewYear) : null;
@@ -49,9 +135,10 @@ exports.getClaimStatus = async (req, res) => {
         });
         const paycheck = paycheckAmount(salaryInfo.salary, payrollType);
 
-        const claimHistory = Array.isArray(state?.claimHistory)
-            ? [...state.claimHistory].reverse()
-            : [];
+        const claimHistory = await HistoryClaimSalary.find({ userId: req.user.id })
+            .sort({ claimedAt: -1 })
+            .limit(100)
+            .lean();
 
         res.json({
             ...meta,
@@ -81,10 +168,20 @@ exports.claimSalary = async (req, res) => {
         const today = resolveTodayDate(req.body.today);
         const todayKey = toCalendarDateKey(today);
         const active = getActivePayPeriod(payrollType, today, payDays);
-        const paycheck = paycheckAmount(salaryInfo.salary, payrollType);
+        const defaultPaycheck = paycheckAmount(salaryInfo.salary, payrollType);
+        const resolved = resolveClaimedAmount(req.body?.amount, defaultPaycheck);
+        if (resolved.error) {
+            return res.status(400).json({ message: resolved.error });
+        }
+        const paycheck = resolved.amount;
+        const { expectedAmount, isCustomAmount } = resolved;
+        const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 120) : '';
         const isEarlyRequest = Boolean(req.body?.early);
 
-        const state = await UserPayrollState.findOne({ userId: req.user.id });
+        const state = await UserPayrollState.findOne({ userId: req.user.id }).lean();
+        if (Array.isArray(state?.claimHistory) && state.claimHistory.length > 0) {
+            await migrateLegacyClaimHistory(req.user.id, state);
+        }
         const lastClaimedPeriodKey = state?.lastClaimedPeriodKey || '';
         const claimMeta = periodMetaForDate(payrollType, lastClaimedPeriodKey, today, active.periodKey, payDays, {
             earlyClaimedForPeriodKey: state?.earlyClaimedForPeriodKey || '',
@@ -129,24 +226,24 @@ exports.claimSalary = async (req, res) => {
                         actualPayDate: todayKey,
                         delayedPeriodKey: '',
                     },
-                    $push: {
-                        claimHistory: {
-                            $each: [{
-                                periodKey: target.periodKey,
-                                periodLabel: target.periodLabel,
-                                amount: paycheck,
-                                symbol: salaryInfo.symbol || '$',
-                                currency: salaryInfo.currency || 'USD',
-                                actualPayDate: todayKey,
-                                claimType: 'early',
-                                claimedAt: now,
-                            }],
-                            $slice: -36,
-                        },
-                    },
                 },
                 { upsert: true, returnDocument: 'after' },
             );
+
+            await recordClaimHistory({
+                userId: req.user.id,
+                periodKey: target.periodKey,
+                periodLabel: target.periodLabel,
+                amount: paycheck,
+                expectedAmount,
+                isCustomAmount,
+                note,
+                symbol: salaryInfo.symbol || '$',
+                currency: salaryInfo.currency || 'USD',
+                actualPayDate: todayKey,
+                claimType: 'early',
+                claimedAt: now,
+            });
 
             return res.json({
                 message: `Early salary claimed — ${target.periodLabel} started today`,
@@ -159,6 +256,9 @@ exports.claimSalary = async (req, res) => {
                 activePeriod: target,
                 archivedPeriodKey: active.periodKey,
                 paycheck,
+                expectedPaycheck: expectedAmount,
+                isCustomAmount,
+                note,
                 symbol: salaryInfo.symbol || '$',
                 periodLabel: target.periodLabel,
             });
@@ -207,24 +307,24 @@ exports.claimSalary = async (req, res) => {
                     actualPayDate: todayKey,
                     delayedPeriodKey: '',
                 },
-                $push: {
-                    claimHistory: {
-                        $each: [{
-                            periodKey: active.periodKey,
-                            periodLabel,
-                            amount: paycheck,
-                            symbol: salaryInfo.symbol || '$',
-                            currency: salaryInfo.currency || 'USD',
-                            actualPayDate: todayKey,
-                            claimType,
-                            claimedAt: now,
-                        }],
-                        $slice: -36,
-                    },
-                },
             },
             { upsert: true, returnDocument: 'after' },
         );
+
+        await recordClaimHistory({
+            userId: req.user.id,
+            periodKey: active.periodKey,
+            periodLabel,
+            amount: paycheck,
+            expectedAmount,
+            isCustomAmount,
+            note,
+            symbol: salaryInfo.symbol || '$',
+            currency: salaryInfo.currency || 'USD',
+            actualPayDate: todayKey,
+            claimType,
+            claimedAt: now,
+        });
 
         res.json({
             message: wasDelayed
@@ -238,6 +338,9 @@ exports.claimSalary = async (req, res) => {
             activePeriod: active,
             archivedPeriodKey: viewedPeriodKey !== active.periodKey ? viewedPeriodKey : null,
             paycheck,
+            expectedPaycheck: expectedAmount,
+            isCustomAmount,
+            note,
             symbol: salaryInfo.symbol || '$',
             periodLabel,
         });
@@ -255,7 +358,10 @@ exports.markSalaryDelayed = async (req, res) => {
         const today = resolveTodayDate(req.body?.today);
         const active = getActivePayPeriod(payrollType, today, payDays);
 
-        const state = await UserPayrollState.findOne({ userId: req.user.id });
+        const state = await UserPayrollState.findOne({ userId: req.user.id }).lean();
+        if (Array.isArray(state?.claimHistory) && state.claimHistory.length > 0) {
+            await migrateLegacyClaimHistory(req.user.id, state);
+        }
         const lastClaimedPeriodKey = state?.lastClaimedPeriodKey || '';
         const claimMeta = periodMetaForDate(payrollType, lastClaimedPeriodKey, today, active.periodKey, payDays, {
             earlyClaimedForPeriodKey: state?.earlyClaimedForPeriodKey || '',

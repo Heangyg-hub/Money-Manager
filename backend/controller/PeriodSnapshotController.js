@@ -1,6 +1,7 @@
 const PeriodSnapshot = require('../models/PeriodSnapshot');
 const Expense = require('../models/Expense');
 const SalaryInfo = require('../models/SalaryInfo');
+const HistoryClaimSalary = require('../models/HistoryClaimSalary');
 const { getPeriodBounds, periodLabelFor } = require('../utils/payPeriod');
 
 function expensesInRange(expenses, periodStart, periodEnd) {
@@ -71,10 +72,14 @@ async function rebuildSnapshot(periodKey, userId) {
         const totalSpent = needsSpent + wantsSpent + savingsSpent;
 
         const existing = await PeriodSnapshot.findOne({ periodKey, userId });
+        const claimed = await HistoryClaimSalary.findOne({ periodKey, userId }).lean();
+        const claimedAmount = Number(claimed?.amount) || 0;
         const salary =
-            existing?.salary > 0 && paycheckForPeriod <= 0
-                ? existing.salary
-                : paycheckForPeriod;
+            claimedAmount > 0
+                ? claimedAmount
+                : existing?.salary > 0 && paycheckForPeriod <= 0
+                    ? existing.salary
+                    : paycheckForPeriod;
 
         await PeriodSnapshot.findOneAndUpdate(
             { periodKey, userId },

@@ -51,6 +51,10 @@ export default function ClaimSalaryButton({
   const [claiming, setClaiming] = useState(false);
   const [delaying, setDelaying] = useState(false);
   const [open, setOpen] = useState(false);
+  const [confirmMode, setConfirmMode] = useState(null); // null | 'normal' | 'early'
+  const [customAmount, setCustomAmount] = useState('');
+  const [claimNote, setClaimNote] = useState('');
+  const [amountError, setAmountError] = useState('');
   const [notifPerm, setNotifPerm] = useState(() => getNotificationPermission());
   const [alertsOn, setAlertsOn] = useState(() => isPaydayAlertsEnabled());
   const wrapRef = useRef(null);
@@ -115,15 +119,29 @@ export default function ClaimSalaryButton({
     return () => clearInterval(id);
   }, [fetchStatus]);
 
+  const closePanel = useCallback(() => {
+    setOpen(false);
+    setConfirmMode(null);
+    setClaimNote('');
+    setAmountError('');
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     function onDocClick(e) {
       if (wrapRef.current && !wrapRef.current.contains(e.target)) {
-        setOpen(false);
+        closePanel();
       }
     }
     function onKey(e) {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        if (confirmMode) {
+          setConfirmMode(null);
+          setAmountError('');
+        } else {
+          closePanel();
+        }
+      }
     }
     document.addEventListener('mousedown', onDocClick);
     document.addEventListener('keydown', onKey);
@@ -131,21 +149,37 @@ export default function ClaimSalaryButton({
       document.removeEventListener('mousedown', onDocClick);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, confirmMode, closePanel]);
 
-  async function handleClaim({ early = false } = {}) {
+  function openConfirmStep(mode) {
+    const defaultVal = Number(status?.paycheck) || 0;
+    setConfirmMode(mode);
+    setCustomAmount(defaultVal > 0 ? String(defaultVal) : '');
+    setClaimNote('');
+    setAmountError('');
+  }
+
+  function closeConfirmStep() {
+    setConfirmMode(null);
+    setAmountError('');
+  }
+
+  async function handleClaim({ early = false, amount, note = '' } = {}) {
     setClaiming(true);
     try {
+      const payload = {
+        viewYear,
+        viewMonth,
+        viewBimonthlyPeriod,
+        today: todayLocalKey(),
+        ...(early ? { early: true } : {}),
+        ...(amount !== undefined ? { amount } : {}),
+        ...(note.trim() ? { note: note.trim() } : {}),
+      };
       const res = await fetch('/api/payroll/claim', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          viewYear,
-          viewMonth,
-          viewBimonthlyPeriod,
-          today: todayLocalKey(),
-          ...(early ? { early: true } : {}),
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Claim failed');
@@ -161,6 +195,9 @@ export default function ClaimSalaryButton({
         lastClaimedPeriodKey: data.lastClaimedPeriodKey,
         activePeriod: data.activePeriod || s?.activePeriod,
       }));
+      setConfirmMode(null);
+      setClaimNote('');
+      setAmountError('');
       setOpen(false);
       onClaimed?.(data);
       push?.(
@@ -175,6 +212,21 @@ export default function ClaimSalaryButton({
     } finally {
       setClaiming(false);
     }
+  }
+
+  function handleConfirmSubmit(e) {
+    e.preventDefault();
+    const parsed = Number(customAmount);
+    if (!customAmount.trim() || !Number.isFinite(parsed) || parsed <= 0) {
+      setAmountError('Please enter a valid salary amount greater than 0.');
+      return;
+    }
+    setAmountError('');
+    handleClaim({
+      early: confirmMode === 'early',
+      amount: Math.round(parsed * 100) / 100,
+      note: claimNote,
+    });
   }
 
   async function handleMarkDelayed() {
@@ -241,6 +293,14 @@ export default function ClaimSalaryButton({
   if (loading || !status?.paycheck) return null;
 
   const symbol = status.symbol || '$';
+  const defaultPaycheck = Number(status.paycheck) || 0;
+  const parsedCustomAmount = Number(customAmount);
+  const isCustomAmountValid =
+    customAmount.trim() !== '' && Number.isFinite(parsedCustomAmount) && parsedCustomAmount > 0;
+  const amountDiff = isCustomAmountValid
+    ? Math.round((parsedCustomAmount - defaultPaycheck) * 100) / 100
+    : 0;
+  const isAmountCustomized = isCustomAmountValid && Math.abs(amountDiff) > 0.005;
   const canClaim = status.canClaim;
   const canEarlyClaim = Boolean(status.canEarlyClaim && status.earlyClaimTarget);
   const earlyTarget = status.earlyClaimTarget;
@@ -248,6 +308,8 @@ export default function ClaimSalaryButton({
   const canMarkDelayed = Boolean(status.canMarkDelayed);
   const showBadge = status.showBadge;
   const periodLabel = status.activePeriod?.periodLabel || 'this period';
+  const confirmPeriodLabel =
+    confirmMode === 'early' && earlyTarget ? earlyTarget.periodLabel : periodLabel;
   const noticeType = status.noticeType || 'caught_up';
   const hasPanelContent =
     canClaim ||
@@ -261,7 +323,7 @@ export default function ClaimSalaryButton({
       <button
         type="button"
         className={`payroll-notif-trigger${open ? ' is-open' : ''}${showBadge ? ' has-alert' : ''}`}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => (open ? closePanel() : setOpen(true))}
         title="Notifications"
         id="btn-payroll-notifications"
         aria-label="Notifications"
@@ -276,7 +338,7 @@ export default function ClaimSalaryButton({
         <>
           <div
             className="payroll-notif-mobile-backdrop"
-            onClick={() => setOpen(false)}
+            onClick={closePanel}
             aria-hidden
           />
           <div className="payroll-notif-panel" role="dialog" aria-label="Notifications">
@@ -286,7 +348,7 @@ export default function ClaimSalaryButton({
             <button
               type="button"
               className="payroll-notif-panel-close"
-              onClick={() => setOpen(false)}
+              onClick={closePanel}
               aria-label="Close"
             >
               ×
@@ -294,6 +356,103 @@ export default function ClaimSalaryButton({
           </div>
 
           <div className="payroll-notif-panel-body">
+            {confirmMode ? (
+              <form className="payroll-notif-confirm" onSubmit={handleConfirmSubmit}>
+                <p className="payroll-notif-card-tag">
+                  {confirmMode === 'early' ? '⚡ Confirm Early Salary' : '✓ Confirm Salary'}
+                </p>
+                <p className="payroll-notif-confirm-period">{confirmPeriodLabel}</p>
+
+                <div className="payroll-notif-confirm-default-row">
+                  <span>
+                    Profile default: <strong>{fmtAmount(defaultPaycheck, symbol)}</strong>
+                  </span>
+                  {isAmountCustomized && (
+                    <button
+                      type="button"
+                      className="payroll-notif-reset-btn"
+                      onClick={() => {
+                        setCustomAmount(String(defaultPaycheck));
+                        setAmountError('');
+                      }}
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+
+                <label className="payroll-notif-confirm-label" htmlFor="input-claim-salary-amount">
+                  Actual salary received
+                </label>
+                <div className="payroll-notif-confirm-input-wrap">
+                  <input
+                    id="input-claim-salary-amount"
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    min="0"
+                    className="payroll-notif-confirm-input"
+                    value={customAmount}
+                    onChange={(e) => {
+                      setCustomAmount(e.target.value);
+                      if (amountError) setAmountError('');
+                    }}
+                    placeholder={String(defaultPaycheck)}
+                    autoFocus
+                  />
+                  <span className="payroll-notif-confirm-symbol">{symbol}</span>
+                </div>
+
+                {isAmountCustomized && (
+                  <p
+                    className={`payroll-notif-confirm-diff ${
+                      amountDiff > 0 ? 'is-plus' : 'is-minus'
+                    }`}
+                  >
+                    {amountDiff > 0 ? '+' : '-'}
+                    {fmtAmount(Math.abs(amountDiff), symbol)} vs profile
+                  </p>
+                )}
+
+                {amountError && <p className="payroll-notif-confirm-err">{amountError}</p>}
+
+                <input
+                  id="input-claim-salary-note"
+                  type="text"
+                  maxLength={120}
+                  className="payroll-notif-confirm-note"
+                  value={claimNote}
+                  onChange={(e) => setClaimNote(e.target.value)}
+                  placeholder="Optional note (e.g. OT, bonus, deduction)"
+                />
+
+                <p className="payroll-notif-confirm-hint">
+                  Only applies to this paycheck — your profile salary stays unchanged.
+                </p>
+
+                <div className="payroll-notif-card-actions">
+                  <button
+                    type="submit"
+                    className="payroll-notif-claim-btn"
+                    disabled={claiming || !isCustomAmountValid}
+                    id="btn-submit-claim-salary"
+                  >
+                    {claiming
+                      ? 'Claiming…'
+                      : `Confirm & Claim${isCustomAmountValid ? ` ${fmtAmount(parsedCustomAmount, symbol)}` : ''}`}
+                  </button>
+                  <button
+                    type="button"
+                    className="payroll-notif-later-btn"
+                    disabled={claiming}
+                    onClick={closeConfirmStep}
+                  >
+                    Back
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <>
             {canClaim && (
               <article className="payroll-notif-card">
                 <div className="payroll-notif-card-coin" aria-hidden>
@@ -335,7 +494,7 @@ export default function ClaimSalaryButton({
                       type="button"
                       className="payroll-notif-claim-btn"
                       disabled={claiming || delaying}
-                      onClick={() => handleClaim({ early: false })}
+                      onClick={() => openConfirmStep('normal')}
                       id="btn-confirm-claim-salary"
                     >
                       {claiming
@@ -357,7 +516,7 @@ export default function ClaimSalaryButton({
                         type="button"
                         className="payroll-notif-later-btn"
                         disabled={claiming || delaying}
-                        onClick={() => setOpen(false)}
+                        onClick={closePanel}
                       >
                         Close
                       </button>
@@ -389,7 +548,7 @@ export default function ClaimSalaryButton({
                         type="button"
                         className="payroll-notif-claim-btn"
                         disabled={claiming}
-                        onClick={() => handleClaim({ early: true })}
+                        onClick={() => openConfirmStep('early')}
                         id="btn-early-claim-salary"
                       >
                         {claiming
@@ -418,6 +577,8 @@ export default function ClaimSalaryButton({
                   )}
                 </p>
               </div>
+            )}
+              </>
             )}
 
             {isBrowserNotificationSupported() && (

@@ -138,6 +138,12 @@ export default function QrNotificationsModal({
           : c.claimType === "delayed"
             ? "⏳ Paid Late (Delayed)"
             : "✓ On Time";
+      const noteParts = [
+        typeTag,
+        c.actualPayDate || "",
+        c.isCustomAmount ? "Custom amount" : "",
+        c.note || "",
+      ].filter(Boolean);
       return {
         id: `salary-${c.periodKey || idx}-${c.claimedAt || c.actualPayDate || idx}`,
         direction: "received",
@@ -145,7 +151,7 @@ export default function QrNotificationsModal({
         amount: Number(c.amount || 0),
         itemSymbol: c.symbol || symbol,
         walletCategory: "salary",
-        note: `${typeTag}${c.actualPayDate ? ` · ${c.actualPayDate}` : ""}`,
+        note: noteParts.join(" · "),
         date: c.actualPayDate || c.claimedAt,
         createdAt: c.claimedAt || c.actualPayDate,
         seen: true,

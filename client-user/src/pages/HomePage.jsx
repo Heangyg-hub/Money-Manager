@@ -60,6 +60,7 @@ import {
 } from "../utils/exchangeRateCache";
 import { APP_LOGO } from "@shared/constants/branding";
 import {
+  buildPeriodKey,
   filterExpensesForPeriod,
   getActivePayPeriod,
   getPeriodBounds,
@@ -799,10 +800,22 @@ export default function HomePage() {
   ]);
 
   const paycheck = isBimonthly ? monthlySalary / 2 : monthlySalary;
+  const currentBudgetPeriodKey = buildPeriodKey(
+    budgetYear,
+    budgetMonth,
+    salaryInfo.payrollType || "monthly",
+    budgetBimonthly,
+  );
+  const claimedSalaryRecord = (payrollGate?.claimHistory || []).find(
+    (c) => c.periodKey === currentBudgetPeriodKey && Number(c.amount) > 0,
+  );
+  const effectivePaycheck = claimedSalaryRecord
+    ? Number(claimedSalaryRecord.amount)
+    : paycheck;
 
   let periodInfo = null;
   let periodExpenses = [];
-  let salary = paycheck;
+  let salary = effectivePaycheck;
   let daysLeft = 0;
 
   if (isBimonthly) {
@@ -1187,28 +1200,16 @@ export default function HomePage() {
     }
   }
 
-  /* reset data */
+  /* reset data (invoked after styled confirmation sheet in ProfileModal) */
   async function handleResetData() {
-    const confirmed = window.confirm(
-      "Are you sure you want to reset all your data? This will permanently delete all your expenses, currency bank entries, saving goals, period snapshots, and salary settings. This action cannot be undone."
-    );
-    if (!confirmed) return;
-
-    try {
-      const res = await fetch("/api/auth/reset-data", {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.message || "Failed to reset data");
-      }
-      push("All your data has been reset successfully. Starting from zero!", "success");
-      setTimeout(() => {
-        window.location.reload();
-      }, 1500);
-    } catch (err) {
-      push(err.message, "error");
+    const res = await fetch("/api/auth/reset-data", {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.message || "Failed to reset data");
     }
+    return res.json();
   }
 
   /* edit */
@@ -1550,6 +1551,7 @@ export default function HomePage() {
         setActiveView={setActiveView}
         user={user}
         onLogout={logout}
+        onResetAccount={handleResetData}
         hideMobileBottomNav
         renderExtra={(collapsed) => <SidebarStorage collapsed={collapsed} />}
         renderProfileSettings={renderBudgetSettings}
@@ -2175,6 +2177,7 @@ export default function HomePage() {
               onSave={updateProfile}
               onRefresh={refreshUser}
               onLogout={logout}
+              onResetAccount={handleResetData}
               shakeAction={shakeAction}
               shakeOptions={SHAKE_ACTIONS}
               onChangeShakeAction={setShakeAction}

@@ -230,22 +230,28 @@ const seedAdmin = async (req, res) => {
 const Expense = require('../models/Expense');
 const CurrencyBank = require('../models/CurrencyBank');
 const Goal = require('../models/Goal');
+const Deposit = require('../models/Deposit');
 const PeriodSnapshot = require('../models/PeriodSnapshot');
 const SalaryInfo = require('../models/SalaryInfo');
 const UserPayrollState = require('../models/UserPayrollState');
+const HistoryClaimSalary = require('../models/HistoryClaimSalary');
 
 const resetUserData = async (req, res) => {
   try {
     const userId = req.user.id;
-    
-    // Delete all records of this user
-    await Expense.deleteMany({ userId });
-    await CurrencyBank.deleteMany({ userId });
-    await Goal.deleteMany({ userId });
-    await PeriodSnapshot.deleteMany({ userId });
-    await SalaryInfo.deleteMany({ userId });
-    await UserPayrollState.deleteMany({ userId });
-    
+
+    // Delete all financial records of this user (keep login account & profile intact)
+    await Promise.all([
+      Expense.deleteMany({ userId }),
+      CurrencyBank.deleteMany({ userId }),
+      Goal.deleteMany({ userId }),
+      Deposit.deleteMany({ userId }),
+      PeriodSnapshot.deleteMany({ userId }),
+      SalaryInfo.deleteMany({ userId }),
+      UserPayrollState.deleteMany({ userId }),
+      HistoryClaimSalary.deleteMany({ userId }),
+    ]);
+
     res.json({ message: 'All user data has been reset successfully.' });
   } catch (err) {
     console.error('Reset user data error:', err);

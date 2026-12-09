@@ -29,6 +29,7 @@ export default function ProfileModal({
   onRefresh,
   renderSettings,
   onLogout,
+  onResetAccount,
   inline = false,
   budgetSummary = null,
   shakeAction = 'none',
@@ -87,14 +88,89 @@ export default function ProfileModal({
   } = useSecurity();
   const [downloadingTheme, setDownloadingTheme] = useState(null);
   const [convertingTheme, setConvertingTheme] = useState(null);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [resetProgress, setResetProgress] = useState(null);
   const themeTimersRef = useRef([]);
+  const resetTimersRef = useRef([]);
 
   const clearThemeTimers = () => {
     themeTimersRef.current.forEach((id) => clearTimeout(id));
     themeTimersRef.current = [];
   };
 
-  useEffect(() => () => clearThemeTimers(), []);
+  const clearResetTimers = () => {
+    resetTimersRef.current.forEach((id) => clearTimeout(id));
+    resetTimersRef.current = [];
+  };
+
+  useEffect(
+    () => () => {
+      clearThemeTimers();
+      clearResetTimers();
+    },
+    [],
+  );
+
+  const startResetAccount = async () => {
+    if (typeof onResetAccount !== 'function' || resetProgress) return;
+    clearResetTimers();
+    setResetConfirmOpen(false);
+    setError('');
+    setResetProgress({
+      progress: 14,
+      stage: 'Preparing account reset…',
+      done: false,
+    });
+
+    const wait = (ms) =>
+      new Promise((resolve) => {
+        const id = setTimeout(resolve, ms);
+        resetTimersRef.current.push(id);
+      });
+
+    try {
+      await wait(260);
+      setResetProgress({
+        progress: 38,
+        stage: 'Clearing expenses & transactions…',
+        done: false,
+      });
+
+      await onResetAccount();
+
+      setResetProgress({
+        progress: 68,
+        stage: 'Resetting wallets, goals & salary…',
+        done: false,
+      });
+      await wait(340);
+
+      setResetProgress({
+        progress: 90,
+        stage: 'Rebuilding fresh workspace…',
+        done: false,
+      });
+      await wait(340);
+
+      setResetProgress({
+        progress: 100,
+        stage: 'Account reset complete!',
+        done: true,
+      });
+      await wait(600);
+
+      try {
+        localStorage.setItem('activeView', 'dashboard');
+      } catch {
+        // ignore storage errors
+      }
+      window.location.reload();
+    } catch (err) {
+      clearResetTimers();
+      setResetProgress(null);
+      setError(err?.message || 'Failed to reset account. Please try again.');
+    }
+  };
 
   useEffect(() => {
     if (!success) return undefined;
@@ -744,37 +820,56 @@ export default function ProfileModal({
               </div>
             )}
 
-            {typeof onLogout === 'function' && (
+            {(typeof onResetAccount === 'function' || typeof onLogout === 'function') && (
               <div className="profile-logout-section">
-                <button
-                  type="button"
-                  className="profile-logout-btn"
-                  onClick={() => {
-                    if (onClose) onClose();
-                    onLogout();
-                  }}
-                >
-                  {t('logout')}
-                </button>
-                <div className="profile-version-wrap">
+                {typeof onResetAccount === 'function' && (
                   <button
                     type="button"
-                    className="profile-dev-card-btn"
-                    onClick={() => setAboutOpen(true)}
+                    className="profile-reset-btn"
+                    onClick={() => setResetConfirmOpen(true)}
+                    disabled={Boolean(resetProgress)}
+                    id="btn-profile-reset-account"
                   >
-                    <span className="profile-dev-card-left">
-                      <span className="profile-dev-pill-icon" aria-hidden="true">i</span>
-                      <span className="profile-dev-card-text">
-                        <span className="profile-dev-card-title">DEVELOPED BY YOUNG SENGHEANG ©2026</span>
-                        <span className="profile-dev-card-sub">{t('aboutCardSub')}</span>
-                      </span>
-                    </span>
-                    <span className="profile-dev-card-right">
-                      <span className="profile-version-badge">v1.0.0</span>
-                      <span className="profile-list-chevron" aria-hidden="true">›</span>
-                    </span>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                      <path d="M3 3v5h5" />
+                    </svg>
+                    <span>Reset Account</span>
                   </button>
-                </div>
+                )}
+                {typeof onLogout === 'function' && (
+                  <>
+                    <button
+                      type="button"
+                      className="profile-logout-btn"
+                      onClick={() => {
+                        if (onClose) onClose();
+                        onLogout();
+                      }}
+                    >
+                      {t('logout')}
+                    </button>
+                    <div className="profile-version-wrap">
+                      <button
+                        type="button"
+                        className="profile-dev-card-btn"
+                        onClick={() => setAboutOpen(true)}
+                      >
+                        <span className="profile-dev-card-left">
+                          <span className="profile-dev-pill-icon" aria-hidden="true">i</span>
+                          <span className="profile-dev-card-text">
+                            <span className="profile-dev-card-title">DEVELOPED BY YOUNG SENGHEANG ©2026</span>
+                            <span className="profile-dev-card-sub">{t('aboutCardSub')}</span>
+                          </span>
+                        </span>
+                        <span className="profile-dev-card-right">
+                          <span className="profile-version-badge">v1.0.0</span>
+                          <span className="profile-list-chevron" aria-hidden="true">›</span>
+                        </span>
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </>
@@ -955,18 +1050,34 @@ export default function ProfileModal({
               </div>
             )}
 
-            {typeof onLogout === 'function' && (
+            {(typeof onResetAccount === 'function' || typeof onLogout === 'function') && (
               <div className="profile-logout-section">
-                <button
-                  type="button"
-                  className="profile-logout-btn"
-                  onClick={() => {
-                    if (onClose) onClose();
-                    onLogout();
-                  }}
-                >
-                  Logout
-                </button>
+                {typeof onResetAccount === 'function' && (
+                  <button
+                    type="button"
+                    className="profile-reset-btn"
+                    onClick={() => setResetConfirmOpen(true)}
+                    disabled={Boolean(resetProgress)}
+                  >
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                      <path d="M3 3v5h5" />
+                    </svg>
+                    <span>Reset Account</span>
+                  </button>
+                )}
+                {typeof onLogout === 'function' && (
+                  <button
+                    type="button"
+                    className="profile-logout-btn"
+                    onClick={() => {
+                      if (onClose) onClose();
+                      onLogout();
+                    }}
+                  >
+                    Logout
+                  </button>
+                )}
               </div>
             )}
           </>
@@ -1088,14 +1199,33 @@ export default function ProfileModal({
             />,
             document.body,
           )}
+        {resetConfirmOpen &&
+          createPortal(
+            <ResetAccountConfirmSheet
+              onClose={() => setResetConfirmOpen(false)}
+              onConfirm={startResetAccount}
+            />,
+            document.body,
+          )}
+        {resetProgress &&
+          createPortal(<ResetProgressOverlay resetProgress={resetProgress} />, document.body)}
       </>
     );
   }
 
   return createPortal(
-    <ProfileModalOverlay onClose={onClose}>
-      {content}
-    </ProfileModalOverlay>,
+    <>
+      <ProfileModalOverlay onClose={onClose}>
+        {content}
+      </ProfileModalOverlay>
+      {resetConfirmOpen && (
+        <ResetAccountConfirmSheet
+          onClose={() => setResetConfirmOpen(false)}
+          onConfirm={startResetAccount}
+        />
+      )}
+      {resetProgress && <ResetProgressOverlay resetProgress={resetProgress} />}
+    </>,
     document.body,
   );
 }
@@ -2003,6 +2133,119 @@ function PaySoundVoiceSheet({
             </button>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+function ResetAccountConfirmSheet({ onClose, onConfirm }) {
+  const [understood, setUnderstood] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div
+      className="appearance-overlay"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="appearance-sheet reset-account-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Reset Account Confirmation"
+      >
+        <div className="appearance-handle-zone">
+          <div className="appearance-handle" aria-hidden="true" />
+        </div>
+
+        <div className="reset-sheet-hero">
+          <div className="reset-sheet-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+          </div>
+          <h3 className="reset-sheet-title">Reset Account?</h3>
+          <p className="reset-sheet-sub">
+            Start your account completely fresh from zero. The following data will be permanently cleared:
+          </p>
+        </div>
+
+        <ul className="reset-sheet-list">
+          <li>All expenses &amp; spending history</li>
+          <li>Accounts, Life Vault &amp; QR transfer records</li>
+          <li>Saving goals, deposits &amp; period reports</li>
+          <li>Salary settings &amp; paycheck claim history</li>
+        </ul>
+
+        <p className="reset-sheet-safe-note">
+          Your login credentials and profile info will stay intact.
+        </p>
+
+        <label className="reset-sheet-check">
+          <input
+            type="checkbox"
+            checked={understood}
+            onChange={(e) => setUnderstood(e.target.checked)}
+          />
+          <span>I understand this action cannot be undone</span>
+        </label>
+
+        <div className="reset-sheet-actions">
+          <button
+            type="button"
+            className="reset-sheet-cancel-btn"
+            onClick={onClose}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="reset-sheet-confirm-btn"
+            disabled={!understood}
+            onClick={onConfirm}
+            id="btn-confirm-reset-account"
+          >
+            Reset Account
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ResetProgressOverlay({ resetProgress }) {
+  const isDone = Boolean(resetProgress.done);
+  return (
+    <div className="theme-convert-overlay" role="status" aria-live="polite">
+      <div className="theme-convert-card">
+        <div className={`theme-convert-orb theme-convert-orb--reset${isDone ? ' is-done' : ''}`}>
+          {!isDone && <span className="theme-convert-ring theme-convert-ring--reset" />}
+          <span className="theme-convert-icon" aria-hidden="true">
+            {isDone ? '✓' : '🔄'}
+          </span>
+        </div>
+        <h4 className="theme-convert-title">
+          {isDone ? 'Account Ready!' : 'Resetting Account'}
+        </h4>
+        <p className="theme-convert-stage">{resetProgress.stage}</p>
+        <div className="theme-convert-bar-track">
+          <div
+            className={`theme-convert-bar-fill theme-convert-bar-fill--reset${isDone ? ' is-done' : ''}`}
+            style={{ width: `${resetProgress.progress}%` }}
+          />
+        </div>
+        <span className={`theme-convert-pct${isDone ? ' is-done' : ' is-reset'}`}>
+          {resetProgress.progress}%
+        </span>
       </div>
     </div>
   );
