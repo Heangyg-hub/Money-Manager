@@ -286,6 +286,28 @@
   touch-action: none;
 }
 
+.play-stage.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  width: 100vw;
+  height: 100dvh;
+  border-radius: 0;
+  border: none;
+}
+
+.play-stage.is-fullscreen .play-stage-label {
+  top: calc(14px + env(safe-area-inset-top, 0px));
+}
+
+.play-stage.is-fullscreen .play-view-controls {
+  top: calc(12px + env(safe-area-inset-top, 0px));
+}
+
+.play-stage.is-fullscreen .play-tray {
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+
 .play-stage-label {
   position: absolute;
   top: 14px;
@@ -321,9 +343,16 @@
   gap: 2px;
 }
 
+.play-ctrl-top-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .play-ctrl-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   border: 1px solid var(--g-border);
   background: rgba(20, 17, 13, 0.82);
@@ -334,6 +363,10 @@
   border-radius: 999px;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.play-ctrl-icon-btn {
+  padding: 5px 8px;
 }
 
 .play-ctrl-btn.active {

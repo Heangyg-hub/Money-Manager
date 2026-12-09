@@ -5,9 +5,7 @@ import { useFrame } from '@react-three/fiber';
 const FRESNEL_VERTEX = `
   varying vec3 vNormalW;
   varying vec3 vViewDirW;
-  varying vec3 vLocalPos;
   void main() {
-    vLocalPos = position;
     vec4 worldPos = modelMatrix * vec4(position, 1.0);
     vNormalW = normalize(mat3(modelMatrix) * normal);
     vViewDirW = normalize(cameraPosition - worldPos.xyz);
@@ -20,12 +18,7 @@ const FRESNEL_FRAGMENT = `
   uniform float uSolidMix;
   varying vec3 vNormalW;
   varying vec3 vViewDirW;
-  varying vec3 vLocalPos;
   void main() {
-    if (vLocalPos.y > 0.5 && (vLocalPos.x * vLocalPos.x * 1.9 + vLocalPos.z * vLocalPos.z * 1.44) < 0.15) {
-      discard;
-    }
-
     vec3 N = normalize(vNormalW);
     vec3 V = normalize(vViewDirW);
     vec3 L = normalize(vec3(0.4, 0.8, 0.6));
@@ -68,7 +61,9 @@ export default function Piggy({
   const eyeLeftRef = useRef();
   const eyeRightRef = useRef();
   const haloRef = useRef();
-  const slotHoleRef = useRef();
+  const lidLeftRef = useRef();
+  const lidRightRef = useRef();
+  const lidOpenRef = useRef(0);
 
   const squashVelRef = useRef(0);
   const squashAmtRef = useRef(0);
@@ -121,11 +116,9 @@ export default function Piggy({
 
   const slotMaterial = useMemo(
     () =>
-      new THREE.MeshBasicMaterial({
-        color: new THREE.Color('#0b0408'),
-        transparent: true,
-        opacity: 0.92,
-        side: THREE.DoubleSide,
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#090705'),
+        roughness: 0.9,
       }),
     []
   );
@@ -234,9 +227,6 @@ export default function Piggy({
           }
         });
       }
-      if (slotHoleRef.current) {
-        slotHoleRef.current.visible = shouldBeSolid;
-      }
     }
 
     // Ear wiggle
@@ -262,7 +252,15 @@ export default function Piggy({
       eyeRightRef.current.scale.set(eyeScaleXZ, eyeScaleY, eyeScaleXZ);
     }
 
-    // Gold slot ring scale & emissive glow when coin is near
+    // Slot collar glow & animated shutter lid (opens while holding/dragging a coin)
+    const targetOpen = isHoldingCoin || isCoinNearSlot ? 1 : 0;
+    lidOpenRef.current = THREE.MathUtils.lerp(lidOpenRef.current, targetOpen, Math.min(1, dt * 10));
+    if (lidLeftRef.current && lidRightRef.current) {
+      lidLeftRef.current.position.z = -0.032 - lidOpenRef.current * 0.075;
+      lidRightRef.current.position.z = 0.032 + lidOpenRef.current * 0.075;
+      lidLeftRef.current.scale.z = Math.max(0.05, 1 - lidOpenRef.current * 0.75);
+      lidRightRef.current.scale.z = Math.max(0.05, 1 - lidOpenRef.current * 0.75);
+    }
     if (haloRef.current) {
       const targetHaloScale = isCoinNearSlot ? 1.08 : isHoldingCoin ? 1.03 : 1;
       haloRef.current.scale.setScalar(
@@ -424,19 +422,22 @@ export default function Piggy({
           <torusGeometry args={[0.2, 0.042, 12, 24, Math.PI * 1.45]} />
         </mesh>
 
-        {/* Gold slot ring (torus r=0.46, tube=0.07) + flat dark disc in solid view only */}
-        <group ref={haloRef} position={[0, 1.07, 0]}>
-          <mesh rotation={[Math.PI / 2, 0, 0]} material={haloMaterial}>
-            <torusGeometry args={[0.46, 0.07, 16, 40]} />
+        {/* Seated realistic Coin-Slot Collar + Animated Shutter Lid on top */}
+        <group ref={haloRef} position={[0, 1.09, 0]}>
+          {/* Golden oval bezel seated flush into the pig's curved back */}
+          <mesh rotation={[Math.PI / 2, 0, 0]} scale={[1.35, 0.55, 0.72]} material={haloMaterial}>
+            <torusGeometry args={[0.32, 0.052, 16, 40]} />
           </mesh>
-          <mesh
-            ref={slotHoleRef}
-            position={[0, 0.005, 0]}
-            rotation={[-Math.PI / 2, 0, 0]}
-            material={slotMaterial}
-            visible={viewMode === 'solid'}
-          >
-            <circleGeometry args={[0.42, 32]} />
+          {/* Dark recessed coin slot mouth */}
+          <mesh position={[0, 0.015, 0]} material={slotMaterial}>
+            <boxGeometry args={[0.64, 0.045, 0.13]} />
+          </mesh>
+          {/* Animated shutter flaps (closed when idle, slide open while holding a coin) */}
+          <mesh ref={lidLeftRef} position={[0, 0.042, -0.032]} material={haloMaterial}>
+            <boxGeometry args={[0.62, 0.018, 0.064]} />
+          </mesh>
+          <mesh ref={lidRightRef} position={[0, 0.042, 0.032]} material={haloMaterial}>
+            <boxGeometry args={[0.62, 0.018, 0.064]} />
           </mesh>
         </group>
       </group>

@@ -92,6 +92,7 @@ export default function GoalPlayPage({
   const initializedGoalRef = useRef(null);
 
   const [viewMode, setViewMode] = useState('xray');
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [autoSpin, setAutoSpin] = useState(false);
   const [presetCommand, setPresetCommand] = useState({ name: 'side', id: 0 });
   const [squashSignal, setSquashSignal] = useState(0);
@@ -109,6 +110,21 @@ export default function GoalPlayPage({
   const stageRef = useRef(null);
   const slotScreenPosRef = useRef({ x: 200, y: 90 });
   const [slotScreenPos, setSlotScreenPos] = useState({ x: 200, y: 90 });
+
+  // Exit fullscreen on Escape & lock background scroll while fullscreen
+  useEffect(() => {
+    if (!isFullscreen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setIsFullscreen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isFullscreen]);
 
   // Track in-flight /place results keyed by depositId so landing waits for server response
   const pendingPlacementsRef = useRef(new Map());
@@ -445,7 +461,7 @@ export default function GoalPlayPage({
       </AnimatePresence>
 
       {/* 3D Stage */}
-      <div ref={stageRef} className="play-stage">
+      <div ref={stageRef} className={`play-stage ${isFullscreen ? 'is-fullscreen' : ''}`}>
         <div className="play-stage-label">
           {totalInsideCount} {totalInsideCount === 1 ? 'coin' : 'coins'} inside
         </div>
@@ -453,6 +469,8 @@ export default function GoalPlayPage({
         <ViewControls
           viewMode={viewMode}
           onToggleViewMode={() => setViewMode((m) => (m === 'xray' ? 'solid' : 'xray'))}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={() => setIsFullscreen((f) => !f)}
           autoSpin={autoSpin}
           onToggleSpin={() => setAutoSpin((s) => !s)}
           onSelectPreset={(name) => {
