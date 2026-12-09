@@ -37,3 +37,44 @@ self.addEventListener('fetch', (event) => {
     fetch(request).catch(() => caches.match(request)),
   );
 });
+
+self.addEventListener('push', (event) => {
+  const payload = (() => {
+    try {
+      return event.data ? event.data.json() : {};
+    } catch {
+      return { body: event.data ? event.data.text() : '' };
+    }
+  })();
+
+  const title = payload.title || 'Money Manager · Payday Alert';
+  const options = {
+    body: payload.body || 'Tap to check or claim your salary.',
+    icon: '/Logo_system/accounting-192.png',
+    badge: '/Logo_system/accounting-192.png',
+    tag: payload.tag || 'mm-payday',
+    vibrate: [120, 60, 120],
+    data: { url: payload.url || '/?openPayroll=1' },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = event.notification?.data?.url || '/?openPayroll=1';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsList) => {
+      for (const client of clientsList) {
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          client.postMessage({ type: 'OPEN_PAYROLL_NOTIF' });
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    }),
+  );
+});

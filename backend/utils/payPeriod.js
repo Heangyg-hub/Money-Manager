@@ -328,22 +328,57 @@ function daysLeftInBounds(today, start, end, totalDays) {
     return Math.round((periodEnd - today) / 86400000) + 1;
 }
 
-function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriodKey, payDays = {}) {
+function toCalendarDateKey(d) {
+    const dt = startOfDay(d);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+
+function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriodKey, payDays = {}, options = {}) {
     const { payDay1, payDay2 } = normalizePayDays(payDays);
+    const earlyClaimWindowDays = Number.isInteger(options.earlyClaimWindowDays)
+        ? options.earlyClaimWindowDays
+        : 3;
+    const earlyClaimedForPeriodKey = options.earlyClaimedForPeriodKey || '';
+    const delayedPeriodKey = options.delayedPeriodKey || '';
+    const actualPayDate = options.actualPayDate || '';
+
     const today = startOfDay(date);
-    const active = getActivePayPeriod(payrollType, date, payDays);
+    const calendarActive = getActivePayPeriod(payrollType, date, payDays);
+    const calendarNextPay = getNextPayPeriod(payrollType, date, payDays);
+
+    const isEarlyClaimedActive = Boolean(
+        calendarNextPay &&
+        (lastClaimedPeriodKey === calendarNextPay.periodKey ||
+            earlyClaimedForPeriodKey === calendarNextPay.periodKey)
+    );
+
+    const active = isEarlyClaimedActive
+        ? {
+              year: calendarNextPay.year,
+              month: calendarNextPay.month,
+              bimonthlyPeriod: payrollType === 'bimonthly' ? calendarNextPay.period : null,
+              periodKey: calendarNextPay.periodKey,
+              periodLabel: calendarNextPay.periodLabel,
+              periodStart: calendarNextPay.start,
+              periodEnd: calendarNextPay.end,
+              payDate: calendarNextPay.payDate,
+              totalDays: calendarNextPay.totalDays,
+          }
+        : calendarActive;
+
     const payDate = startOfDay(active.payDate);
     const periodEnd = startOfDay(active.periodEnd);
     const periodStart = startOfDay(active.periodStart);
 
-    const unclaimed = lastClaimedPeriodKey !== active.periodKey;
-    const payDayReached = today >= payDate;
+    const unclaimed = !isEarlyClaimedActive && lastClaimedPeriodKey !== active.periodKey;
+    const payDayReached = isEarlyClaimedActive ? true : today >= payDate;
     const isPayDay =
-        today.getTime() === payDate.getTime() ||
-        (payrollType === 'bimonthly' &&
-            ((active.bimonthlyPeriod === 'A' && today.getDate() === clampDay(today.getFullYear(), today.getMonth(), payDay1)) ||
-                (active.bimonthlyPeriod === 'B' && today.getDate() === clampDay(today.getFullYear(), today.getMonth(), payDay2)))) ||
-        (payrollType === 'monthly' && today.getDate() === 1);
+        !isEarlyClaimedActive &&
+        (today.getTime() === payDate.getTime() ||
+            (payrollType === 'bimonthly' &&
+                ((active.bimonthlyPeriod === 'A' && today.getDate() === clampDay(today.getFullYear(), today.getMonth(), payDay1)) ||
+                    (active.bimonthlyPeriod === 'B' && today.getDate() === clampDay(today.getFullYear(), today.getMonth(), payDay2)))) ||
+            (payrollType === 'monthly' && today.getDate() === 1));
 
     const activeDaysLeft = daysLeftInBounds(
         today,
@@ -379,8 +414,8 @@ function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriod
           )
         : activeDaysLeft;
 
-    const periodEndingSoon = activeDaysLeft <= 1 && activeDaysLeft > 0;
-    const periodEnded = today > periodEnd;
+    const periodEndingSoon = !isEarlyClaimedActive && activeDaysLeft <= 1 && activeDaysLeft > 0;
+    const periodEnded = !isEarlyClaimedActive && today > periodEnd;
     const viewingStale =
         !!viewedPeriodKey && viewedPeriodKey !== active.periodKey;
     const viewingLastClaimed =
@@ -388,22 +423,60 @@ function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriod
         !!lastClaimedPeriodKey &&
         viewedPeriodKey === lastClaimedPeriodKey;
 
-    /** Claim only on pay day (period start) or after the period has fully ended — not mid-period. */
-    const canClaim = unclaimed && (isPayDay || periodEnded);
+    const isDelayed = unclaimed && delayedPeriodKey === active.periodKey;
+    const overdueAfterPayDay = unclaimed && payDayReached && (isDelayed || Boolean(lastClaimedPeriodKey));
 
-    const unclaimedPeriodKeys = listUnclaimedPeriodKeys(
-        payrollType,
-        lastClaimedPeriodKey,
-        active.periodKey,
-    );
+    /** Claim on pay day, after period ends, or while waiting for a delayed/overdue paycheck. */
+    const canClaim = unclaimed && (isPayDay || periodEnded || overdueAfterPayDay);
+    const canMarkDelayed = canClaim && !isDelayed;
+
+    const unclaimedPeriodKeys = isEarlyClaimedActive
+        ? []
+        : listUnclaimedPeriodKeys(
+              payrollType,
+              lastClaimedPeriodKey,
+              active.periodKey,
+          );
     const skippedPeriodsCount = unclaimedPeriodKeys.length;
 
-    const nextPay = getNextPayPeriod(payrollType, date, payDays);
+    const nextPay = isEarlyClaimedActive
+        ? getNextPayPeriod(payrollType, calendarNextPay.payDate, payDays)
+        : calendarNextPay;
+
+    const daysUntilNextPay = calendarNextPay
+        ? Math.round((startOfDay(calendarNextPay.payDate) - today) / 86400000)
+        : null;
+    const canEarlyClaim = Boolean(
+        !isEarlyClaimedActive &&
+        !canClaim &&
+        calendarNextPay &&
+        daysUntilNextPay !== null &&
+        daysUntilNextPay >= 1 &&
+        daysUntilNextPay <= earlyClaimWindowDays
+    );
+    const earlyClaimTarget = canEarlyClaim
+        ? {
+              year: calendarNextPay.year,
+              month: calendarNextPay.month,
+              bimonthlyPeriod: payrollType === 'bimonthly' ? calendarNextPay.period : null,
+              periodKey: calendarNextPay.periodKey,
+              periodLabel: calendarNextPay.periodLabel,
+              payDate: startOfDay(calendarNextPay.payDate).toISOString(),
+              payDateLabel: formatPayDate(calendarNextPay.payDate),
+              periodStart: startOfDay(calendarNextPay.start).toISOString(),
+              periodEnd: startOfDay(calendarNextPay.end).toISOString(),
+              totalDays: calendarNextPay.totalDays,
+              daysEarly: daysUntilNextPay,
+          }
+        : null;
 
     let noticeType = 'caught_up';
     let noticeMessage = '';
 
-    if (canClaim) {
+    if (isDelayed && canClaim) {
+        noticeType = 'salary_delayed';
+        noticeMessage = `Salary delayed for ${active.periodLabel}. Keep recording expenses in your previous period — tap Claim as soon as your paycheck arrives.`;
+    } else if (canClaim) {
         noticeType = 'claim_ready';
         if (skippedPeriodsCount > 1) {
             noticeMessage = `You missed ${skippedPeriodsCount} paychecks while away. Claim now to start ${active.periodLabel} fresh — skipped periods close without a new budget. Your dashboard stays on your last claimed period until then.`;
@@ -413,22 +486,32 @@ function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriod
         } else if (isPayDay) {
             noticeMessage =
                 'Pay day today — claim your paycheck to start this period at 0 spent. Until you claim, the dashboard keeps your last claimed period.';
+        } else if (overdueAfterPayDay) {
+            noticeMessage = `Pay day (${formatPayDate(payDate)}) has passed — claim when your salary arrives, or mark it as delayed.`;
         } else if (periodEnded) {
             noticeMessage =
                 'This pay period has ended. Claim now to close it and start the current period fresh.';
         }
+    } else if (isEarlyClaimedActive) {
+        noticeType = 'caught_up';
+        noticeMessage = `Claimed ${active.periodLabel} early${actualPayDate ? ` (${actualPayDate})` : ''}. Next paycheck stays on ${nextPay ? formatPayDate(nextPay.payDate) : 'schedule'}.`;
     } else if (!viewingStale && unclaimed && periodEndingSoon && nextPay) {
         noticeType = 'period_ending';
         noticeMessage = `Last day of this period — finish spending today. Claim opens tomorrow on ${formatPayDate(nextPay.payDate)} (${nextPay.periodLabel}).`;
     } else if (!viewingStale && unclaimed && activeDaysLeft > 1) {
         noticeType = 'period_active';
-        noticeMessage = `Claim opens on pay day or after the period ends.`;
+        noticeMessage = canEarlyClaim && nextPay
+            ? `Next paycheck is scheduled for ${formatPayDate(nextPay.payDate)} (${nextPay.periodLabel}). Got paid early? You can claim it now.`
+            : 'Claim opens on pay day or after the period ends.';
     } else if (!viewingStale && unclaimed && !payDayReached) {
         noticeType = 'awaiting_payday';
         noticeMessage = `Paycheck available on ${formatPayDate(payDate)}.`;
     } else if (!viewingStale && periodEndingSoon && nextPay) {
         noticeType = 'period_ending';
         noticeMessage = `Period ends after today. Next paycheck on ${formatPayDate(nextPay.payDate)} (${nextPay.periodLabel}).`;
+    } else if (!viewingStale && canEarlyClaim && nextPay) {
+        noticeType = 'period_active';
+        noticeMessage = `${daysUntilNextPay} days until ${formatPayDate(nextPay.payDate)} (${nextPay.periodLabel}). Already received your salary early?`;
     } else if (viewingStale && unclaimed && activeDaysLeft > 0) {
         noticeType = 'period_active';
         noticeMessage = `Current pay period (${active.periodLabel}) has ${activeDaysLeft} day${activeDaysLeft === 1 ? '' : 's'} left. You are viewing a different period on the dashboard.`;
@@ -463,6 +546,12 @@ function periodMetaForDate(payrollType, lastClaimedPeriodKey, date, viewedPeriod
               }
             : null,
         canClaim,
+        canEarlyClaim,
+        earlyClaimTarget,
+        isEarlyClaimedActive,
+        isDelayed,
+        canMarkDelayed,
+        actualPayDate,
         showBadge: canClaim,
         noticeType,
         noticeMessage,
@@ -524,4 +613,5 @@ module.exports = {
     viewFromPeriodKey,
     parseCalendarDateKey,
     resolveTodayDate,
+    toCalendarDateKey,
 };

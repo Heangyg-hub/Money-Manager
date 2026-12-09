@@ -747,21 +747,30 @@ export default function HomePage() {
   ]);
 
   useEffect(() => {
-    if (!isBimonthly || periodLockedUntilClaim) return;
-    const active = getActivePayPeriod("bimonthly", new Date(), payDays);
+    if (periodLockedUntilClaim) return;
+    if (!isBimonthly && !payrollGate?.isEarlyClaimedActive) return;
+    const ap = payrollGate?.activePeriod;
+    const active = ap
+      ? {
+          year: ap.year,
+          month: ap.month,
+          bimonthlyPeriod: ap.bimonthlyPeriod || "A",
+        }
+      : getActivePayPeriod("bimonthly", new Date(), payDays);
     if (
       year !== active.year ||
       month !== active.month ||
-      bimonthlyPeriod !== active.bimonthlyPeriod
+      (isBimonthly && bimonthlyPeriod !== active.bimonthlyPeriod)
     ) {
       setYear(active.year);
       setMonth(active.month);
-      setBimonthlyPeriod(active.bimonthlyPeriod);
+      if (isBimonthly) setBimonthlyPeriod(active.bimonthlyPeriod);
     }
   }, [
     isBimonthly,
     periodLockedUntilClaim,
-    payrollGate?.activePeriod?.periodKey,
+    payrollGate?.isEarlyClaimedActive,
+    payrollGate?.activePeriod,
     payDays,
     year,
     month,
@@ -1633,6 +1642,7 @@ export default function HomePage() {
           open={qrHistoryOpen}
           onClose={() => setQrHistoryOpen(false)}
           items={qrNotifData.items}
+          salaryClaims={payrollGate?.claimHistory || []}
           symbol={symbol}
           currentUserName={user?.displayName || user?.username || "You"}
         />
@@ -1993,7 +2003,14 @@ export default function HomePage() {
                     fontSize: "0.9rem",
                   }}
                 >
-                  {payrollGate.skippedPeriodsCount > 1 ? (
+                  {payrollGate.isDelayed ? (
+                    <>
+                      ⏳ <strong>Salary Delayed</strong> — waiting for{" "}
+                      <strong>{payrollGate.activePeriod.periodLabel}</strong>.
+                      You can keep recording expenses in your previous period,
+                      then tap the bell to <strong>Claim</strong> once paid.
+                    </>
+                  ) : payrollGate.skippedPeriodsCount > 1 ? (
                     <>
                       You missed <strong>{payrollGate.skippedPeriodsCount}</strong>{" "}
                       paychecks — tap the bell and <strong>Claim</strong> once to
@@ -2005,8 +2022,8 @@ export default function HomePage() {
                     <>
                       New pay period is ready — use the bell icon and tap{" "}
                       <strong>Claim</strong> to start{" "}
-                      <strong>{payrollGate.activePeriod.periodLabel}</strong>.
-                      Until then, the dashboard stays on your last claimed period.
+                      <strong>{payrollGate.activePeriod.periodLabel}</strong>{" "}
+                      (or mark <strong>Salary Delayed</strong> if not paid yet).
                     </>
                   )}
                 </div>
@@ -2142,6 +2159,7 @@ export default function HomePage() {
             open
             items={qrNotifData.items}
             expenses={expenses}
+            salaryClaims={payrollGate?.claimHistory || []}
             symbol={symbol}
             currentUserName={user?.displayName || user?.username || "You"}
           />

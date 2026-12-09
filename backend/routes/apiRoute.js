@@ -65,6 +65,7 @@ router.post('/salary', protect, SalaryController.updateSalaryInfo);
 //payroll claim (new paycheck period)
 router.get('/payroll/claim-status', protect, PayrollClaimController.getClaimStatus);
 router.post('/payroll/claim', protect, PayrollClaimController.claimSalary);
+router.post('/payroll/delay', protect, PayrollClaimController.markSalaryDelayed);
 
 //currency bank
 router.get('/bank', protect, CurrencyBankController.getEntries);

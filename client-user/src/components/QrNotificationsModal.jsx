@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 const WALLET_LABELS = {
+  salary: "💰 Salary",
   general: "🔒 Life Vault",
   needs: "Needs",
   wants: "Wants",
@@ -8,13 +9,14 @@ const WALLET_LABELS = {
 };
 
 const WALLET_COLORS = {
+  salary: "#22c55e",
   needs: "#38bdf8",
   wants: "#a855f7",
   savings: "#ec4899",
   general: "#f59e0b",
 };
 
-const WALLET_ORDER = ["needs", "wants", "savings", "general"];
+const WALLET_ORDER = ["salary", "needs", "wants", "savings", "general"];
 
 function formatDateTime(item) {
   const src = item.createdAt || item.date;
@@ -111,6 +113,7 @@ export default function QrNotificationsModal({
   onClose,
   items = [],
   expenses = [],
+  salaryClaims = [],
   symbol = "$",
   currentUserName = "You",
   inline = false,
@@ -127,6 +130,34 @@ export default function QrNotificationsModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, inline, onClose]);
 
+  const salaryClaimItems = useMemo(() => {
+    return (salaryClaims || []).map((c, idx) => {
+      const typeTag =
+        c.claimType === "early"
+          ? "⚡ Paid Early"
+          : c.claimType === "delayed"
+            ? "⏳ Paid Late (Delayed)"
+            : "✓ On Time";
+      return {
+        id: `salary-${c.periodKey || idx}-${c.claimedAt || c.actualPayDate || idx}`,
+        direction: "received",
+        label: `Salary Claimed · ${c.periodLabel || c.periodKey || "Paycheck"}`,
+        amount: Number(c.amount || 0),
+        itemSymbol: c.symbol || symbol,
+        walletCategory: "salary",
+        note: `${typeTag}${c.actualPayDate ? ` · ${c.actualPayDate}` : ""}`,
+        date: c.actualPayDate || c.claimedAt,
+        createdAt: c.claimedAt || c.actualPayDate,
+        seen: true,
+      };
+    });
+  }, [salaryClaims, symbol]);
+
+  const transferAndSalaryItems = useMemo(
+    () => [...items, ...salaryClaimItems],
+    [items, salaryClaimItems],
+  );
+
   const allItems = useMemo(() => {
     const spendItems = (expenses || [])
       .filter((e) => e.category !== "qr-transfer")
@@ -141,25 +172,27 @@ export default function QrNotificationsModal({
         createdAt: e.createdAt,
         seen: true,
       }));
-    return [...items, ...spendItems].sort(
+    return [...transferAndSalaryItems, ...spendItems].sort(
       (a, b) => new Date(b.createdAt || b.date) - new Date(a.createdAt || a.date),
     );
-  }, [items, expenses]);
+  }, [transferAndSalaryItems, expenses]);
 
   const counts = useMemo(() => {
     let received = 0;
     let sent = 0;
-    for (const i of items) {
+    for (const i of transferAndSalaryItems) {
       if (i.direction === "received") received += 1;
       else sent += 1;
     }
     return { all: allItems.length, received, sent };
-  }, [items, allItems]);
+  }, [transferAndSalaryItems, allItems]);
 
   const tabFilteredItems = useMemo(() => {
     if (filter === "all") return allItems;
-    return items.filter((i) => i.direction === filter);
-  }, [allItems, items, filter]);
+    return transferAndSalaryItems
+      .filter((i) => i.direction === filter)
+      .sort((a, b) => new Date(b.createdAt || b.date) - new Date(a.createdAt || a.date));
+  }, [allItems, transferAndSalaryItems, filter]);
 
   const filteredItems = useMemo(() => {
     if (walletFilter === "all") return tabFilteredItems;
@@ -261,6 +294,7 @@ export default function QrNotificationsModal({
       <div className="qrhist-wallet-pills" role="group" aria-label="Filter by wallet">
         {[
           { id: "all", label: "All Wallets" },
+          { id: "salary", label: "Salary" },
           { id: "needs", label: "Needs" },
           { id: "wants", label: "Wants" },
           { id: "savings", label: "Savings" },
@@ -332,7 +366,7 @@ export default function QrNotificationsModal({
                             minimumFractionDigits: 2,
                             maximumFractionDigits: 2,
                           })}{" "}
-                          {symbol}
+                          {item.itemSymbol || symbol}
                         </div>
                       </div>
                     );
