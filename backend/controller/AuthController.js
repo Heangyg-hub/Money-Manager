@@ -226,13 +226,12 @@ const seedAdmin = async (req, res) => {
   }
 };
 
-// DELETE /api/auth/reset-data — Wipes all financial data for the logged-in user
+// DELETE /api/auth/reset-data — Wipes financial transaction data for the logged-in user (keeps login, profile & salary settings)
 const Expense = require('../models/Expense');
 const CurrencyBank = require('../models/CurrencyBank');
 const Goal = require('../models/Goal');
 const Deposit = require('../models/Deposit');
 const PeriodSnapshot = require('../models/PeriodSnapshot');
-const SalaryInfo = require('../models/SalaryInfo');
 const UserPayrollState = require('../models/UserPayrollState');
 const HistoryClaimSalary = require('../models/HistoryClaimSalary');
 
@@ -240,14 +239,13 @@ const resetUserData = async (req, res) => {
   try {
     const userId = req.user.id;
 
-    // Delete all financial records of this user (keep login account & profile intact)
+    // Delete all transactional financial records (keep login account, profile & salary settings intact)
     await Promise.all([
       Expense.deleteMany({ userId }),
       CurrencyBank.deleteMany({ userId }),
       Goal.deleteMany({ userId }),
       Deposit.deleteMany({ userId }),
       PeriodSnapshot.deleteMany({ userId }),
-      SalaryInfo.deleteMany({ userId }),
       UserPayrollState.deleteMany({ userId }),
       HistoryClaimSalary.deleteMany({ userId }),
     ]);

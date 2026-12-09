@@ -140,14 +140,14 @@ export default function ProfileModal({
 
       setResetProgress({
         progress: 68,
-        stage: 'Resetting wallets, goals & salary…',
+        stage: 'Resetting wallets, goals & history…',
         done: false,
       });
       await wait(340);
 
       setResetProgress({
         progress: 90,
-        stage: 'Rebuilding fresh workspace…',
+        stage: 'Finishing fresh workspace…',
         done: false,
       });
       await wait(340);
@@ -164,7 +164,10 @@ export default function ProfileModal({
       } catch {
         // ignore storage errors
       }
-      window.location.replace('/');
+      if (typeof onLogout === 'function') {
+        onLogout();
+      }
+      window.location.replace('/login');
     } catch (err) {
       clearResetTimers();
       setResetProgress(null);
@@ -2183,11 +2186,11 @@ function ResetAccountConfirmSheet({ onClose, onConfirm }) {
           <li>All expenses &amp; spending history</li>
           <li>Accounts, Life Vault &amp; QR transfer records</li>
           <li>Saving goals, deposits &amp; period reports</li>
-          <li>Salary settings &amp; paycheck claim history</li>
+          <li>Paycheck claim history</li>
         </ul>
 
         <p className="reset-sheet-safe-note">
-          Your login credentials and profile info will stay intact.
+          Your login account, profile info, and salary settings will stay intact.
         </p>
 
         <label className="reset-sheet-check">
