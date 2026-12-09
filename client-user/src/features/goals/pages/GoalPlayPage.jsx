@@ -576,7 +576,16 @@ export default function GoalPlayPage({
           viewMode={viewMode}
           onToggleViewMode={() => setViewMode((m) => (m === 'xray' ? 'solid' : 'xray'))}
           isFullscreen={isFullscreen}
-          onToggleFullscreen={() => setIsFullscreen((f) => !f)}
+          onToggleFullscreen={() => {
+            setIsFullscreen((prev) => {
+              const next = !prev;
+              if (next) {
+                setAutoSpin(false);
+                setPresetCommand((p) => ({ name: 'front', id: p.id + 1 }));
+              }
+              return next;
+            });
+          }}
           autoSpin={autoSpin}
           onToggleSpin={() => setAutoSpin((s) => !s)}
           onSelectPreset={(name) => {
@@ -615,6 +624,7 @@ export default function GoalPlayPage({
             <PiggyScene
               themeId={effectiveThemeId}
               viewMode={viewMode}
+              isFullscreen={isFullscreen}
               coins={simCoins}
               autoSpin={autoSpin}
               onStopAutoSpin={() => setAutoSpin(false)}

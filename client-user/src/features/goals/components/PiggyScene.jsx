@@ -77,6 +77,7 @@ function SparkleBurst({ burstKey, reducedMotion }) {
 function SceneRig({
   themeId,
   viewMode,
+  isFullscreen,
   coins,
   autoSpin,
   presetCommand,
@@ -103,13 +104,24 @@ function SceneRig({
   const { camera, size } = useThree();
   const slotVec = useMemo(() => new THREE.Vector3(0, 1.15, 0), []);
 
-  // Responsive camera distance so pig fits cleanly from 320px up
+  // Responsive camera distance so pig fits cleanly from 320px up (zoomed out slightly in fullscreen)
   useEffect(() => {
     const aspect = size.width / Math.max(1, size.height);
-    const dist = aspect < 1.1 ? 6.2 : 5.1;
+    let dist;
+    if (isFullscreen) {
+      if (aspect < 0.75) {
+        dist = Math.min(8.8, Math.max(7.4, 4.0 / Math.max(0.45, aspect)));
+      } else if (aspect < 1.1) {
+        dist = 7.0;
+      } else {
+        dist = 6.0;
+      }
+    } else {
+      dist = aspect < 1.1 ? 6.2 : 5.1;
+    }
     camera.position.set(0, 0.65, dist);
     camera.lookAt(0, -0.05, 0);
-  }, [camera, size.width, size.height]);
+  }, [camera, size.width, size.height, isFullscreen]);
 
   useEffect(() => {
     if (presetCommand && presetCommand.id !== lastPresetIdRef.current) {
@@ -208,6 +220,7 @@ function SceneRig({
 export default function PiggyScene({
   themeId = 'classic',
   viewMode,
+  isFullscreen = false,
   coins,
   autoSpin,
   onStopAutoSpin,
@@ -303,6 +316,7 @@ export default function PiggyScene({
           <SceneRig
             themeId={themeId}
             viewMode={viewMode}
+            isFullscreen={isFullscreen}
             coins={coins}
             autoSpin={autoSpin}
             presetCommand={presetCommand}
