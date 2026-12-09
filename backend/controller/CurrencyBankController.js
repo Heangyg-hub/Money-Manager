@@ -294,7 +294,7 @@ const CurrencyBankController = {
             const [bankItems, expenseItems] = await Promise.all([
                 CurrencyBank.find({
                     userId: req.user.id,
-                    label: { $regex: /^QR (Received|Transfer|Refund)/i },
+                    label: { $regex: /^(QR (Received|Transfer|Refund)|Goal Refund)/i },
                 }).sort({ createdAt: -1 }).limit(50),
                 Expense.find({
                     userId: req.user.id,
@@ -305,7 +305,7 @@ const CurrencyBankController = {
             const normalized = [
                 ...bankItems.map((b) => ({
                     id: b.id,
-                    direction: /^QR (Received|Refund)/i.test(b.label) ? 'received' : 'sent',
+                    direction: /^(QR (Received|Refund)|Goal Refund)/i.test(b.label) ? 'received' : 'sent',
                     label: b.label,
                     amount: b.amount,
                     originalAmount: b.originalAmount,

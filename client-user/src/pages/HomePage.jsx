@@ -2438,6 +2438,12 @@ export default function HomePage() {
                 setExpenses((prev) => [savedExp, ...prev]);
               }
             }}
+            onGoalDeleted={(result) => {
+              if (result?.refundEntry) {
+                setBankEntries((prev) => [result.refundEntry, ...prev]);
+                fetchQrNotifications();
+              }
+            }}
           />
         )}
       </div>

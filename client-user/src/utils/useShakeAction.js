@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export const SHAKE_ACTION_STORAGE_KEY = "mm_shake_action";
 
 export const SHAKE_ACTIONS = [
+  { id: "none", label: "None" },
+  // { id: "none", label: "None (Off)" },
   { id: "scan", label: "Scan QR" },
   { id: "my-qr", label: "My QR" },
   { id: "add-expense", label: "Quick Add Expense" },
@@ -11,7 +13,6 @@ export const SHAKE_ACTIONS = [
   { id: "bank", label: "Currency Bank" },
   { id: "goals", label: "Goals" },
   { id: "exchange", label: "Exchange Rates" },
-  { id: "none", label: "None" },
 ];
 
 export const SHAKE_ACTION_BY_ID = Object.fromEntries(

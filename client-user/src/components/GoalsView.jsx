@@ -57,6 +57,7 @@ export default function GoalsView({
   onChangePlayGoal,
   salaryWallets = null,
   onGoalFundedFromSalary,
+  onGoalDeleted,
 }) {
   const [localAddTick, setLocalAddTick] = useState(0);
   const isPlayMode = Boolean(playGoalId);
@@ -95,6 +96,7 @@ export default function GoalsView({
           onPlayGoal={(id) => onChangePlayGoal?.(String(id))}
           salaryWallets={salaryWallets}
           onGoalFundedFromSalary={onGoalFundedFromSalary}
+          onGoalDeleted={onGoalDeleted}
         />
       )}
     </div>

@@ -3,6 +3,7 @@ const { z } = require('zod');
 const Goal = require('../models/Goal');
 const Deposit = require('../models/Deposit');
 const Expense = require('../models/Expense');
+const CurrencyBank = require('../models/CurrencyBank');
 const User = require('../models/User');
 const { rebuildSnapshot } = require('./PeriodSnapshotController');
 const { computeGoalMetrics, computePlacementUpdate, getPhnomPenhDateString, getPreviousDayString } = require('../utils/goalLogic');
@@ -197,8 +198,49 @@ exports.deleteGoal = async (req, res) => {
         const deletedGoal = await Goal.findOneAndDelete(filter);
         if (!deletedGoal) return res.status(404).json({ message: 'Goal not found' });
 
+        const unplacedDeposits = await Deposit.find({
+            goalId: deletedGoal._id,
+            userId: req.user.id,
+            placed: false
+        }).select('amount');
+
+        const placedAmount = Math.max(
+            0,
+            Number(deletedGoal.savedAmount ?? deletedGoal.currentAmount ?? 0) || 0
+        );
+        const pendingAmount = unplacedDeposits.reduce(
+            (sum, d) => sum + Math.max(0, Number(d.amount) || 0),
+            0
+        );
+        const totalReturnAmount = Math.round((placedAmount + pendingAmount) * 100) / 100;
+
         await Deposit.deleteMany({ goalId: deletedGoal._id, userId: req.user.id });
-        res.json({ message: 'Goal deleted' });
+
+        let refundEntry = null;
+        if (totalReturnAmount > 0) {
+            const isoDate = getPhnomPenhDateString(new Date());
+            refundEntry = await CurrencyBank.create({
+                userId: req.user.id,
+                id: Date.now(),
+                label: `Goal Refund ← ${deletedGoal.name}`,
+                amount: totalReturnAmount,
+                transactionType: 'deposit',
+                walletCategory: 'general',
+                originalAmount: totalReturnAmount,
+                originalCurrency: deletedGoal.currency || 'USD',
+                note: `Returned to Life Vault from deleted goal: ${deletedGoal.name}`,
+                date: isoDate,
+                periodLabel: '',
+                seenByRecipient: true,
+                transferStatus: 'accepted'
+            });
+        }
+
+        res.json({
+            message: 'Goal deleted',
+            refundedAmount: totalReturnAmount,
+            refundEntry
+        });
     } catch (err) {
         res.status(500).json({ message: err.message });
     }

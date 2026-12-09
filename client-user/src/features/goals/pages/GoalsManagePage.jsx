@@ -384,6 +384,7 @@ export default function GoalsManagePage({
   onPlayGoal,
   salaryWallets = null,
   onGoalFundedFromSalary,
+  onGoalDeleted,
 }) {
   const { data: goals = [], isLoading } = useGoals();
   const createGoal = useCreateGoal();
@@ -507,10 +508,26 @@ export default function GoalsManagePage({
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this goal?')) return;
+    const targetGoal = goals.find((g) => String(g._id || g.id) === String(id));
+    const hasMoney =
+      targetGoal &&
+      ((Number(targetGoal.savedAmount ?? targetGoal.currentAmount ?? 0) || 0) > 0 ||
+        (Number(targetGoal.pendingCount) || 0) > 0);
+    const confirmMsg = hasMoney
+      ? `Are you sure you want to delete "${targetGoal.name}"? All money in this goal will be returned to your Life Vault.`
+      : 'Are you sure you want to delete this goal?';
+    if (!window.confirm(confirmMsg)) return;
     try {
-      await deleteGoal.mutateAsync(id);
-      pushNotification?.('Goal deleted', 'info');
+      const result = await deleteGoal.mutateAsync(id);
+      onGoalDeleted?.(result);
+      if (result?.refundedAmount > 0) {
+        pushNotification?.(
+          `Goal deleted · ${fmtAmount(result.refundedAmount)} returned to Life Vault`,
+          'success',
+        );
+      } else {
+        pushNotification?.('Goal deleted', 'info');
+      }
     } catch (err) {
       pushNotification?.(err.message, 'error');
     }
