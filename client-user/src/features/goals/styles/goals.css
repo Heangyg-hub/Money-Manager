@@ -699,6 +699,434 @@
   justify-content: flex-end;
 }
 
+/* =============================================
+   COIN FORGE (GAME-STYLE ADD FUNDS DIALOG)
+   ============================================= */
+.coin-forge-dialog {
+  max-width: 420px;
+  max-height: min(92dvh, 720px);
+  overflow-y: auto;
+  background: linear-gradient(180deg, rgba(30, 24, 18, 0.98) 0%, rgba(18, 15, 12, 0.99) 100%);
+  border: 1px solid rgba(250, 204, 21, 0.28);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(236, 72, 153, 0.12) inset;
+}
+
+.coin-forge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.coin-forge-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.coin-forge-icon-orb {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 21px;
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.22), rgba(236, 72, 153, 0.22));
+  border: 1px solid rgba(250, 204, 21, 0.42);
+  box-shadow: 0 6px 18px rgba(250, 204, 21, 0.16);
+  flex-shrink: 0;
+}
+
+.coin-forge-kicker {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--g-gold);
+  margin-bottom: 1px;
+}
+
+.coin-forge-hud {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 14px;
+}
+
+.coin-forge-hud-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--g-muted);
+  margin-bottom: 7px;
+}
+
+.coin-forge-hud-row strong {
+  color: var(--g-text);
+  font-weight: 700;
+}
+
+.coin-forge-hud-pct {
+  font-weight: 800;
+  color: var(--g-gold);
+}
+
+.coin-forge-hud-gain {
+  color: #34d399;
+}
+
+.coin-forge-bar-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.coin-forge-bar-base {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ec4899, #f59e0b);
+  transition: width 0.24s ease;
+}
+
+.coin-forge-bar-preview {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 0 999px 999px 0;
+  background: linear-gradient(90deg, #34d399, #facc15);
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.7);
+  animation: coinForgePulse 1.4s ease-in-out infinite;
+}
+
+@keyframes coinForgePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.coin-forge-section-lbl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  color: var(--g-muted);
+  margin-bottom: 8px;
+}
+
+.coin-forge-salary-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: #fde68a;
+  background: rgba(250, 204, 21, 0.12);
+  border: 1px solid rgba(250, 204, 21, 0.26);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.coin-forge-sources {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.coin-source-card {
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--g-text);
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.coin-source-card:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.coin-source-card.is-empty {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.coin-source-card.is-pink.is-selected {
+  border-color: #ec4899;
+  background: rgba(236, 72, 153, 0.14);
+  box-shadow: 0 0 0 1px rgba(236, 72, 153, 0.35), 0 6px 16px rgba(236, 72, 153, 0.18);
+}
+
+.coin-source-card.is-orange.is-selected {
+  border-color: #f97316;
+  background: rgba(249, 115, 22, 0.14);
+  box-shadow: 0 0 0 1px rgba(249, 115, 22, 0.35), 0 6px 16px rgba(249, 115, 22, 0.18);
+}
+
+.coin-source-card.is-blue.is-selected {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35), 0 6px 16px rgba(56, 189, 248, 0.18);
+}
+
+.coin-source-card.is-gold.is-selected {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.14);
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.35), 0 6px 16px rgba(250, 204, 21, 0.18);
+}
+
+.coin-source-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 4px;
+}
+
+.coin-source-emoji {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.coin-source-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--g-text);
+}
+
+.coin-source-tag {
+  margin-left: auto;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--g-muted);
+  background: rgba(255, 255, 255, 0.08);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.coin-source-bal {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--g-muted);
+}
+
+.coin-source-card.is-selected .coin-source-bal {
+  color: #f8fafc;
+}
+
+.coin-forge-amount-box {
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: rgba(10, 8, 6, 0.65);
+  border: 1.5px solid rgba(250, 204, 21, 0.38);
+  margin-bottom: 10px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.coin-forge-amount-box:focus-within {
+  border-color: #facc15;
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.14);
+}
+
+.coin-forge-amount-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.coin-forge-amount-lbl {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  color: var(--g-gold);
+}
+
+.coin-forge-clear-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--g-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.coin-forge-input-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.coin-forge-currency {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--g-gold);
+}
+
+.coin-forge-input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  font-size: 28px;
+  font-weight: 800;
+  font-family: inherit;
+  outline: none;
+  letter-spacing: -0.5px;
+  padding: 0;
+}
+
+.coin-forge-input::placeholder {
+  color: rgba(255, 255, 255, 0.22);
+}
+
+.coin-forge-amount-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--g-muted);
+}
+
+.coin-forge-xp-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fde047;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.3);
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.coin-forge-warn {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  color: #fecaca;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.coin-forge-chips {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.coin-forge-chip {
+  padding: 8px 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(250, 204, 21, 0.24);
+  background: rgba(250, 204, 21, 0.08);
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+
+.coin-forge-chip:hover:not(:disabled) {
+  background: rgba(250, 204, 21, 0.18);
+}
+
+.coin-forge-chip:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.coin-forge-chip:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.coin-forge-chip--max {
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.24), rgba(245, 158, 11, 0.24));
+  border-color: rgba(236, 72, 153, 0.45);
+  color: #fff;
+}
+
+.coin-forge-note {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--g-text);
+  font-size: 12.5px;
+  font-family: inherit;
+  outline: none;
+  margin-bottom: 10px;
+}
+
+.coin-forge-note:focus {
+  border-color: rgba(250, 204, 21, 0.45);
+}
+
+.coin-forge-tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--g-muted);
+  margin-bottom: 14px;
+}
+
+.coin-forge-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.coin-forge-submit-btn {
+  flex: 1;
+  padding: 11px 16px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(135deg, #ec4899 0%, #f59e0b 100%);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(236, 72, 153, 0.35);
+  transition: transform 0.12s ease, filter 0.15s ease, opacity 0.15s ease;
+}
+
+.coin-forge-submit-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.coin-forge-submit-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.coin-forge-submit-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
 @media (max-width: 480px) {
   .play-stage {
     height: 390px;

@@ -2416,12 +2416,28 @@ export default function HomePage() {
           <GoalsView
             symbol={symbol}
             showKHR={salaryInfo.showKHR}
-            khrRate={salaryInfo.khrRate}
+            khrRate={effectiveBuyRate || salaryInfo.khrRate}
             pushNotification={push}
             openNewGoalTick={goalsAddTick}
             newGoalLabel={`+ ${t("newGoal")}`}
             playGoalId={playGoalId}
             onChangePlayGoal={setPlayGoalId}
+            salaryWallets={{
+              savings: Math.max(0, Math.round((allocated.savings - spent.savings) * 100) / 100),
+              wants: Math.max(0, Math.round((allocated.wants - spent.wants) * 100) / 100),
+              needs: Math.max(0, Math.round((allocated.needs - spent.needs) * 100) / 100),
+              totalAvailable: Math.max(0, Math.round((salary - totalSpent) * 100) / 100),
+              currency: salaryInfo.currency || "USD",
+              date: todayISO(),
+              month: budgetMonth,
+              year: budgetYear,
+              periodLabel,
+            }}
+            onGoalFundedFromSalary={(savedExp) => {
+              if (savedExp) {
+                setExpenses((prev) => [savedExp, ...prev]);
+              }
+            }}
           />
         )}
       </div>

@@ -34,12 +34,31 @@ export function useDeposits(goalId, { placed, limit } = {}) {
 export function useCreateDeposit(goalId) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ amount, targetGoalId }) => {
+    mutationFn: ({
+      amount,
+      targetGoalId,
+      fundingSource = 'external',
+      note = '',
+      date,
+      month,
+      year,
+      periodLabel,
+      currency,
+    }) => {
       const id = targetGoalId || goalId;
       return fetchJson(`/api/goals/${id}/deposits`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: Number(amount) }),
+        body: JSON.stringify({
+          amount: Number(amount),
+          fundingSource,
+          note,
+          ...(date ? { date } : {}),
+          ...(month !== undefined ? { month } : {}),
+          ...(year !== undefined ? { year } : {}),
+          ...(periodLabel ? { periodLabel } : {}),
+          ...(currency ? { currency } : {}),
+        }),
       });
     },
     onSuccess: (_data, variables) => {

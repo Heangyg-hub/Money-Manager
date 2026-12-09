@@ -55,6 +55,8 @@ export default function GoalsView({
   newGoalLabel = '+ New Goal',
   playGoalId = null,
   onChangePlayGoal,
+  salaryWallets = null,
+  onGoalFundedFromSalary,
 }) {
   const [localAddTick, setLocalAddTick] = useState(0);
   const isPlayMode = Boolean(playGoalId);
@@ -91,6 +93,8 @@ export default function GoalsView({
           pushNotification={pushNotification}
           openNewGoalTick={openNewGoalTick + localAddTick}
           onPlayGoal={(id) => onChangePlayGoal?.(String(id))}
+          salaryWallets={salaryWallets}
+          onGoalFundedFromSalary={onGoalFundedFromSalary}
         />
       )}
     </div>

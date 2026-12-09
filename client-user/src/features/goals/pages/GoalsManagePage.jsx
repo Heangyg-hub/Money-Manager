@@ -64,119 +64,309 @@ function GoalPushUpSheet({ title, onClose, children }) {
   );
 }
 
-function AddFundsDialog({ goal, symbol, showKHR, khrRate, onClose, onSubmitted, isPending }) {
+const SOURCE_CARDS = [
+  { id: 'savings', icon: '💎', label: 'Savings', tag: '20%', accent: 'pink' },
+  { id: 'wants', icon: '🎮', label: 'Wants', tag: '30%', accent: 'orange' },
+  { id: 'needs', icon: '🛡️', label: 'Needs', tag: '50%', accent: 'blue' },
+  { id: 'external', icon: '🪙', label: 'Other Cash', tag: 'Free', accent: 'gold' },
+];
+
+function AddFundsDialog({
+  goal,
+  symbol,
+  showKHR,
+  khrRate,
+  salaryWallets,
+  onClose,
+  onSubmitted,
+  isPending,
+}) {
+  const defaultSource =
+    (salaryWallets?.savings || 0) > 0
+      ? 'savings'
+      : (salaryWallets?.wants || 0) > 0
+        ? 'wants'
+        : (salaryWallets?.needs || 0) > 0
+          ? 'needs'
+          : 'external';
+
+  const [source, setSource] = useState(defaultSource);
   const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
   const inputRef = useRef(null);
 
+  const safeClose = () => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    onClose();
+    if (typeof window !== 'undefined') {
+      window.scrollTo(0, 0);
+      setTimeout(() => window.scrollTo(0, 0), 120);
+    }
+  };
+
   useEffect(() => {
-    inputRef.current?.focus();
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') safeClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onClose]);
 
+  const saved = Number(goal.savedAmount ?? goal.currentAmount ?? 0);
+  const target = Math.max(Number(goal.targetAmount) || 1, 0.01);
+  const goalRemaining = Math.max(0, Math.round((target - saved) * 100) / 100);
+  const parsedAmount = Number(amount) || 0;
+  const isSalarySource = source !== 'external';
+  const sourceBalance = isSalarySource ? Number(salaryWallets?.[source] || 0) : Infinity;
+  const exceedsSource = isSalarySource && parsedAmount > sourceBalance + 0.0001;
+  const afterSourceBalance = isSalarySource
+    ? Math.max(0, Math.round((sourceBalance - parsedAmount) * 100) / 100)
+    : null;
+
+  const basePct = Math.min(100, (saved / target) * 100);
+  const previewPct = Math.min(100, ((saved + Math.max(0, parsedAmount)) / target) * 100);
+  const gainPct = Math.max(0, previewPct - basePct);
+
+  const fmtMoney = (val) =>
+    `${Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${symbol}`;
+  const fmtKHR = (val) =>
+    showKHR && khrRate > 0 ? ` ≈ ${Math.round(Number(val) * khrRate).toLocaleString()} ៛` : '';
+
   const addChip = (val) => {
-    const next = Math.round(((Number(amount) || 0) + val) * 100) / 100;
-    setAmount(String(next));
+    const rawNext = Math.round(((Number(amount) || 0) + val) * 100) / 100;
+    const capped = isSalarySource && sourceBalance > 0 ? Math.min(rawNext, sourceBalance) : rawNext;
+    setAmount(String(capped));
+  };
+
+  const applyMax = () => {
+    if (isSalarySource) {
+      const cap = goalRemaining > 0 ? Math.min(sourceBalance, goalRemaining) : sourceBalance;
+      if (cap > 0) setAmount(String(Math.round(cap * 100) / 100));
+    } else if (goalRemaining > 0) {
+      setAmount(String(goalRemaining));
+    }
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const num = Number(amount);
-    if (!Number.isFinite(num) || num <= 0) return;
-    onSubmitted(num);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || exceedsSource) return;
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    onSubmitted({
+      amount: Math.round(parsedAmount * 100) / 100,
+      fundingSource: source,
+      note: note.trim(),
+    });
   };
-
-  const fmtKHR = (val) =>
-    showKHR && khrRate > 0 ? ` ≈ ${Math.round(Number(val) * khrRate).toLocaleString()} ៛` : '';
 
   return (
     <div
       className="goals-dialog-overlay"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
+      onClick={(e) => e.target === e.currentTarget && safeClose()}
     >
       <div
-        className="goals-dialog"
+        className="goals-dialog coin-forge-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-funds-dialog-title"
       >
-        <div className="goals-dialog-header">
-          <h2 id="add-funds-dialog-title" className="goals-dialog-title">
-            Add Funds to {goal.name}
-          </h2>
+        {/* Game HUD Header */}
+        <div className="coin-forge-head">
+          <div className="coin-forge-title-wrap">
+            <span className="coin-forge-icon-orb" aria-hidden="true">
+              {goal.icon || '🎯'}
+            </span>
+            <div>
+              <span className="coin-forge-kicker">⚡ COIN FORGE</span>
+              <h2 id="add-funds-dialog-title" className="goals-dialog-title">
+                {goal.name}
+              </h2>
+            </div>
+          </div>
           <button
             type="button"
             className="btn-icon"
-            onClick={onClose}
+            onClick={safeClose}
             aria-label="Close dialog"
           >
             ✕
           </button>
         </div>
 
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label className="form-label" htmlFor="add-funds-amount">
-              Amount ({symbol})
-            </label>
-            <input
-              id="add-funds-amount"
-              ref={inputRef}
-              className="form-input"
-              type="number"
-              min="0.01"
-              step="0.01"
-              required
-              placeholder="0.00"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-            {showKHR && khrRate > 0 && amount > 0 && (
-              <div style={{ fontSize: 12, color: 'var(--g-muted)', marginTop: 4 }}>
-                {fmtKHR(amount)}
-              </div>
+        {/* Live Goal Progress Preview HUD */}
+        <div className="coin-forge-hud">
+          <div className="coin-forge-hud-row">
+            <span>
+              <strong>{fmtMoney(saved)}</strong> / {fmtMoney(target)}
+            </span>
+            <span className="coin-forge-hud-pct">
+              {Math.round(basePct)}%
+              {gainPct > 0.05 && (
+                <span className="coin-forge-hud-gain"> +{gainPct.toFixed(1)}%</span>
+              )}
+            </span>
+          </div>
+          <div className="coin-forge-bar-track">
+            <div className="coin-forge-bar-base" style={{ width: `${basePct}%` }} />
+            {gainPct > 0 && (
+              <div
+                className="coin-forge-bar-preview"
+                style={{ left: `${basePct}%`, width: `${gainPct}%` }}
+              />
             )}
           </div>
+        </div>
 
-          <div className="goals-chips-row" role="group" aria-label="Quick amount chips">
-            {[1, 5, 10].map((chip) => (
+        <form onSubmit={handleSubmit}>
+          {/* Funding Source Game Inventory */}
+          <div className="coin-forge-section-lbl">
+            <span>CHOOSE MONEY SOURCE</span>
+            {salaryWallets && (
+              <span className="coin-forge-salary-pill">
+                Salary left: {fmtMoney(salaryWallets.totalAvailable)}
+              </span>
+            )}
+          </div>
+          <div className="coin-forge-sources" role="radiogroup" aria-label="Funding source">
+            {SOURCE_CARDS.map((card) => {
+              const isSelected = source === card.id;
+              const isSal = card.id !== 'external';
+              const bal = isSal ? Number(salaryWallets?.[card.id] || 0) : null;
+              const isEmpty = isSal && bal <= 0;
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  disabled={isEmpty}
+                  className={`coin-source-card is-${card.accent}${isSelected ? ' is-selected' : ''}${isEmpty ? ' is-empty' : ''}`}
+                  onClick={() => setSource(card.id)}
+                >
+                  <div className="coin-source-top">
+                    <span className="coin-source-emoji" aria-hidden="true">{card.icon}</span>
+                    <span className="coin-source-name">{card.label}</span>
+                    <span className="coin-source-tag">{card.tag}</span>
+                  </div>
+                  <div className="coin-source-bal">
+                    {isSal ? (isEmpty ? 'Empty (0)' : `${fmtMoney(bal)} left`) : 'Outside salary'}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Coin Amount Forge Box */}
+          <div className="coin-forge-amount-box">
+            <div className="coin-forge-amount-top">
+              <label className="coin-forge-amount-lbl" htmlFor="add-funds-amount">
+                COIN VALUE ({symbol})
+              </label>
+              {amount && (
+                <button
+                  type="button"
+                  className="coin-forge-clear-btn"
+                  onClick={() => setAmount('')}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="coin-forge-input-row">
+              <span className="coin-forge-currency">{symbol}</span>
+              <input
+                id="add-funds-amount"
+                ref={inputRef}
+                className="coin-forge-input"
+                type="number"
+                inputMode="decimal"
+                min="0.01"
+                step="0.01"
+                required
+                placeholder="0.00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </div>
+            <div className="coin-forge-amount-meta">
+              {showKHR && khrRate > 0 && parsedAmount > 0 ? (
+                <span>{fmtKHR(parsedAmount)}</span>
+              ) : (
+                <span>
+                  {isSalarySource
+                    ? parsedAmount > 0 && !exceedsSource
+                      ? `After coin: ${fmtMoney(afterSourceBalance)} left`
+                      : `Deducts from ${SOURCE_CARDS.find((c) => c.id === source)?.label}`
+                    : 'Does not deduct from salary'}
+                </span>
+              )}
+              <span className="coin-forge-xp-pill">🪙 +10 XP</span>
+            </div>
+          </div>
+
+          {exceedsSource && (
+            <div className="coin-forge-warn" role="alert">
+              ⚠️ Not enough in {SOURCE_CARDS.find((c) => c.id === source)?.label} ({fmtMoney(sourceBalance)} left). Pick another source or lower the amount.
+            </div>
+          )}
+
+          {/* Arcade Quick Chips */}
+          <div className="coin-forge-chips" role="group" aria-label="Quick amount chips">
+            {[1, 5, 10, 25].map((chip) => (
               <button
                 key={chip}
                 type="button"
-                className="goals-chip"
+                className="coin-forge-chip"
                 onClick={() => addChip(chip)}
+                disabled={isSalarySource && sourceBalance <= 0}
               >
                 +{symbol}{chip}
               </button>
             ))}
+            <button
+              type="button"
+              className="coin-forge-chip coin-forge-chip--max"
+              onClick={applyMax}
+              disabled={(isSalarySource && sourceBalance <= 0) || (!isSalarySource && goalRemaining <= 0)}
+            >
+              MAX
+            </button>
           </div>
 
-          <div
-            style={{
-              padding: '10px 12px',
-              background: 'rgba(255,255,255,0.04)',
-              borderRadius: 10,
-              fontSize: 12,
-              color: 'var(--g-muted)',
-              marginBottom: 14,
-            }}
-          >
-            Coins are added to your waiting tray. Drop them into the 3D piggy bank in Play mode to count them toward your goal!
+          {/* Optional Note */}
+          <input
+            type="text"
+            maxLength={120}
+            className="coin-forge-note"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Optional note (e.g. Weekly save, bonus)"
+          />
+
+          <div className="coin-forge-tip">
+            <span>🐷</span>
+            <span>Coin goes to your waiting tray — drop it into the 3D piggy in Play mode to claim +10 XP!</span>
           </div>
 
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-            <button type="button" className="goals-btn goals-btn-ghost" onClick={onClose}>
+          <div className="coin-forge-actions">
+            <button type="button" className="goals-btn goals-btn-ghost" onClick={safeClose}>
               Cancel
             </button>
             <button
               type="submit"
-              className="goals-btn goals-btn-primary"
-              disabled={isPending || !amount || Number(amount) <= 0}
+              className="coin-forge-submit-btn"
+              disabled={isPending || parsedAmount <= 0 || exceedsSource}
+              id="btn-mint-goal-coin"
             >
-              {isPending ? 'Adding...' : 'Save Coin'}
+              {isPending
+                ? 'Minting…'
+                : parsedAmount > 0
+                  ? `🪙 Mint Coin (${fmtMoney(parsedAmount)})`
+                  : '🪙 Mint Coin'}
             </button>
           </div>
         </form>
@@ -192,6 +382,8 @@ export default function GoalsManagePage({
   pushNotification,
   openNewGoalTick = 0,
   onPlayGoal,
+  salaryWallets = null,
+  onGoalFundedFromSalary,
 }) {
   const { data: goals = [], isLoading } = useGoals();
   const createGoal = useCreateGoal();
@@ -282,13 +474,33 @@ export default function GoalsManagePage({
     }
   };
 
-  const handleDepositSubmit = async (amount) => {
+  const handleDepositSubmit = async ({ amount, fundingSource = 'external', note = '' }) => {
     if (!fundingGoal) return;
     const goalId = fundingGoal._id || fundingGoal.id;
     try {
-      await createDeposit.mutateAsync({ amount, targetGoalId: goalId });
+      const data = await createDeposit.mutateAsync({
+        amount,
+        targetGoalId: goalId,
+        fundingSource,
+        note,
+        date: salaryWallets?.date,
+        month: salaryWallets?.month,
+        year: salaryWallets?.year,
+        periodLabel: salaryWallets?.periodLabel,
+        currency: salaryWallets?.currency,
+      });
+      if (data?.expense) {
+        onGoalFundedFromSalary?.(data.expense);
+      }
       setFundingGoal(null);
       setCoinToast({ goalId, goalName: fundingGoal.name });
+      if (fundingSource !== 'external') {
+        const srcLabel = SOURCE_CARDS.find((c) => c.id === fundingSource)?.label || fundingSource;
+        pushNotification?.(
+          `🪙 Minted ${fmtAmount(amount)} coin from ${srcLabel}!`,
+          'success',
+        );
+      }
     } catch (err) {
       pushNotification?.(err.message, 'error');
     }
@@ -612,6 +824,7 @@ export default function GoalsManagePage({
           symbol={symbol}
           showKHR={showKHR}
           khrRate={khrRate}
+          salaryWallets={salaryWallets}
           isPending={createDeposit.isPending}
           onClose={() => setFundingGoal(null)}
           onSubmitted={handleDepositSubmit}

@@ -2,7 +2,9 @@ const mongoose = require('mongoose');
 const { z } = require('zod');
 const Goal = require('../models/Goal');
 const Deposit = require('../models/Deposit');
+const Expense = require('../models/Expense');
 const User = require('../models/User');
+const { rebuildSnapshot } = require('./PeriodSnapshotController');
 const { computeGoalMetrics, computePlacementUpdate, getPhnomPenhDateString, getPreviousDayString } = require('../utils/goalLogic');
 const {
     GOAL_COMPLETION_BONUS_POINTS,
@@ -20,8 +22,23 @@ const amountSchema = z.number()
     });
 
 const createDepositSchema = z.object({
-    amount: z.preprocess((v) => (typeof v === 'string' ? Number(v) : v), amountSchema)
+    amount: z.preprocess((v) => (typeof v === 'string' ? Number(v) : v), amountSchema),
+    fundingSource: z.enum(['savings', 'wants', 'needs', 'external']).optional().default('external'),
+    note: z.string().trim().max(120).optional().default(''),
+    date: z.string().optional(),
+    month: z.number().int().min(0).max(11).optional(),
+    year: z.number().int().optional(),
+    periodLabel: z.string().optional(),
+    currency: z.string().optional()
 });
+
+function toPeriodKey(expense) {
+    if (expense.year == null || expense.month == null) return null;
+    const label = expense.periodLabel || '';
+    if (label.startsWith('Period A')) return `${expense.year}-${expense.month}-A`;
+    if (label.startsWith('Period B')) return `${expense.year}-${expense.month}-B`;
+    return `${expense.year}-${expense.month}-monthly`;
+}
 
 const createGoalSchema = z.object({
     id: z.number().optional(),
@@ -201,15 +218,51 @@ exports.createDeposit = async (req, res) => {
         if (!goal) return res.status(404).json({ message: 'Goal not found' });
 
         const amount = Math.round(parsed.data.amount * 100) / 100;
+        const fundingSource = parsed.data.fundingSource || 'external';
+        const note = parsed.data.note || '';
+
+        let savedExpense = null;
+        if (fundingSource === 'savings' || fundingSource === 'wants' || fundingSource === 'needs') {
+            const now = new Date();
+            const expDate = parsed.data.date || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            const expMonth = parsed.data.month ?? now.getMonth();
+            const expYear = parsed.data.year ?? now.getFullYear();
+            const expCurrency = parsed.data.currency || goal.currency || 'USD';
+            const desc = note ? `Goal: ${goal.name} · ${note}` : `Goal: ${goal.name}`;
+
+            savedExpense = await Expense.create({
+                userId: req.user.id,
+                id: Date.now(),
+                desc,
+                amount,
+                originalAmount: amount,
+                originalCurrency: expCurrency,
+                category: 'goal-deposit',
+                categoryLabel: 'Saving Goal',
+                categoryIcon: goal.icon || '🎯',
+                type: fundingSource,
+                date: expDate,
+                month: expMonth,
+                year: expYear,
+                periodLabel: parsed.data.periodLabel || ''
+            });
+
+            const key = toPeriodKey(savedExpense);
+            if (key) rebuildSnapshot(key, req.user.id).catch(() => {});
+        }
+
         const deposit = await Deposit.create({
             goalId: goal._id,
             userId: req.user.id,
             amount,
             placed: false,
-            depositedAt: new Date()
+            depositedAt: new Date(),
+            fundingSource,
+            note,
+            expenseId: savedExpense ? savedExpense.id : null
         });
 
-        res.status(201).json({ deposit });
+        res.status(201).json({ deposit, expense: savedExpense });
     } catch (err) {
         res.status(500).json({ message: err.message });
     }

@@ -7,7 +7,14 @@ const DepositSchema = new mongoose.Schema({
     depositedAt: { type: Date, default: Date.now },
     placed: { type: Boolean, default: false },
     placedAt: { type: Date, default: null },
-    pointsAwarded: { type: Number, default: 0 }
+    pointsAwarded: { type: Number, default: 0 },
+    fundingSource: {
+        type: String,
+        enum: ['savings', 'wants', 'needs', 'external'],
+        default: 'external'
+    },
+    note: { type: String, default: '', trim: true, maxlength: 120 },
+    expenseId: { type: Number, default: null }
 });
 
 DepositSchema.index({ goalId: 1, placed: 1, depositedAt: 1 });
