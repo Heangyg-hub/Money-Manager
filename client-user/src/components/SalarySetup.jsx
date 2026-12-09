@@ -238,6 +238,17 @@ export default function SalarySetup({
   // Effective rate: user-entered > auto default
   const effectiveRate = parseFloat(khrRate) || KHR_RATES[localCurrency] || 4000;
 
+  function closeSalaryModal() {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    setShow(false);
+    if (typeof window !== "undefined") {
+      window.scrollTo(0, 0);
+      setTimeout(() => window.scrollTo(0, 0), 120);
+    }
+  }
+
   function handleSave() {
     if (!monthly || monthly <= 0) return;
     onSave({
@@ -249,7 +260,7 @@ export default function SalarySetup({
       payDay2: normDays.payDay2,
       showKHR
     });
-    setShow(false);
+    closeSalaryModal();
   }
 
   const isBi = localPayroll === "bimonthly";
@@ -327,7 +338,7 @@ export default function SalarySetup({
               </div>
               <button
                 className="modal-close-btn"
-                onClick={() => setShow(false)}
+                onClick={closeSalaryModal}
               >
                 ✕
               </button>

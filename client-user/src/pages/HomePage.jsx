@@ -186,6 +186,7 @@ export default function HomePage() {
     localStorage.setItem("activeView", activeView);
     if (typeof window === "undefined") return;
     window.scrollTo(0, 0);
+    document.querySelector(".main-content")?.scrollTo?.(0, 0);
     const targetPath =
       activeView === "goals" && playGoalId
         ? `/goals/${encodeURIComponent(playGoalId)}/play`
@@ -212,6 +213,29 @@ export default function HomePage() {
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  // Prevent mobile PWA soft-keyboard dismissal from leaving the root viewport shifted upward
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    let timer = null;
+    const resetRootScroll = () => {
+      if (window.scrollY !== 0 || document.documentElement.scrollTop !== 0) {
+        window.scrollTo(0, 0);
+      }
+    };
+    const onFocusOut = () => {
+      clearTimeout(timer);
+      timer = setTimeout(resetRootScroll, 120);
+    };
+    const vv = window.visualViewport;
+    document.addEventListener("focusout", onFocusOut);
+    vv?.addEventListener?.("resize", onFocusOut);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("focusout", onFocusOut);
+      vv?.removeEventListener?.("resize", onFocusOut);
+    };
   }, []);
 
   useEffect(() => {
