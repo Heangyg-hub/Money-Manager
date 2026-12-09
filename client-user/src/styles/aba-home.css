@@ -786,6 +786,32 @@
   cursor: pointer;
 }
 
+.onboard-login-btn {
+  width: 100%;
+  margin-top: 12px;
+  padding: 11px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: transparent;
+  color: #94a3b8;
+  font-family: var(--font-family);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.onboard-login-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(148, 163, 184, 0.38);
+  color: #f8fafc;
+}
+
+.onboard-login-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Received Money Alert Modal */
 .recv-modal-overlay {
   z-index: 1350;

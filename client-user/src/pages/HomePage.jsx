@@ -1716,6 +1716,7 @@ export default function HomePage() {
               onSaveSalary={handleSalarySave}
               onComplete={finishOnboarding}
               onSkip={finishOnboarding}
+              onLogout={logout}
             />
           )}
         {activeView === "dashboard" && (

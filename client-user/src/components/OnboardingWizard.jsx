@@ -13,6 +13,7 @@ export default function OnboardingWizard({
   onSaveProfile,
   onSaveSalary,
   onComplete,
+  onLogout,
 }) {
   const hasPhone = Boolean(user?.phoneNumber?.trim());
   const { isKhmer } = useLanguage();
@@ -402,6 +403,16 @@ export default function OnboardingWizard({
               </button>
             </div>
           </form>
+        )}
+        {onLogout && (
+          <button
+            type="button"
+            className="onboard-login-btn"
+            onClick={onLogout}
+            disabled={saving || uploading}
+          >
+            {isKhmer ? "← ត្រឡប់ទៅកាន់ទំព័រចូលគណនី" : "← Back to Login"}
+          </button>
         )}
         </div>
       </div>
