@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mm-shell-v2';
+const CACHE_NAME = 'mm-shell-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -11,6 +11,7 @@ self.addEventListener('install', (event) => {
           '/Logo_system/accounting.png',
           '/Logo_system/accounting-192.png',
           '/Logo_system/accounting-180.png',
+          '/Logo_system/notif-badge-96.png',
         ])
         .catch(() => {}),
     ),
@@ -51,7 +52,7 @@ self.addEventListener('push', (event) => {
   const options = {
     body: payload.body || 'Tap to check or claim your salary.',
     icon: '/Logo_system/accounting-192.png',
-    badge: '/Logo_system/accounting-192.png',
+    badge: '/Logo_system/notif-badge-96.png',
     tag: payload.tag || 'mm-payday',
     vibrate: [120, 60, 120],
     data: { url: payload.url || '/?openPayroll=1' },

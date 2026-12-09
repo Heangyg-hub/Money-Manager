@@ -41,7 +41,7 @@ export async function showSystemNotification({ title, body, tag = 'mm-payday', u
   const options = {
     body,
     icon: '/Logo_system/accounting-192.png',
-    badge: '/Logo_system/accounting-192.png',
+    badge: '/Logo_system/notif-badge-96.png',
     tag,
     renotify: true,
     vibrate: [120, 60, 120],
