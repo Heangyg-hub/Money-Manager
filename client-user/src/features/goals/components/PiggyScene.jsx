@@ -197,6 +197,7 @@ function SceneRig({
           shakeSignal={shakeSignal}
           hopSignal={hopSignal}
           cracked={cracked}
+          viewMode={viewMode}
           onCoinEntered={onCoinEntered}
         />
       </Physics>
@@ -207,6 +208,7 @@ function SceneRig({
         squashSignal={squashSignal}
         hopSignal={hopSignal}
         glowSignal={glowSignal}
+        shakeSignal={shakeSignal}
         isHoldingCoin={isHoldingCoin}
         isCoinNearSlot={isCoinNearSlot}
         cracked={cracked}

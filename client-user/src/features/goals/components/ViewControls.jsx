@@ -7,6 +7,8 @@ export default function ViewControls({
   onToggleFullscreen,
   autoSpin,
   onToggleSpin,
+  onShake,
+  shakeDisabled = false,
   onSelectPreset,
   reducedMotion,
 }) {
@@ -72,6 +74,19 @@ export default function ViewControls({
           aria-pressed={autoSpin}
         >
           ↻ Spin 360°
+        </button>
+      )}
+
+      {onShake && (
+        <button
+          type="button"
+          className="play-ctrl-btn"
+          onClick={onShake}
+          disabled={shakeDisabled}
+          title="Shake piggy bank"
+          aria-label="Shake piggy bank"
+        >
+          🫨 Shake
         </button>
       )}
 {/* 

@@ -53,6 +53,7 @@ export default function Piggy({
   squashSignal = 0,
   hopSignal = 0,
   glowSignal = 0,
+  shakeSignal = 0,
   isHoldingCoin = false,
   isCoinNearSlot = false,
   cracked = false,
@@ -84,10 +85,12 @@ export default function Piggy({
   const crackProgressRef = useRef(0);
   const happyTimerRef = useRef(0);
   const blinkTimerRef = useRef(2.4);
+  const shakeTimerRef = useRef(0);
 
   const lastSquashRef = useRef(squashSignal);
   const lastHopRef = useRef(hopSignal);
   const lastGlowRef = useRef(glowSignal);
+  const lastShakeRef = useRef(shakeSignal);
   const isFrontSolidRef = useRef(viewMode === 'solid');
 
   const xrayMaterial = useMemo(() => {
@@ -203,6 +206,14 @@ export default function Piggy({
     }
   }, [glowSignal]);
 
+  useEffect(() => {
+    if (shakeSignal !== lastShakeRef.current) {
+      lastShakeRef.current = shakeSignal;
+      shakeTimerRef.current = reducedMotion ? 0.18 : 0.48;
+      happyTimerRef.current = 1.0;
+    }
+  }, [shakeSignal, reducedMotion]);
+
   const activeBodyMat = viewMode === 'xray' ? xrayMaterial : solidMaterial;
 
   useFrame((state, delta) => {
@@ -249,9 +260,18 @@ export default function Piggy({
     xrayMaterial.uniforms.uGlow.value = glowRef.current;
     solidMaterial.emissiveIntensity = glowRef.current * 0.55;
 
+    if (shakeTimerRef.current > 0) {
+      shakeTimerRef.current = Math.max(0, shakeTimerRef.current - dt);
+    }
+
     if (rootRef.current) {
       const base = scaleRef.current;
+      const shakeProgress = shakeTimerRef.current / 0.48;
+      const shakeEnv = shakeProgress * shakeProgress;
+      const shakeWave = shakeTimerRef.current > 0 ? Math.sin(t * 42) * shakeEnv : 0;
+      rootRef.current.position.x = shakeWave * (reducedMotion ? 0.025 : 0.095);
       rootRef.current.position.y = idleFloat + hopYRef.current;
+      rootRef.current.rotation.z = shakeWave * (reducedMotion ? 0.03 : 0.12);
       rootRef.current.scale.set(
         base * (1 + sq * 0.65),
         base * (1 - sq),

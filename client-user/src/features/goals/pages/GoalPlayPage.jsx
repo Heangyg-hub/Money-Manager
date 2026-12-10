@@ -10,7 +10,7 @@ import CoinTray from '../components/CoinTray';
 import ViewControls from '../components/ViewControls';
 import ThemePicker from '../components/ThemePicker';
 import {
-  playCoinSound,
+  playCoinDropSound,
   playOinkSound,
   playRattleSound,
   playMilestoneSound,
@@ -205,9 +205,10 @@ export default function GoalPlayPage({
   );
 
   const activeGoal = hudOverride || goal;
+  const targetAmount = Number(activeGoal?.targetAmount || 0);
   const savedDisplay = Number(
     activeGoal?.displaySaved ??
-      Math.min(Number(activeGoal?.savedAmount || 0), Number(activeGoal?.targetAmount || 0))
+      Math.min(Number(activeGoal?.savedAmount || 0), targetAmount)
   );
   const points = Number(activeGoal?.points || 0);
   const streakDays = Number(activeGoal?.streak?.current || 0);
@@ -215,15 +216,17 @@ export default function GoalPlayPage({
   const totalInsideCount = Math.max(simCoins.length, Number(activeGoal?.placedCount || 0));
 
   const applyServerLanding = useCallback(
-    (depositId, amount, result) => {
+    (depositId, amount, result, { skipSound = false } = {}) => {
       if (result?.goal) {
         setHudOverride(result.goal);
       }
-      setSquashSignal((s) => s + 1);
-      setSparkleKey((k) => k + 1);
-      playCoinSound();
-      if (typeof navigator !== 'undefined' && navigator.vibrate) {
-        navigator.vibrate(30);
+      if (!skipSound) {
+        setSquashSignal((s) => s + 1);
+        setSparkleKey((k) => k + 1);
+        playCoinDropSound();
+        if (typeof navigator !== 'undefined' && navigator.vibrate) {
+          navigator.vibrate(30);
+        }
       }
 
       const lid = `${depositId}-${Date.now()}`;
@@ -381,7 +384,7 @@ export default function GoalPlayPage({
             entry.result = res;
             if (entry.entered) {
               pendingPlacementsRef.current.delete(depositId);
-              applyServerLanding(depositId, coin.amount, res);
+              applyServerLanding(depositId, coin.amount, res, { skipSound: entry.soundPlayed });
             }
           }
           return res;
@@ -400,6 +403,7 @@ export default function GoalPlayPage({
 
       pendingPlacementsRef.current.set(depositId, {
         entered: false,
+        soundPlayed: false,
         result: null,
         amount: coin.amount,
         promise,
@@ -417,9 +421,20 @@ export default function GoalPlayPage({
       const entry = pendingPlacementsRef.current.get(depositId);
       if (!entry) return;
       entry.entered = true;
+
+      if (!entry.soundPlayed) {
+        entry.soundPlayed = true;
+        setSquashSignal((s) => s + 1);
+        setSparkleKey((k) => k + 1);
+        playCoinDropSound();
+        if (typeof navigator !== 'undefined' && navigator.vibrate) {
+          navigator.vibrate(30);
+        }
+      }
+
       if (entry.result) {
         pendingPlacementsRef.current.delete(depositId);
-        applyServerLanding(depositId, entry.amount, entry.result);
+        applyServerLanding(depositId, entry.amount, entry.result, { skipSound: true });
       }
     },
     [applyServerLanding]
@@ -432,16 +447,83 @@ export default function GoalPlayPage({
     );
   }, []);
 
-  const handleShake = () => {
+  const handleShake = useCallback(() => {
+    if (cracked) return;
     setShakeSignal((s) => s + 1);
     setHopSignal((h) => h + 1);
-    playRattleSound(Math.max(1, totalInsideCount));
-  };
+    playRattleSound(totalInsideCount);
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      navigator.vibrate([20, 35, 20]);
+    }
+  }, [cracked, totalInsideCount]);
+
+  // ABA-style physical phone shake via DeviceMotionEvent (auto on Android, tap-permission on iOS)
+  const [motionGranted, setMotionGranted] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      'DeviceMotionEvent' in window &&
+      typeof window.DeviceMotionEvent.requestPermission !== 'function'
+  );
+  const lastAccRef = useRef(null);
+  const lastPhoneShakeRef = useRef(0);
+
+  const ensureMotionPermission = useCallback(() => {
+    if (
+      typeof window !== 'undefined' &&
+      'DeviceMotionEvent' in window &&
+      typeof window.DeviceMotionEvent.requestPermission === 'function' &&
+      !motionGranted
+    ) {
+      window.DeviceMotionEvent.requestPermission()
+        .then((res) => {
+          if (res === 'granted') setMotionGranted(true);
+        })
+        .catch(() => {});
+    }
+  }, [motionGranted]);
+
+  useEffect(() => {
+    if (!motionGranted || isTabHidden || cracked) return undefined;
+    if (typeof window === 'undefined' || !('DeviceMotionEvent' in window)) return undefined;
+
+    const SHAKE_DELTA_THRESHOLD = 16;
+    const SHAKE_COOLDOWN_MS = 750;
+
+    const onDeviceMotion = (e) => {
+      const acc = e.accelerationIncludingGravity || e.acceleration;
+      if (!acc || acc.x == null || acc.y == null || acc.z == null) return;
+
+      const prev = lastAccRef.current;
+      lastAccRef.current = { x: acc.x, y: acc.y, z: acc.z };
+      if (!prev) return;
+
+      const delta = Math.hypot(acc.x - prev.x, acc.y - prev.y, acc.z - prev.z);
+      if (delta >= SHAKE_DELTA_THRESHOLD) {
+        const now = Date.now();
+        if (now - lastPhoneShakeRef.current >= SHAKE_COOLDOWN_MS) {
+          lastPhoneShakeRef.current = now;
+          handleShake();
+        }
+      }
+    };
+
+    window.addEventListener('devicemotion', onDeviceMotion, { passive: true });
+    return () => {
+      window.removeEventListener('devicemotion', onDeviceMotion);
+      lastAccRef.current = null;
+    };
+  }, [motionGranted, isTabHidden, cracked, handleShake]);
+
+  const handleShakeButtonClick = useCallback(() => {
+    ensureMotionPermission();
+    handleShake();
+  }, [ensureMotionPermission, handleShake]);
 
   const handleTapPig = useCallback(() => {
+    ensureMotionPermission();
     setHopSignal((h) => h + 1);
     playOinkSound();
-  }, []);
+  }, [ensureMotionPermission]);
 
   if (goalLoading) {
     return (
@@ -511,6 +593,12 @@ export default function GoalPlayPage({
           <div className="play-hud-label">Saved</div>
           <div className="play-hud-value">
             {savedDisplay.toLocaleString('en-US', { maximumFractionDigits: 2 })} {symbol}
+          </div>
+        </div>
+        <div className="play-hud-card">
+          <div className="play-hud-label">Target</div>
+          <div className="play-hud-value">
+            {targetAmount.toLocaleString('en-US', { maximumFractionDigits: 2 })} {symbol}
           </div>
         </div>
         <div className="play-hud-card">
@@ -588,6 +676,8 @@ export default function GoalPlayPage({
           }}
           autoSpin={autoSpin}
           onToggleSpin={() => setAutoSpin((s) => !s)}
+          onShake={handleShakeButtonClick}
+          shakeDisabled={cracked}
           onSelectPreset={(name) => {
             setAutoSpin(false);
             setPresetCommand((prev) => ({ name, id: prev.id + 1 }));
@@ -698,9 +788,10 @@ export default function GoalPlayPage({
           type="button"
           className="goals-btn goals-btn-ghost"
           style={{ width: '100%' }}
-          onClick={handleShake}
+          onClick={handleShakeButtonClick}
+          disabled={cracked}
         >
-          🫨 Shake piggy
+          🫨 Shake phone or tap
         </button>
       </div> */}
 
