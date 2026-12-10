@@ -1614,6 +1614,10 @@ function AppearanceSheet({
                           alt={em.label}
                           style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                           draggable={false}
+                          onError={(e) => {
+                            const btn = e.currentTarget.closest('button');
+                            if (btn) btn.style.display = 'none';
+                          }}
                         />
                       </span>
                       <span style={{ fontSize: 10, fontWeight: 700, whiteSpace: 'nowrap' }}>

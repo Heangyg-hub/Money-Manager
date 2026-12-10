@@ -15,7 +15,6 @@ export const KHMER_EMBLEMS = [
   { id: 'kbach-khmer-31', label: 'Kbach 31', src: '/theme-khmer/kbach-khmer-31.svg' },
   { id: 'kbach-khmer-32', label: 'Kbach 32', src: '/theme-khmer/kbach-khmer-32.svg' },
   { id: 'kbach-khmer-33', label: 'Kbach 33', src: '/theme-khmer/kbach-khmer-33.svg' },
-  { id: 'kbach-khmer-35', label: 'Kbach 35', src: '/theme-khmer/kbach-khmer-35.svg' },
   { id: 'kbach-khmer-40', label: 'Kbach 40', src: '/theme-khmer/kbach-khmer-40.svg' },
   { id: 'kbach-khmer-41', label: 'Kbach 41', src: '/theme-khmer/kbach-khmer-41.svg' },
   { id: 'kbach-khmer-43', label: 'Kbach 43', src: '/theme-khmer/kbach-khmer-43.svg' },
