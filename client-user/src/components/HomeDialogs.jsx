@@ -58,17 +58,10 @@ export function ExpenseConfirmDialog({
     budgetAmount,
     needsConversion,
     appliedRate,
-    appliedRateType,
     budgetBucket,
     budgetBucketLabel,
   } = preview;
   const shownRate = appliedRate || exchangeRate;
-  const rateTypeTag =
-    appliedRateType === "buy"
-      ? "Buy (USD → KHR)"
-      : appliedRateType === "sell"
-        ? "Sell (KHR → USD)"
-        : null;
 
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -161,7 +154,7 @@ export function ExpenseConfirmDialog({
           <div className="expense-confirm-details">
             <div className="expense-confirm-row">
               <span className="expense-confirm-row-label">
-                {rateTypeTag ? `Exchange rate · ${rateTypeTag}` : "Exchange rate"}
+                Exchange rate
               </span>
               <span className="expense-confirm-row-value">
                 1 {salaryCurrency === "KHR" ? "USD" : salaryCurrency} ={" "}

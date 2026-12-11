@@ -16,8 +16,7 @@ export default function AdminExchangeRatePage() {
     updatedBy: null,
   });
   const [bankNameInput, setBankNameInput] = useState('');
-  const [bankBuyInput, setBankBuyInput] = useState('');
-  const [bankSellInput, setBankSellInput] = useState('');
+  const [bankRateInput, setBankRateInput] = useState('');
   const [editingBankIdx, setEditingBankIdx] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -92,14 +91,13 @@ export default function AdminExchangeRatePage() {
   const handleSaveBank = async (e) => {
     e.preventDefault();
     const name = bankNameInput.trim();
-    const buyRate = parseFloat(bankBuyInput) || 0;
-    const sellRate = parseFloat(bankSellInput) || 0;
+    const rate = parseFloat(bankRateInput) || 0;
     if (!name) {
       showToast('Please enter a bank name.', 'error');
       return;
     }
-    if (buyRate <= 0 || sellRate <= 0) {
-      showToast('Please enter valid Buy and Sell rates (> 0).', 'error');
+    if (rate <= 0) {
+      showToast('Please enter a valid exchange rate (> 0).', 'error');
       return;
     }
 
@@ -108,14 +106,14 @@ export default function AdminExchangeRatePage() {
       nextBanks[editingBankIdx] = {
         ...nextBanks[editingBankIdx],
         name,
-        buyRate,
-        sellRate,
+        buyRate: rate,
+        sellRate: rate,
       };
     } else {
       nextBanks.push({
         name,
-        buyRate,
-        sellRate,
+        buyRate: rate,
+        sellRate: rate,
         isActive: true,
         isDefault: nextBanks.length === 0,
       });
@@ -123,11 +121,10 @@ export default function AdminExchangeRatePage() {
 
     await persistSetting(
       { banks: nextBanks, useCustomRate: true },
-      editingBankIdx !== null ? `Updated ${name} rates.` : `Added ${name} bank rates.`,
+      editingBankIdx !== null ? `Updated ${name} rate.` : `Added ${name} bank rate.`,
     );
     setBankNameInput('');
-    setBankBuyInput('');
-    setBankSellInput('');
+    setBankRateInput('');
     setEditingBankIdx(null);
   };
 
@@ -153,8 +150,7 @@ export default function AdminExchangeRatePage() {
     if (editingBankIdx === idx) {
       setEditingBankIdx(null);
       setBankNameInput('');
-      setBankBuyInput('');
-      setBankSellInput('');
+      setBankRateInput('');
     }
   };
 
@@ -250,70 +246,30 @@ export default function AdminExchangeRatePage() {
                 1 USD in KHR (៛)
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, width: '100%' }}>
-                <div
-                  style={{
-                    background: 'var(--bg-secondary, rgba(15,23,42,0.5))',
-                    borderRadius: 12,
-                    padding: '16px 12px',
-                    border: '1px solid var(--border-subtle)',
-                    textAlign: 'center',
-                  }}
-                >
-                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: '#10b981' }}>
-                    Buy · USD → KHR
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 26,
-                      fontWeight: 800,
-                      color: resolved.isCustomActive ? '#f59e0b' : 'var(--text-primary)',
-                      marginTop: 4,
-                    }}
-                  >
-                    {resolved.buyRate.toLocaleString(undefined, { maximumFractionDigits: 2 })} ៛
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-                    Pay KHR from USD
-                  </div>
+              <div
+                style={{
+                  background: 'var(--bg-secondary, rgba(15,23,42,0.5))',
+                  borderRadius: 12,
+                  padding: '16px 12px',
+                  border: '1px solid var(--border-subtle)',
+                  textAlign: 'center',
+                  width: '100%',
+                }}
+              >
+                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: '#f59e0b' }}>
+                  1 USD = KHR
                 </div>
-
                 <div
                   style={{
-                    background: 'var(--bg-secondary, rgba(15,23,42,0.5))',
-                    borderRadius: 12,
-                    padding: '16px 12px',
-                    border: '1px solid var(--border-subtle)',
-                    textAlign: 'center',
+                    fontSize: 28,
+                    fontWeight: 800,
+                    color: resolved.isCustomActive ? '#f59e0b' : 'var(--text-primary)',
+                    marginTop: 4,
                   }}
                 >
-                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: '#60a5fa' }}>
-                    Sell · KHR → USD
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 26,
-                      fontWeight: 800,
-                      color: resolved.isCustomActive ? '#f59e0b' : 'var(--text-primary)',
-                      marginTop: 4,
-                    }}
-                  >
-                    {resolved.sellRate.toLocaleString(undefined, { maximumFractionDigits: 2 })} ៛
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-                    Pay USD from KHR
-                  </div>
+                  {resolved.buyRate.toLocaleString(undefined, { maximumFractionDigits: 2 })} ៛
                 </div>
               </div>
-
-              {resolved.sellRate !== resolved.buyRate && (
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  Spread:{' '}
-                  <strong style={{ color: 'var(--text-primary)' }}>
-                    {Math.abs(resolved.sellRate - resolved.buyRate).toLocaleString(undefined, { maximumFractionDigits: 2 })} ៛
-                  </strong>
-                </div>
-              )}
             </div>
           </div>
 
@@ -326,14 +282,14 @@ export default function AdminExchangeRatePage() {
               overflow: 'hidden',
             }}
           >
-            {/* Banks Buy & Sell Rates Management */}
+            {/* Banks Rates Management */}
             <div style={{ padding: '20px 22px' }}>
               <div style={{ marginBottom: 14 }}>
                 <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: 15 }}>
-                  Banks Buy &amp; Sell Rates
+                  Banks Exchange Rates
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
-                  Add banks (e.g. ABA Bank, ACLEDA, Wing) so users can view or choose a bank rate when adding expenses.
+                  Add banks (e.g. ABA Bank, ACLEDA, Wing) with a single 1 USD = KHR rate for expense conversion.
                 </div>
               </div>
 
@@ -341,7 +297,7 @@ export default function AdminExchangeRatePage() {
                 onSubmit={handleSaveBank}
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'minmax(180px, 1.6fr) minmax(120px, 1fr) minmax(120px, 1fr) auto',
+                  gridTemplateColumns: 'minmax(180px, 1.6fr) minmax(140px, 1fr) auto',
                   gap: 12,
                   alignItems: 'end',
                   marginBottom: 20,
@@ -365,32 +321,17 @@ export default function AdminExchangeRatePage() {
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 6 }}>
-                    Buy (USD → KHR)
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#f59e0b', marginBottom: 6 }}>
+                    Rate (1 USD = KHR)
                   </label>
                   <input
                     type="number"
                     min="1"
                     step="any"
                     className="form-input"
-                    placeholder="4060"
-                    value={bankBuyInput}
-                    onChange={(e) => setBankBuyInput(e.target.value)}
-                    disabled={saving}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#60a5fa', marginBottom: 6 }}>
-                    Sell (KHR → USD)
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    step="any"
-                    className="form-input"
-                    placeholder="4088"
-                    value={bankSellInput}
-                    onChange={(e) => setBankSellInput(e.target.value)}
+                    placeholder="4100"
+                    value={bankRateInput}
+                    onChange={(e) => setBankRateInput(e.target.value)}
                     disabled={saving}
                   />
                 </div>
@@ -401,8 +342,7 @@ export default function AdminExchangeRatePage() {
                       onClick={() => {
                         setEditingBankIdx(null);
                         setBankNameInput('');
-                        setBankBuyInput('');
-                        setBankSellInput('');
+                        setBankRateInput('');
                       }}
                       style={{
                         padding: '10px 14px',
@@ -431,7 +371,7 @@ export default function AdminExchangeRatePage() {
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 14 }}>
                   {setting.banks.map((b, idx) => {
-                    const spread = Math.max(0, Number(b.sellRate) - Number(b.buyRate));
+                    const rate = Number(b.buyRate) || Number(b.sellRate) || 0;
                     return (
                       <div
                         key={b._id || `${b.name}-${idx}`}
@@ -478,7 +418,7 @@ export default function AdminExchangeRatePage() {
                               {b.name}
                             </strong>
                           </div>
-                          {b.isDefault ? (
+                          {b.isDefault && (
                             <span
                               style={{
                                 fontSize: 10,
@@ -495,43 +435,22 @@ export default function AdminExchangeRatePage() {
                             >
                               Default
                             </span>
-                          ) : (
-                            <span style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>
-                              Spread {spread.toLocaleString()} ៛
-                            </span>
                           )}
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                          <div
-                            style={{
-                              padding: '10px 12px',
-                              borderRadius: 10,
-                              background: 'rgba(16,185,129,0.08)',
-                              border: '1px solid rgba(16,185,129,0.2)',
-                            }}
-                          >
-                            <div style={{ fontSize: 10, fontWeight: 700, color: '#10b981', textTransform: 'uppercase' }}>
-                              Buy (USD→KHR)
-                            </div>
-                            <div style={{ fontSize: 16, fontWeight: 800, color: '#f8fafc', marginTop: 2 }}>
-                              {Number(b.buyRate).toLocaleString()} ៛
-                            </div>
+                        <div
+                          style={{
+                            padding: '10px 12px',
+                            borderRadius: 10,
+                            background: 'rgba(245,158,11,0.08)',
+                            border: '1px solid rgba(245,158,11,0.22)',
+                          }}
+                        >
+                          <div style={{ fontSize: 10, fontWeight: 700, color: '#fbbf24', textTransform: 'uppercase' }}>
+                            1 USD = KHR
                           </div>
-                          <div
-                            style={{
-                              padding: '10px 12px',
-                              borderRadius: 10,
-                              background: 'rgba(96,165,250,0.08)',
-                              border: '1px solid rgba(96,165,250,0.2)',
-                            }}
-                          >
-                            <div style={{ fontSize: 10, fontWeight: 700, color: '#60a5fa', textTransform: 'uppercase' }}>
-                              Sell (KHR→USD)
-                            </div>
-                            <div style={{ fontSize: 16, fontWeight: 800, color: '#f8fafc', marginTop: 2 }}>
-                              {Number(b.sellRate).toLocaleString()} ៛
-                            </div>
+                          <div style={{ fontSize: 18, fontWeight: 800, color: '#f8fafc', marginTop: 2 }}>
+                            {rate.toLocaleString()} ៛
                           </div>
                         </div>
 
@@ -557,7 +476,7 @@ export default function AdminExchangeRatePage() {
                             </button>
                           ) : (
                             <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                              Spread: <strong style={{ color: '#f8fafc' }}>{spread.toLocaleString()} ៛</strong>
+                              Active default
                             </span>
                           )}
                           <div style={{ display: 'flex', gap: 6 }}>
@@ -566,8 +485,7 @@ export default function AdminExchangeRatePage() {
                               onClick={() => {
                                 setEditingBankIdx(idx);
                                 setBankNameInput(b.name);
-                                setBankBuyInput(String(b.buyRate));
-                                setBankSellInput(String(b.sellRate));
+                                setBankRateInput(String(rate));
                               }}
                               disabled={saving}
                               style={{

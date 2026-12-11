@@ -162,12 +162,9 @@ export default function AddExpenseView({
                     .filter((b) => b && b.isActive !== false)
                     .map((b) => {
                       const val = String(b._id || b.name);
-                      const buy = Number(b.buyRate) || 0;
-                      const sell = Number(b.sellRate) || 0;
+                      const rate = Number(b.buyRate) || Number(b.sellRate) || 0;
                       const rateSuffix =
-                        buy > 0 || sell > 0
-                          ? ` (Buy ${buy.toLocaleString()} · Sell ${sell.toLocaleString()} ៛)`
-                          : "";
+                        rate > 0 ? ` (1 USD = ${rate.toLocaleString()} ៛)` : "";
                       return (
                         <option key={val} value={val}>
                           {b.name}

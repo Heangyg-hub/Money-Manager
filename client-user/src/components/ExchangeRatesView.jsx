@@ -83,9 +83,10 @@ function formatUpdatedTimestamp(ts) {
 
 function formatConvertedValue(value) {
   if (!Number.isFinite(value)) return "0.00";
+  const maxDigits = value > 0 && value < 0.01 ? 4 : 2;
   return value.toLocaleString("en-US", {
     minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    maximumFractionDigits: maxDigits,
   });
 }
 
@@ -102,7 +103,9 @@ export default function ExchangeRatesView({
   const [baseCurrency, setBaseCurrency] = useState(
     salaryCurrency === "KHR" ? "KHR" : "USD",
   );
-  const [amountInput, setAmountInput] = useState("1.00");
+  const [amountInput, setAmountInput] = useState(
+    salaryCurrency === "KHR" ? "1000" : "1.00",
+  );
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pendingCurrency, setPendingCurrency] = useState(baseCurrency);
   const activeBanks = useMemo(
@@ -117,12 +120,10 @@ export default function ExchangeRatesView({
   const [savingRates, setSavingRates] = useState(false);
   const [addingBank, setAddingBank] = useState(false);
   const [newBankName, setNewBankName] = useState("");
-  const [newBankBuy, setNewBankBuy] = useState("");
-  const [newBankSell, setNewBankSell] = useState("");
+  const [newBankRate, setNewBankRate] = useState("");
   const [editingBankKey, setEditingBankKey] = useState(null);
   const [editBankName, setEditBankName] = useState("");
-  const [editBankBuy, setEditBankBuy] = useState("");
-  const [editBankSell, setEditBankSell] = useState("");
+  const [editBankRate, setEditBankRate] = useState("");
 
   const persistRateSettings = async (payload, successMsg) => {
     setSavingRates(true);
@@ -146,22 +147,21 @@ export default function ExchangeRatesView({
   const handleAddBank = async (e) => {
     e.preventDefault();
     const name = newBankName.trim();
-    const buy = parseFloat(newBankBuy);
-    const sell = parseFloat(newBankSell);
+    const rate = parseFloat(newBankRate);
     if (!name) {
       if (pushNotification) pushNotification("Please enter a bank name.", "error");
       return;
     }
-    if ((!buy || buy <= 0) && (!sell || sell <= 0)) {
-      if (pushNotification) pushNotification("Enter a valid Buy or Sell rate.", "error");
+    if (!Number.isFinite(rate) || rate <= 0) {
+      if (pushNotification) pushNotification("Enter a valid exchange rate.", "error");
       return;
     }
     const nextBanks = [
       ...banks,
       {
         name,
-        buyRate: Number.isFinite(buy) && buy > 0 ? buy : sell,
-        sellRate: Number.isFinite(sell) && sell > 0 ? sell : buy,
+        buyRate: rate,
+        sellRate: rate,
         isActive: true,
         isDefault: banks.length === 0,
       },
@@ -171,8 +171,7 @@ export default function ExchangeRatesView({
       `Added ${name} rate`,
     );
     setNewBankName("");
-    setNewBankBuy("");
-    setNewBankSell("");
+    setNewBankRate("");
     setAddingBank(false);
   };
 
@@ -202,16 +201,15 @@ export default function ExchangeRatesView({
   const startEditBank = (b) => {
     setEditingBankKey(String(b._id || b.name));
     setEditBankName(b.name || "");
-    setEditBankBuy(b.buyRate > 0 ? String(b.buyRate) : "");
-    setEditBankSell(b.sellRate > 0 ? String(b.sellRate) : "");
+    const rate = Number(b.buyRate) || Number(b.sellRate) || 0;
+    setEditBankRate(rate > 0 ? String(rate) : "");
   };
 
   const handleSaveEditBank = async (e) => {
     e.preventDefault();
     const name = editBankName.trim();
-    const buy = parseFloat(editBankBuy);
-    const sell = parseFloat(editBankSell);
-    if (!name || ((!buy || buy <= 0) && (!sell || sell <= 0))) {
+    const rate = parseFloat(editBankRate);
+    if (!name || !Number.isFinite(rate) || rate <= 0) {
       if (pushNotification) pushNotification("Enter a valid bank name and rate.", "error");
       return;
     }
@@ -220,8 +218,8 @@ export default function ExchangeRatesView({
       return {
         ...b,
         name,
-        buyRate: Number.isFinite(buy) && buy > 0 ? buy : sell,
-        sellRate: Number.isFinite(sell) && sell > 0 ? sell : buy,
+        buyRate: rate,
+        sellRate: rate,
       };
     });
     await persistRateSettings({ banks: nextBanks }, `Updated ${name}`);
@@ -269,8 +267,14 @@ export default function ExchangeRatesView({
     setPickerOpen(true);
   };
 
+  const switchBaseCurrency = (nextCode) => {
+    if (nextCode === baseCurrency) return;
+    setBaseCurrency(nextCode);
+    setAmountInput(nextCode === "KHR" ? "1000" : "1.00");
+  };
+
   const confirmPicker = () => {
-    setBaseCurrency(pendingCurrency);
+    switchBaseCurrency(pendingCurrency);
     setPickerOpen(false);
   };
 
@@ -290,7 +294,7 @@ export default function ExchangeRatesView({
           </div>
         </div>
 
-        {/* Active Buy / Sell summary strip */}
+        {/* Active rate summary strip */}
         <div className="exr-spread-bar">
           <span
             className={`exr-source-pill ${isCustomRateActive || activeBank ? "custom" : "live"}`}
@@ -300,11 +304,7 @@ export default function ExchangeRatesView({
           </span>
           <div className="exr-buysell-inline">
             <span>
-              Buy <strong>{displayBuyRate.toLocaleString(undefined, { maximumFractionDigits: 2 })} ៛</strong>
-            </span>
-            <span className="exr-divider">·</span>
-            <span>
-              Sell <strong>{displaySellRate.toLocaleString(undefined, { maximumFractionDigits: 2 })} ៛</strong>
+              1 USD = <strong>{displayBuyRate.toLocaleString(undefined, { maximumFractionDigits: 2 })} ៛</strong>
             </span>
           </div>
         </div>
@@ -393,7 +393,7 @@ export default function ExchangeRatesView({
               key={curr.code}
               type="button"
               className="exr-row"
-              onClick={() => setBaseCurrency(curr.code)}
+              onClick={() => switchBaseCurrency(curr.code)}
               title={`Switch base currency to ${curr.code}`}
             >
               <div className="exr-row-left">
@@ -411,8 +411,8 @@ export default function ExchangeRatesView({
                 </div>
                 <div className="exr-row-unit">
                   {isUsdToKhr
-                    ? `1 USD = ${displayBuyRate.toLocaleString("en-US", { maximumFractionDigits: 2 })} KHR (Buy)`
-                    : `${displaySellRate.toLocaleString("en-US", { maximumFractionDigits: 2 })} KHR = 1 USD (Sell)`}
+                    ? `1 USD = ${displayBuyRate.toLocaleString("en-US", { maximumFractionDigits: 2 })} KHR`
+                    : `${displaySellRate.toLocaleString("en-US", { maximumFractionDigits: 2 })} KHR = 1 USD`}
                 </div>
               </div>
 
@@ -428,7 +428,7 @@ export default function ExchangeRatesView({
           <div>
             <div className="exr-pref-title">🏦 My Bank Rates</div>
             <div className="exr-pref-sub">
-              Manage your own Buy &amp; Sell rates for fast expense conversion
+              Set your own bank rates (1 USD = KHR) for fast expense conversion
             </div>
           </div>
           <button
@@ -471,37 +471,20 @@ export default function ExchangeRatesView({
               onChange={(e) => setNewBankName(e.target.value)}
               required
             />
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-              <div>
-                <label className="form-label" style={{ fontSize: 11, color: "#10b981" }}>
-                  BUY (USD → KHR)
-                </label>
-                <input
-                  className="form-input"
-                  type="number"
-                  min="1"
-                  step="1"
-                  placeholder="4060"
-                  value={newBankBuy}
-                  onChange={(e) => setNewBankBuy(e.target.value)}
-                  required
-                />
-              </div>
-              <div>
-                <label className="form-label" style={{ fontSize: 11, color: "#60a5fa" }}>
-                  SELL (KHR → USD)
-                </label>
-                <input
-                  className="form-input"
-                  type="number"
-                  min="1"
-                  step="1"
-                  placeholder="4088"
-                  value={newBankSell}
-                  onChange={(e) => setNewBankSell(e.target.value)}
-                  required
-                />
-              </div>
+            <div>
+              <label className="form-label" style={{ fontSize: 11, color: "#fbbf24" }}>
+                Rate (1 USD = KHR)
+              </label>
+              <input
+                className="form-input"
+                type="number"
+                min="1"
+                step="any"
+                placeholder="4100"
+                value={newBankRate}
+                onChange={(e) => setNewBankRate(e.target.value)}
+                required
+              />
             </div>
             <button
               type="submit"
@@ -524,7 +507,7 @@ export default function ExchangeRatesView({
 
         {banks.length === 0 ? (
           <div style={{ fontSize: 12, color: "var(--text-muted)", padding: "6px 0" }}>
-            No custom banks added yet. Tap <strong>+ Add Bank</strong> to set your own Buy &amp; Sell rates.
+            No custom banks added yet. Tap <strong>+ Add Bank</strong> to set your own exchange rate.
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -557,28 +540,16 @@ export default function ExchangeRatesView({
                         onChange={(e) => setEditBankName(e.target.value)}
                         required
                       />
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                        <input
-                          className="form-input"
-                          type="number"
-                          min="1"
-                          step="1"
-                          placeholder="Buy"
-                          value={editBankBuy}
-                          onChange={(e) => setEditBankBuy(e.target.value)}
-                          required
-                        />
-                        <input
-                          className="form-input"
-                          type="number"
-                          min="1"
-                          step="1"
-                          placeholder="Sell"
-                          value={editBankSell}
-                          onChange={(e) => setEditBankSell(e.target.value)}
-                          required
-                        />
-                      </div>
+                      <input
+                        className="form-input"
+                        type="number"
+                        min="1"
+                        step="any"
+                        placeholder="Rate (1 USD = KHR)"
+                        value={editBankRate}
+                        onChange={(e) => setEditBankRate(e.target.value)}
+                        required
+                      />
                       <div style={{ display: "flex", gap: 8 }}>
                         <button
                           type="button"
@@ -629,9 +600,7 @@ export default function ExchangeRatesView({
                           )}
                         </div>
                         <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                          Buy <strong style={{ color: "#34d399" }}>{Number(b.buyRate).toLocaleString()} ៛</strong>
-                          {" · "}
-                          Sell <strong style={{ color: "#60a5fa" }}>{Number(b.sellRate).toLocaleString()} ៛</strong>
+                          1 USD = <strong style={{ color: "#fbbf24" }}>{(Number(b.buyRate) || Number(b.sellRate) || 0).toLocaleString()} ៛</strong>
                         </div>
                       </div>
                       <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
