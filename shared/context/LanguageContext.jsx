@@ -30,7 +30,7 @@ const TRANSLATIONS = {
     svcAddExpense: 'Add Expense',
     svcAccounts: 'Accounts',
     svcGoals: 'Goals',
-    svcMefRate: 'MEF Rate',
+    svcMefRate: 'Bank Rates',
     svcRule: '50/30/20',
     svcHistory: 'History',
 
@@ -131,7 +131,7 @@ const TRANSLATIONS = {
     svcAddExpense: 'បន្ថែមចំណាយ',
     svcAccounts: 'គណនី',
     svcGoals: 'គោលដៅ',
-    svcMefRate: 'អត្រា MEF',
+    svcMefRate: 'អត្រាធនាគារ',
     svcRule: '៥០/៣០/២០',
     svcHistory: 'ប្រវត្តិ',
 

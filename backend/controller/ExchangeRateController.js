@@ -29,7 +29,7 @@ exports.getExchangeRateSetting = async (req, res) => {
                 setting = {
                     userId: req.user.id,
                     key: `user:${req.user.id}`,
-                    useCustomRate: false,
+                    useCustomRate: true,
                     customBuyRate: 0,
                     customSellRate: 0,
                     banks: [],

@@ -1,8 +1,6 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import {
-  fetchLiveKhrRate,
-  getCachedLiveRate,
   getOfflineKhrRate,
   OFFLINE_KHR_RATES,
 } from "../utils/exchangeRateCache";
@@ -155,45 +153,14 @@ export default function SalarySetup({
   const [show, setShow] = useState(false);
   const [showKHR, setShowKHR] = useState(initialShowKHR || false);
   const [khrRate, setKhrRate] = useState(initialKhrRate || "");
-  const [isFetchingRate, setIsFetchingRate] = useState(false);
 
-  // Use cached rate when possible; only call API if cache is stale
+  // Populate fallback KHR rate when showKHR is enabled and no rate is set yet
   useEffect(() => {
     if (!showKHR || localCurrency === "KHR") return;
-
-    const cached = getCachedLiveRate(localCurrency);
-    if (cached?.rate) {
-      setKhrRate(cached.rate.toString());
-    } else if (!khrRate) {
+    if (!khrRate) {
       setKhrRate(getOfflineKhrRate(localCurrency).toString());
     }
-
-    if (cached?.fetchedAt && Date.now() - cached.fetchedAt < 24 * 60 * 60 * 1000) {
-      return;
-    }
-
-    let cancelled = false;
-    (async () => {
-      try {
-        setIsFetchingRate(true);
-        const { rate } = await fetchLiveKhrRate(localCurrency);
-        if (!cancelled && rate) {
-          setKhrRate(rate.toString());
-        }
-      } catch (err) {
-        console.error("Failed to fetch exchange rate", err);
-        if (!cancelled && !khrRate) {
-          setKhrRate(getOfflineKhrRate(localCurrency).toString());
-        }
-      } finally {
-        if (!cancelled) setIsFetchingRate(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [showKHR, localCurrency]);
+  }, [showKHR, localCurrency, khrRate]);
 
   // Update local state when modal opens to ensure it has latest data
   useEffect(() => {

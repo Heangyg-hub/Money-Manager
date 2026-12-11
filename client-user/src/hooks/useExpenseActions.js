@@ -12,7 +12,6 @@ export function useExpenseActions({
   salaryInfo,
   symbol,
   adminBanks,
-  isCustomRateActive,
   effectiveBuyRate,
   effectiveSellRate,
   earlyClaimInfo,
@@ -48,9 +47,7 @@ export function useExpenseActions({
     const selectedBank = formData.bankId
       ? adminBanks.find((b) => String(b._id || b.name) === String(formData.bankId)) ||
         defaultBank
-      : isCustomRateActive
-        ? defaultBank
-        : null;
+      : defaultBank;
     const useBuyRate =
       selectedBank && selectedBank.buyRate > 0
         ? Number(selectedBank.buyRate)
@@ -192,6 +189,7 @@ export function useExpenseActions({
         currency: salaryInfo.currency || "USD",
         category: "groceries",
         date: todayISO(),
+        bankId: "",
       });
       setPendingExpenseConfirm(null);
       push(

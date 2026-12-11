@@ -94,14 +94,8 @@ export default function ExchangeRatesView({
   effectiveBuyRate,
   effectiveSellRate,
   isCustomRateActive,
-  useCustomRate = false,
   banks = [],
-  liveRateFetchedAt,
   globalUpdatedAt,
-  rateRefreshing,
-  onRefreshLiveRate,
-  showKHR,
-  onToggleKHR,
   onUpdateExchangeRate,
   pushNotification,
 }) {
@@ -147,14 +141,6 @@ export default function ExchangeRatesView({
     } finally {
       setSavingRates(false);
     }
-  };
-
-  const handleToggleCustomMode = async () => {
-    const next = !useCustomRate;
-    await persistRateSettings(
-      { useCustomRate: next },
-      `Now using ${next ? "Custom Bank" : "Live MEF"} rates`,
-    );
   };
 
   const handleAddBank = async (e) => {
@@ -276,9 +262,7 @@ export default function ExchangeRatesView({
     [baseCurrency],
   );
 
-  const updatedLabel = formatUpdatedTimestamp(
-    isCustomRateActive ? globalUpdatedAt || liveRateFetchedAt : liveRateFetchedAt,
-  );
+  const updatedLabel = formatUpdatedTimestamp(globalUpdatedAt);
 
   const openPicker = () => {
     setPendingCurrency(baseCurrency);
@@ -298,23 +282,12 @@ export default function ExchangeRatesView({
           <div>
             <h2 className="exr-title">Exchange Rates</h2>
             <div className="exr-updated">
-              <span className="exr-updated-icon" aria-hidden="true">↻</span>
+              <span className="exr-updated-icon" aria-hidden="true">🏦</span>
               <span>
-                {updatedLabel ? `Updated on: ${updatedLabel}` : "Cambodia MEF · Live rates"}
+                {updatedLabel ? `Updated on: ${updatedLabel}` : "Manual Bank Rates"}
               </span>
             </div>
           </div>
-
-          <button
-            type="button"
-            className="exr-refresh-btn"
-            onClick={onRefreshLiveRate}
-            disabled={rateRefreshing}
-            title="Refresh live MEF rate"
-            aria-label="Refresh live MEF rate"
-          >
-            <span className={rateRefreshing ? "exr-spin" : ""}>↻</span>
-          </button>
         </div>
 
         {/* Active Buy / Sell summary strip */}
@@ -323,7 +296,7 @@ export default function ExchangeRatesView({
             className={`exr-source-pill ${isCustomRateActive || activeBank ? "custom" : "live"}`}
           >
             <span className="exr-dot" />
-            {activeBank ? activeBank.name : isCustomRateActive ? "Custom Bank" : "Live MEF"}
+            {activeBank ? activeBank.name : "Default Rate"}
           </span>
           <div className="exr-buysell-inline">
             <span>
@@ -438,8 +411,8 @@ export default function ExchangeRatesView({
                 </div>
                 <div className="exr-row-unit">
                   {isUsdToKhr
-                    ? `1 USD = ${effectiveBuyRate.toLocaleString("en-US", { maximumFractionDigits: 2 })} KHR (Buy)`
-                    : `${effectiveSellRate.toLocaleString("en-US", { maximumFractionDigits: 2 })} KHR = 1 USD (Sell)`}
+                    ? `1 USD = ${displayBuyRate.toLocaleString("en-US", { maximumFractionDigits: 2 })} KHR (Buy)`
+                    : `${displaySellRate.toLocaleString("en-US", { maximumFractionDigits: 2 })} KHR = 1 USD (Sell)`}
                 </div>
               </div>
 
@@ -447,27 +420,6 @@ export default function ExchangeRatesView({
             </button>
           );
         })}
-      </div>
-
-      {/* Self-Service Custom Bank Rates Toggle */}
-      <div className="exr-pref-card">
-        <div className="exr-pref-row">
-          <div>
-            <div className="exr-pref-title">Use Custom Bank Rates</div>
-            <div className="exr-pref-sub">
-              Use your own bank Buy &amp; Sell rates instead of Live MEF API
-            </div>
-          </div>
-          <button
-            type="button"
-            className={`toggle-switch ${useCustomRate ? "on" : ""}`}
-            onClick={handleToggleCustomMode}
-            disabled={savingRates}
-            aria-label="Toggle Custom Bank Rates"
-          >
-            <span className="toggle-knob" />
-          </button>
-        </div>
       </div>
 
       {/* My Banks (User-Controlled Buy & Sell Rates) */}

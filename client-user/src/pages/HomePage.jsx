@@ -126,15 +126,12 @@ export default function HomePage() {
   const {
     globalExchangeRate,
     setGlobalExchangeRate,
-    liveRateFetchedAt,
-    rateRefreshing,
-    handleRefreshLiveRate,
     effectiveBuyRate,
     effectiveSellRate,
     effectiveKhrRate,
     isCustomRateActive,
     adminBanks,
-  } = useExchangeRates({ salaryInfo, activeView, push });
+  } = useExchangeRates({ salaryInfo, activeView });
 
   const triggerShakeFeature = useCallback(
     (actionId) => {
@@ -229,7 +226,6 @@ export default function HomePage() {
     salaryInfo,
     symbol,
     adminBanks,
-    isCustomRateActive,
     effectiveBuyRate,
     effectiveSellRate,
     earlyClaimInfo: budget.earlyClaimInfo,
@@ -337,27 +333,6 @@ export default function HomePage() {
     }
   };
 
-  const handleToggleKHR = async () => {
-    const newVal = !salaryInfo.showKHR;
-    const updated = { ...salaryInfo, showKHR: newVal };
-    setSalaryInfo(updated);
-    try {
-      const payload = { ...updated, month, year };
-      const res = await fetch("/api/salary", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error("Failed to save preference");
-      push(
-        `Khmer Riel (KHR) display ${newVal ? "enabled" : "disabled"}`,
-        "success",
-      );
-    } catch (err) {
-      push(err.message, "error");
-    }
-  };
-
   const handleResetData = async () => {
     const res = await fetch("/api/auth/reset-data", { method: "DELETE" });
     if (!res.ok) {
@@ -439,7 +414,9 @@ export default function HomePage() {
             fundingCheck={pendingExpenseConfirm.fundingCheck}
             exchangeRate={effectiveKhrRate}
             rateSourceLabel={
-              isCustomRateActive ? "Custom bank rate" : "Live API rate"
+              pendingExpenseConfirm.newExp?.bankName
+                ? `${pendingExpenseConfirm.newExp.bankName} rate`
+                : "Manual bank rate"
             }
             symbol={symbol}
             salaryCurrency={salaryInfo.currency || "USD"}
@@ -665,18 +642,12 @@ export default function HomePage() {
               effectiveBuyRate={effectiveBuyRate}
               effectiveSellRate={effectiveSellRate}
               isCustomRateActive={isCustomRateActive}
-              useCustomRate={Boolean(globalExchangeRate?.useCustomRate)}
               banks={
                 Array.isArray(globalExchangeRate?.banks)
                   ? globalExchangeRate.banks
                   : []
               }
-              liveRateFetchedAt={liveRateFetchedAt}
               globalUpdatedAt={globalExchangeRate?.updatedAt}
-              rateRefreshing={rateRefreshing}
-              onRefreshLiveRate={handleRefreshLiveRate}
-              showKHR={salaryInfo.showKHR}
-              onToggleKHR={handleToggleKHR}
               onUpdateExchangeRate={(data) => {
                 setGlobalExchangeRate({
                   useCustomRate: Boolean(data.useCustomRate),
@@ -783,6 +754,7 @@ export default function HomePage() {
             banks={adminBanks}
             budgetCurrency={salaryInfo.currency}
             khrRate={effectiveKhrRate}
+            onOpenExchangeRates={() => setActiveView("exchange")}
           />
         )}
 

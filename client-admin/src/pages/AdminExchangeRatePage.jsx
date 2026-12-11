@@ -1,13 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@shared/context/AuthContext';
 import { ExchangeIcon } from '@shared/components/Icons';
-import {
-  fetchLiveKhrRate,
-  formatRateAge,
-  getCachedLiveRate,
-  getOfflineKhrRate,
-  resolveExchangeRates,
-} from '@shared/utils/exchangeRateCache';
+import { resolveExchangeRates } from '@shared/utils/exchangeRateCache';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
 
@@ -25,12 +19,8 @@ export default function AdminExchangeRatePage() {
   const [bankBuyInput, setBankBuyInput] = useState('');
   const [bankSellInput, setBankSellInput] = useState('');
   const [editingBankIdx, setEditingBankIdx] = useState(null);
-  const [liveRates, setLiveRates] = useState({ rate: 0, buyRate: 0, sellRate: 0 });
-  const [liveRateFetchedAt, setLiveRateFetchedAt] = useState(null);
-  const [liveRateValidDate, setLiveRateValidDate] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
   const [toast, setToast] = useState(null);
 
   const showToast = useCallback((msg, type = 'success') => {
@@ -68,60 +58,6 @@ export default function AdminExchangeRatePage() {
     loadSetting();
   }, [loadSetting]);
 
-  // Hydrate and fetch Cambodia MEF official USD -> KHR live rate
-  useEffect(() => {
-    const cached = getCachedLiveRate('USD');
-    if (cached?.rate) {
-      setLiveRates({
-        rate: cached.rate,
-        buyRate: cached.buyRate ?? cached.rate,
-        sellRate: cached.sellRate ?? cached.rate,
-      });
-      setLiveRateFetchedAt(cached.fetchedAt);
-      setLiveRateValidDate(cached.validDate ?? null);
-    } else {
-      const offline = getOfflineKhrRate('USD');
-      setLiveRates({ rate: offline, buyRate: offline, sellRate: offline });
-    }
-
-    let cancelled = false;
-    (async () => {
-      try {
-        const { rate, buyRate, sellRate, fetchedAt, validDate } = await fetchLiveKhrRate('USD');
-        if (!cancelled && rate) {
-          setLiveRates({ rate, buyRate: buyRate ?? rate, sellRate: sellRate ?? rate });
-          setLiveRateFetchedAt(fetchedAt);
-          setLiveRateValidDate(validDate ?? null);
-        }
-      } catch {
-        // Keep cached/offline fallback
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const handleRefreshLive = async () => {
-    setRefreshing(true);
-    try {
-      const { rate, buyRate, sellRate, fetchedAt, validDate, fromCache } = await fetchLiveKhrRate('USD', { force: true });
-      if (rate && !fromCache) {
-        setLiveRates({ rate, buyRate: buyRate ?? rate, sellRate: sellRate ?? rate });
-        setLiveRateFetchedAt(fetchedAt);
-        setLiveRateValidDate(validDate ?? null);
-        showToast('Live MEF rate refreshed.');
-      } else {
-        showToast('Could not refresh live rate.', 'error');
-      }
-    } catch {
-      showToast('Could not refresh live rate.', 'error');
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
   const persistSetting = async (payload, successMsg) => {
     setSaving(true);
     try {
@@ -151,14 +87,6 @@ export default function AdminExchangeRatePage() {
     } finally {
       setSaving(false);
     }
-  };
-
-  const handleToggleCustom = async () => {
-    const next = !setting.useCustomRate;
-    await persistSetting(
-      { useCustomRate: next },
-      `All users now use ${next ? 'Custom Bank' : 'Live MEF API'} rates.`,
-    );
   };
 
   const handleSaveBank = async (e) => {
@@ -194,7 +122,7 @@ export default function AdminExchangeRatePage() {
     }
 
     await persistSetting(
-      { banks: nextBanks },
+      { banks: nextBanks, useCustomRate: true },
       editingBankIdx !== null ? `Updated ${name} rates.` : `Added ${name} bank rates.`,
     );
     setBankNameInput('');
@@ -211,7 +139,7 @@ export default function AdminExchangeRatePage() {
     const chosen = nextBanks[idx];
     await persistSetting(
       { banks: nextBanks, useCustomRate: true },
-      `${chosen?.name || 'Bank'} set as default rate for all users.`,
+      `${chosen?.name || 'Bank'} set as default rate.`,
     );
   };
 
@@ -230,7 +158,7 @@ export default function AdminExchangeRatePage() {
     }
   };
 
-  const resolved = resolveExchangeRates({ adminSetting: setting, liveRates, currency: 'USD' });
+  const resolved = resolveExchangeRates({ adminSetting: setting, currency: 'USD' });
 
   return (
     <div className="admin-page">
@@ -262,19 +190,10 @@ export default function AdminExchangeRatePage() {
           <div>
             <h1 className="admin-page-title">Exchange Rate Control</h1>
             <p className="admin-page-sub">
-              Manage global Buy &amp; Sell rates used across all user expense conversions
+              Manage manual bank Buy &amp; Sell rates used for expense conversions
             </p>
           </div>
         </div>
-
-        <button
-          type="button"
-          className="admin-create-btn"
-          onClick={handleRefreshLive}
-          disabled={refreshing}
-        >
-          {refreshing ? 'Refreshing...' : '↻ Refresh Live MEF Rate'}
-        </button>
       </div>
 
       {loading ? (
@@ -323,7 +242,7 @@ export default function AdminExchangeRatePage() {
                     letterSpacing: 1,
                   }}
                 >
-                  {resolved.isCustomActive ? 'Custom Bank Rate (Active)' : 'Live MEF Rate (Active)'}
+                  {resolved.isCustomActive ? 'Manual Bank Rate (Active)' : 'Default Fallback Rate (4,000 ៛)'}
                 </span>
               </div>
 
@@ -396,103 +315,6 @@ export default function AdminExchangeRatePage() {
                 </div>
               )}
             </div>
-
-            {/* Live vs Custom Comparison */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <div
-                style={{
-                  padding: 16,
-                  borderRadius: 12,
-                  border: `2px solid ${!resolved.isCustomActive ? '#10b981' : 'var(--border-subtle)'}`,
-                  background: !resolved.isCustomActive ? 'rgba(16,185,129,0.07)' : 'var(--bg-card)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
-                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#10b981' }} />
-                  <span style={{ fontSize: 12, color: '#10b981', fontWeight: 700, textTransform: 'uppercase' }}>
-                    Live API
-                  </span>
-                  {!resolved.isCustomActive && (
-                    <span
-                      style={{
-                        marginLeft: 'auto',
-                        fontSize: 10,
-                        background: '#10b981',
-                        color: '#fff',
-                        borderRadius: 6,
-                        padding: '2px 7px',
-                        fontWeight: 700,
-                      }}
-                    >
-                      ACTIVE
-                    </span>
-                  )}
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>Buy</span>
-                    <strong>{resolved.liveBuy.toLocaleString(undefined, { maximumFractionDigits: 2 })} ៛</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>Sell</span>
-                    <strong>{resolved.liveSell.toLocaleString(undefined, { maximumFractionDigits: 2 })} ៛</strong>
-                  </div>
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 10 }}>
-                  Cambodia MEF official rate
-                  {liveRateFetchedAt && (
-                    <span style={{ display: 'block', marginTop: 2 }}>
-                      Updated {formatRateAge(liveRateFetchedAt)}
-                      {liveRateValidDate ? ` · ${liveRateValidDate}` : ''}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div
-                style={{
-                  padding: 16,
-                  borderRadius: 12,
-                  border: `2px solid ${resolved.isCustomActive ? '#f59e0b' : 'var(--border-subtle)'}`,
-                  background: resolved.isCustomActive ? 'rgba(245,158,11,0.07)' : 'var(--bg-card)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
-                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#f59e0b' }} />
-                  <span style={{ fontSize: 12, color: '#f59e0b', fontWeight: 700, textTransform: 'uppercase' }}>
-                    Custom
-                  </span>
-                  {resolved.isCustomActive && (
-                    <span
-                      style={{
-                        marginLeft: 'auto',
-                        fontSize: 10,
-                        background: '#f59e0b',
-                        color: '#fff',
-                        borderRadius: 6,
-                        padding: '2px 7px',
-                        fontWeight: 700,
-                      }}
-                    >
-                      ACTIVE
-                    </span>
-                  )}
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>Buy</span>
-                    <strong>{resolved.customBuy > 0 ? `${resolved.customBuy.toLocaleString()} ៛` : '—'}</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>Sell</span>
-                    <strong>{resolved.customSell > 0 ? `${resolved.customSell.toLocaleString()} ៛` : '—'}</strong>
-                  </div>
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 10 }}>
-                  Admin custom bank rates
-                </div>
-              </div>
-            </div>
           </div>
 
           {/* RIGHT COLUMN — Admin Control Form */}
@@ -504,59 +326,6 @@ export default function AdminExchangeRatePage() {
               overflow: 'hidden',
             }}
           >
-            {/* Mode Toggle */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 16,
-                padding: '20px 22px',
-                borderBottom: '1px solid var(--border-subtle)',
-              }}
-            >
-              <div>
-                <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: 15 }}>
-                  Use Custom Bank Rates
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
-                  Override live MEF rate with your custom Buy &amp; Sell rates for all users
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={setting.useCustomRate}
-                disabled={saving}
-                onClick={handleToggleCustom}
-                style={{
-                  width: 48,
-                  height: 26,
-                  borderRadius: 999,
-                  border: 'none',
-                  cursor: saving ? 'not-allowed' : 'pointer',
-                  background: setting.useCustomRate ? '#f59e0b' : 'rgba(148,163,184,0.3)',
-                  position: 'relative',
-                  transition: 'background 0.2s ease',
-                  flexShrink: 0,
-                }}
-              >
-                <span
-                  style={{
-                    position: 'absolute',
-                    top: 3,
-                    left: setting.useCustomRate ? 25 : 3,
-                    width: 20,
-                    height: 20,
-                    borderRadius: '50%',
-                    background: '#fff',
-                    transition: 'left 0.2s ease',
-                    boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
-                  }}
-                />
-              </button>
-            </div>
-
             {/* Banks Buy & Sell Rates Management */}
             <div style={{ padding: '20px 22px' }}>
               <div style={{ marginBottom: 14 }}>
