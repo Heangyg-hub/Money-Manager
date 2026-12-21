@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { ExpenseController, SalaryController, CurrencyBankController, GoalController, PeriodSnapshotController, PayrollClaimController, StorageController, ExchangeRateController } = require('../controller/apiController');
+const { ExpenseController, SalaryController, CurrencyBankController, GoalController, PeriodSnapshotController, PayrollClaimController, StorageController } = require('../controller/apiController');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -100,10 +100,6 @@ router.get('/report/trend', protect, PeriodSnapshotController.getTrend);
 
 // storage usage (per user, 512 MB quota)
 router.get('/storage', protect, StorageController.getStorageUsage);
-
-// per-user exchange rate settings (each user manages their own rates & banks)
-router.get('/exchange-rate', protect, ExchangeRateController.getExchangeRateSetting);
-router.put('/exchange-rate', protect, ExchangeRateController.updateExchangeRateSetting);
 
 // Free Khmer neural TTS (msedge-tts primary + Google Translate TTS fallback)
 const khmerTtsCache = new Map();

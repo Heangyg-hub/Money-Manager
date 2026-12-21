@@ -31,7 +31,7 @@ export function MobileSubpageBar({
                   ? t("subAnalytics")
                   : activeView === "profile"
                     ? t("subProfile")
-                    : t("subExchange");
+                    : "";
 
   const todayCount =
     activeView === "expenses"

@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import jsQR from "jsqr";
 import { useTheme } from "@shared/context/ThemeContext";
 import { useLanguage } from "@shared/context/LanguageContext";
-import { convertExpenseAmount } from "../utils/exchangeRateCache";
+import { KHR_PER_USD, convertExpenseAmount } from "../utils/currency";
 
 function parseMmKhqr(rawText) {
   const text = String(rawText || "").trim();
@@ -46,8 +46,6 @@ export default function QrCodeModal({
   walletBalances = {},
   periodAvailable = {},
   periodMeta = {},
-  buyRate = 4000,
-  sellRate = 4000,
   onTransferSuccess,
 }) {
   const { theme } = useTheme();
@@ -348,8 +346,6 @@ export default function QrCodeModal({
     amount: sendAmount,
     fromCurrency: sendCurrency,
     toCurrency: defaultCurrency || "USD",
-    buyRate,
-    sellRate,
   });
 
   const selectedWalletBalance =
@@ -522,7 +518,7 @@ export default function QrCodeModal({
   const handleSwitchMyQrCurrency = (nextCcy) => {
     if (nextCcy === currency) return;
     if (numericAmount > 0) {
-      const rate = buyRate > 0 ? buyRate : 4000;
+      const rate = KHR_PER_USD;
       const converted =
         nextCcy === "KHR"
           ? Math.round(numericAmount * rate)

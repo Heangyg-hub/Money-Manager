@@ -30,7 +30,6 @@ const TRANSLATIONS = {
     svcAddExpense: 'Add Expense',
     svcAccounts: 'Accounts',
     svcGoals: 'Goals',
-    svcMefRate: 'Bank Rates',
     svcRule: '50/30/20',
     svcHistory: 'History',
 
@@ -42,7 +41,6 @@ const TRANSLATIONS = {
     subFormula: 'Formula Plan',
     subBalance: 'Balance',
     subAnalytics: 'Analytics',
-    subExchange: 'Exchange Rates',
     subProfile: 'My Profile',
 
     // Profile & Settings
@@ -131,7 +129,6 @@ const TRANSLATIONS = {
     svcAddExpense: 'បន្ថែមចំណាយ',
     svcAccounts: 'គណនី',
     svcGoals: 'គោលដៅ',
-    svcMefRate: 'អត្រាធនាគារ',
     svcRule: '៥០/៣០/២០',
     svcHistory: 'ប្រវត្តិ',
 
@@ -143,7 +140,6 @@ const TRANSLATIONS = {
     subFormula: 'ផែនការថវិកា',
     subBalance: 'សមតុល្យ',
     subAnalytics: 'ការវិភាគ',
-    subExchange: 'អត្រាប្តូរប្រាក់',
     subProfile: 'គណនីរបស់ខ្ញុំ',
 
     // Profile & Settings

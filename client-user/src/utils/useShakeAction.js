@@ -12,7 +12,6 @@ export const SHAKE_ACTIONS = [
   { id: "balance", label: "Accounts & Balance" },
   { id: "bank", label: "Currency Bank" },
   { id: "goals", label: "Goals" },
-  { id: "exchange", label: "Exchange Rates" },
 ];
 
 export const SHAKE_ACTION_BY_ID = Object.fromEntries(

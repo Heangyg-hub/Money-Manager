@@ -9,7 +9,7 @@ import {
 } from "../components/DataSkeletons";
 import { netPeriodDepositedByCategory } from "../utils/bankEnvelopePeriod";
 import { computeWalletBalances, VAULT_META } from "../utils/expenseAffordability";
-import { convertExpenseAmount } from "../utils/exchangeRateCache";
+import { convertExpenseAmount } from "../utils/currency";
 
 /* ── helpers ── */
 function fmtAmount(v, symbol = "$") {
@@ -409,8 +409,6 @@ const VAULT_LABEL_PRESETS = ["Opening balance", "Bonus", "Gift", "Life reserve"]
 function VaultAddSheet({
   currency = "USD",
   symbol = "$",
-  buyRate = 4000,
-  sellRate = 4000,
   busy = false,
   onClose,
   onSubmit,
@@ -421,12 +419,10 @@ function VaultAddSheet({
   const [date, setDate] = useState(todayISO());
   const [note, setNote] = useState("");
 
-  const { convertedAmount, appliedRate, appliedRateType } = convertExpenseAmount({
+  const { convertedAmount } = convertExpenseAmount({
     amount,
     fromCurrency: inputCurrency,
     toCurrency: currency,
-    buyRate,
-    sellRate,
   });
 
   function handleSubmit(e) {
@@ -510,9 +506,7 @@ function VaultAddSheet({
           </div>
           {Number(amount) > 0 && inputCurrency !== currency && (
             <div className="bank-calc-hint" style={{ marginTop: 6 }}>
-              Adds <strong>{fmtAmount(convertedAmount, symbol)}</strong> to Life Vault (
-              {appliedRateType === "buy" ? "Buy" : "Sell"} rate:{" "}
-              {appliedRate.toLocaleString("en-US", { maximumFractionDigits: 2 })} ៛)
+              Adds <strong>{fmtAmount(convertedAmount, symbol)}</strong> to Life Vault
             </div>
           )}
         </div>
@@ -762,8 +756,6 @@ export default function CurrencyBankPage({
   activePeriodLabel = "",
   totalPeriodDays = 0,
   daysLeft = 0,
-  buyRate = 0,
-  sellRate = 0,
   onEntriesChange = null,
   initialVaultMoveTarget = null,
   onConsumedVaultTarget = null,
@@ -797,9 +789,7 @@ export default function CurrencyBankPage({
   const security = useSecurity();
 
   const symbol = salaryInfo?.symbol || "$";
-  const khrRate = buyRate || salaryInfo?.khrRate || 0;
-  const effectiveBuy = buyRate > 0 ? buyRate : khrRate > 0 ? khrRate : 4000;
-  const effectiveSell = sellRate > 0 ? sellRate : khrRate > 0 ? khrRate : 4000;
+  const khrRate = salaryInfo?.khrRate || 0;
   const showKHR = salaryInfo?.showKHR || false;
   const currency = salaryInfo?.currency || "USD";
 
@@ -1109,8 +1099,6 @@ export default function CurrencyBankPage({
       amount: form.amount,
       fromCurrency: form.inputCurrency,
       toCurrency: currency,
-      buyRate: effectiveBuy,
-      sellRate: effectiveSell,
     });
 
     try {
@@ -1518,8 +1506,6 @@ export default function CurrencyBankPage({
         <VaultAddSheet
           currency={currency}
           symbol={symbol}
-          buyRate={effectiveBuy}
-          sellRate={effectiveSell}
           busy={saving}
           onClose={() => !saving && setVaultAddOpen(false)}
           onSubmit={handleVaultAdd}

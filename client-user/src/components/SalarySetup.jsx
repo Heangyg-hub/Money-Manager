@@ -1,9 +1,5 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
-import {
-  getOfflineKhrRate,
-  OFFLINE_KHR_RATES,
-} from "../utils/exchangeRateCache";
 import { APP_LOGO } from "@shared/constants/branding";
 
 const CURRENCIES = [
@@ -130,7 +126,6 @@ function fmt(val, symbol) {
   return `${Number(val).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${symbol}`;
 }
 
-const KHR_RATES = OFFLINE_KHR_RATES;
 
 export default function SalarySetup({
   salary,
@@ -139,7 +134,6 @@ export default function SalarySetup({
   payDay1 = 10,
   payDay2 = 25,
   showKHR: initialShowKHR,
-  khrRate: initialKhrRate,
   onSave,
   hideSalary,
   iconOnly = false,
@@ -152,15 +146,6 @@ export default function SalarySetup({
   const [localPayDay2, setLocalPayDay2] = useState(initialDays.payDay2);
   const [show, setShow] = useState(false);
   const [showKHR, setShowKHR] = useState(initialShowKHR || false);
-  const [khrRate, setKhrRate] = useState(initialKhrRate || "");
-
-  // Populate fallback KHR rate when showKHR is enabled and no rate is set yet
-  useEffect(() => {
-    if (!showKHR || localCurrency === "KHR") return;
-    if (!khrRate) {
-      setKhrRate(getOfflineKhrRate(localCurrency).toString());
-    }
-  }, [showKHR, localCurrency, khrRate]);
 
   // Update local state when modal opens to ensure it has latest data
   useEffect(() => {
@@ -172,9 +157,8 @@ export default function SalarySetup({
       setLocalPayDay1(norm.payDay1);
       setLocalPayDay2(norm.payDay2);
       setShowKHR(initialShowKHR || false);
-      setKhrRate(initialKhrRate || "");
     }
-  }, [show, salary, currency, payrollType, payDay1, payDay2, initialShowKHR, initialKhrRate]);
+  }, [show, salary, currency, payrollType, payDay1, payDay2, initialShowKHR]);
 
   const cur = CURRENCIES.find((c) => c.code === localCurrency) || CURRENCIES[0];
   const monthly = parseFloat(localSalary) || 0;
@@ -202,8 +186,6 @@ export default function SalarySetup({
   const dailySavings = savings / periodDays;
   const dailyTotal = paycheck / periodDays;
 
-  // Effective rate: user-entered > auto default
-  const effectiveRate = parseFloat(khrRate) || KHR_RATES[localCurrency] || 4000;
 
   function closeSalaryModal() {
     if (document.activeElement instanceof HTMLElement) {

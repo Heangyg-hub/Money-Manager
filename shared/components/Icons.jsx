@@ -67,12 +67,6 @@ export const FormulaIcon = ({ size, ...props }) => (
   </svg>
 );
 
-export const ExchangeIcon = ({ size, ...props }) => (
-  <svg {...baseProps(size)} {...props}>
-    <path d="M20 17H4M4 17l4 4M4 17l4-4M4 7h16M20 7l-4-4M20 7l-4 4" />
-  </svg>
-);
-
 export const UsersIcon = ({ size, ...props }) => (
   <svg {...baseProps(size)} {...props}>
     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />

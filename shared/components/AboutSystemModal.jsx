@@ -83,7 +83,7 @@ const SYSTEM_GOALS = [
     title: 'Built for Real Local Workflows',
     problem: 'Most trackers ignore dual-currency (USD + KHR) daily spending and personal vaults.',
     reason:
-      'Live USD/KHR exchange rates, Life Vault transfers, and period-aware goals keep all your money in one unified system.',
+      'Life Vault transfers and period-aware goals keep all your money in one unified system.',
   },
 ];
 

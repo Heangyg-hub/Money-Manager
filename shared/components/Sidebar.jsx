@@ -10,7 +10,6 @@ import {
   GoalsIcon,
   HistoryIcon,
   FormulaIcon,
-  ExchangeIcon,
   LogoutIcon
 } from './Icons';
 
@@ -21,7 +20,6 @@ const DEFAULT_USER_ITEMS = [
   { id: 'goals',      label: 'Saving Goals',      icon: <GoalsIcon /> },
   { id: 'history',    label: 'Financial History', icon: <HistoryIcon /> },
   { id: 'formula',    label: 'Formula Plan',      icon: <FormulaIcon /> },
-  { id: 'exchange',   label: 'Exchange Rate',     icon: <ExchangeIcon /> },
 ];
 
 export default function Sidebar({

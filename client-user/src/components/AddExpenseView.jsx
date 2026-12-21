@@ -13,10 +13,8 @@ export default function AddExpenseView({
   todayExpenses = [],
   symbol = "$",
   openTodayTick = 0,
-  banks = [],
   budgetCurrency = "USD",
   khrRate = 4000,
-  onOpenExchangeRates,
 }) {
   const { t } = useLanguage();
   const { theme } = useTheme();
@@ -136,82 +134,6 @@ export default function AddExpenseView({
                 />
               </div>
             </div>
-            {banks.filter((b) => b && b.isActive !== false).length > 0 ? (
-              <div className="form-group">
-                <label className="form-label" htmlFor="input-bank-rate">
-                  {form.currency !== budgetCurrency
-                    ? "Bank Exchange Rate"
-                    : "Paid via Bank"}
-                </label>
-                <select
-                  id="input-bank-rate"
-                  className="form-select"
-                  value={
-                    form.bankId ||
-                    String(
-                      (banks.find((b) => b.isDefault) || banks[0])?._id ||
-                        (banks.find((b) => b.isDefault) || banks[0])?.name ||
-                        "",
-                    )
-                  }
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, bankId: e.target.value }))
-                  }
-                >
-                  {banks
-                    .filter((b) => b && b.isActive !== false)
-                    .map((b) => {
-                      const val = String(b._id || b.name);
-                      const rate = Number(b.buyRate) || Number(b.sellRate) || 0;
-                      const rateSuffix =
-                        rate > 0 ? ` (1 USD = ${rate.toLocaleString()} ៛)` : "";
-                      return (
-                        <option key={val} value={val}>
-                          {b.name}
-                          {rateSuffix}
-                        </option>
-                      );
-                    })}
-                </select>
-              </div>
-            ) : (
-              <div className="form-group">
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 8,
-                    padding: "10px 12px",
-                    borderRadius: 10,
-                    background: "rgba(245, 158, 11, 0.08)",
-                    border: "1px solid rgba(245, 158, 11, 0.25)",
-                    fontSize: 12,
-                    color: "var(--text-muted)",
-                  }}
-                >
-                  <span>No bank rates set yet (using default {effectiveRate.toLocaleString()} ៛).</span>
-                  {onOpenExchangeRates && (
-                    <button
-                      type="button"
-                      onClick={onOpenExchangeRates}
-                      style={{
-                        background: "none",
-                        border: "none",
-                        color: "#fbbf24",
-                        fontWeight: 700,
-                        fontSize: 12,
-                        cursor: "pointer",
-                        whiteSpace: "nowrap",
-                        padding: 0,
-                      }}
-                    >
-                      + Set Bank
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
             <div className="form-group">
               <label className="form-label" htmlFor="input-category">
                 {t("category")}

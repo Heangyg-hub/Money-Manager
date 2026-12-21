@@ -1,7 +1,7 @@
 import { useState } from "react";
 import CATEGORIES from "../components/categories";
 import { getBimonthlyPeriod } from "../components/SalarySetup";
-import { convertExpenseAmount } from "../utils/exchangeRateCache";
+import { convertExpenseAmount } from "../utils/currency";
 import {
   analyzeExpenseAffordability,
   BUDGET_BUCKET_META,
@@ -11,9 +11,6 @@ import { MONTHS, fmtAmount, todayISO } from "../utils/formatters";
 export function useExpenseActions({
   salaryInfo,
   symbol,
-  adminBanks,
-  effectiveBuyRate,
-  effectiveSellRate,
   earlyClaimInfo,
   periodDayMaxKey,
   budgetMonth,
@@ -43,30 +40,12 @@ export function useExpenseActions({
 
   function buildExpensePayload(formData) {
     const cat = CATEGORIES.find((c) => c.id === formData.category);
-    const defaultBank = adminBanks.find((b) => b.isDefault) || adminBanks[0] || null;
-    const selectedBank = formData.bankId
-      ? adminBanks.find((b) => String(b._id || b.name) === String(formData.bankId)) ||
-        defaultBank
-      : defaultBank;
-    const useBuyRate =
-      selectedBank && selectedBank.buyRate > 0
-        ? Number(selectedBank.buyRate)
-        : effectiveBuyRate;
-    const useSellRate =
-      selectedBank && selectedBank.sellRate > 0
-        ? Number(selectedBank.sellRate)
-        : effectiveSellRate;
-
     const {
       convertedAmount: finalAmount,
-      appliedRate,
-      appliedRateType,
     } = convertExpenseAmount({
       amount: formData.amount,
       fromCurrency: formData.currency,
       toCurrency: salaryInfo.currency,
-      buyRate: useBuyRate,
-      sellRate: useSellRate,
     });
 
     const expDate = new Date(formData.date + "T00:00:00");
@@ -101,9 +80,6 @@ export function useExpenseActions({
       amount: finalAmount,
       originalAmount: Number(formData.amount),
       originalCurrency: formData.currency,
-      bankName: selectedBank ? selectedBank.name : "",
-      exchangeRateUsed:
-        formData.currency !== salaryInfo.currency ? Number(appliedRate) || 0 : 0,
       category: formData.category,
       categoryLabel: cat?.label || formData.category,
       categoryIcon: cat?.icon || "💸",
@@ -127,8 +103,6 @@ export function useExpenseActions({
         originalCurrency: newExp.originalCurrency,
         budgetAmount: finalAmount,
         needsConversion,
-        appliedRate,
-        appliedRateType,
         budgetBucket: newExp.type,
         budgetBucketLabel: BUDGET_BUCKET_META[newExp.type]?.label || newExp.type,
       },
@@ -189,7 +163,6 @@ export function useExpenseActions({
         currency: salaryInfo.currency || "USD",
         category: "groceries",
         date: todayISO(),
-        bankId: "",
       });
       setPendingExpenseConfirm(null);
       push(

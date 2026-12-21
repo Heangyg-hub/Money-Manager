@@ -39,8 +39,6 @@ export function ConfirmDialog({ message, onConfirm, onCancel }) {
 export function ExpenseConfirmDialog({
   preview,
   fundingCheck,
-  exchangeRate,
-  rateSourceLabel,
   symbol,
   salaryCurrency,
   onConfirm,
@@ -57,11 +55,9 @@ export function ExpenseConfirmDialog({
     originalCurrency,
     budgetAmount,
     needsConversion,
-    appliedRate,
     budgetBucket,
     budgetBucketLabel,
   } = preview;
-  const shownRate = appliedRate || exchangeRate;
 
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -132,7 +128,7 @@ export function ExpenseConfirmDialog({
                 Confirm Transaction
               </div>
               <p className="expense-confirm-sub">
-                Review amount and rate before posting.
+                Review amount before posting.
               </p>
             </div>
           </div>
@@ -152,22 +148,6 @@ export function ExpenseConfirmDialog({
           </div>
 
           <div className="expense-confirm-details">
-            <div className="expense-confirm-row">
-              <span className="expense-confirm-row-label">
-                Exchange rate
-              </span>
-              <span className="expense-confirm-row-value">
-                1 {salaryCurrency === "KHR" ? "USD" : salaryCurrency} ={" "}
-                {shownRate.toLocaleString("en-US", {
-                  maximumFractionDigits: 2,
-                })}{" "}
-                ៛
-              </span>
-            </div>
-            <div className="expense-confirm-row">
-              <span className="expense-confirm-row-label">Rate source</span>
-              <span className="expense-confirm-row-value">{rateSourceLabel}</span>
-            </div>
             <div className="expense-confirm-row">
               <span className="expense-confirm-row-label">Description</span>
               <span className="expense-confirm-row-value expense-confirm-row-value--wrap">

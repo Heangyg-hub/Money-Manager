@@ -9,7 +9,6 @@ export const VIEW_TO_PATH = {
   formula: "/plan",
   balance: "/balance",
   analytics: "/analytics",
-  exchange: "/exchange-rate",
   profile: "/profile",
 };
 

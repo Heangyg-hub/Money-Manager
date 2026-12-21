@@ -90,40 +90,7 @@ export function GoalsIcon() {
   );
 }
 
-export function MefRateIcon() {
-  return (
-    <svg viewBox="0 0 56 56" className="aba-svc-svg" aria-hidden="true">
-      <circle cx="28" cy="28" r="13" fill="#1e293b" />
-      <g className="aba-svc-arrows-spin">
-        <path
-          d="M17 19 A15 15 0 0 1 40 18"
-          fill="none"
-          stroke="#38bdf8"
-          strokeWidth="4"
-          strokeLinecap="round"
-        />
-        <polygon points="43,19 36,13 38,22" fill="#38bdf8" />
-        <path
-          d="M39 37 A15 15 0 0 1 16 38"
-          fill="none"
-          stroke="#38bdf8"
-          strokeWidth="4"
-          strokeLinecap="round"
-        />
-        <polygon points="13,37 20,43 18,34" fill="#38bdf8" />
-      </g>
-      <circle className="eye" cx="23.5" cy="26.5" r="2" fill="#e2e8f0" />
-      <circle className="eye" cx="32.5" cy="26.5" r="2" fill="#e2e8f0" />
-      <path
-        d="M25.5 30.5 Q28 33 30.5 30.5"
-        fill="none"
-        stroke="#e2e8f0"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
+
 
 export function RulePieIcon() {
   return (
@@ -215,24 +182,7 @@ export function XmasGoalsIcon() {
   );
 }
 
-export function XmasMefRateIcon() {
-  return (
-    <svg viewBox="0 0 56 56" className="aba-svc-svg" aria-hidden="true">
-      <circle cx="28" cy="28" r="13" fill="#14532d" />
-      <g className="aba-svc-arrows-spin">
-        <path d="M17 19 A15 15 0 0 1 40 18" fill="none" stroke="#ef4444" strokeWidth="4.2" strokeLinecap="round" />
-        <path d="M17 19 A15 15 0 0 1 40 18" fill="none" stroke="#f8fafc" strokeWidth="4.2" strokeDasharray="4 4" strokeLinecap="round" />
-        <polygon points="43,19 36,13 38,22" fill="#fbbf24" />
-        <path d="M39 37 A15 15 0 0 1 16 38" fill="none" stroke="#ef4444" strokeWidth="4.2" strokeLinecap="round" />
-        <path d="M39 37 A15 15 0 0 1 16 38" fill="none" stroke="#f8fafc" strokeWidth="4.2" strokeDasharray="4 4" strokeLinecap="round" />
-        <polygon points="13,37 20,43 18,34" fill="#fbbf24" />
-      </g>
-      <circle className="eye" cx="23.5" cy="26.5" r="2" fill="#fef3c7" />
-      <circle className="eye" cx="32.5" cy="26.5" r="2" fill="#fef3c7" />
-      <path d="M25.5 30.5 Q28 33 30.5 30.5" fill="none" stroke="#fef3c7" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
+
 
 export function XmasRulePieIcon() {
   return (
@@ -322,23 +272,7 @@ export function NagaGoalsIcon() {
   );
 }
 
-export function NagaMefRateIcon() {
-  return (
-    <svg viewBox="0 0 56 56" className="aba-svc-svg" aria-hidden="true">
-      <defs>
-        <linearGradient id="nagaGoldD" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#fde68a" />
-          <stop offset="55%" stopColor="#d4a843" />
-          <stop offset="100%" stopColor="#92631c" />
-        </linearGradient>
-      </defs>
-      {/* Kbach Diamond Rosette + Currency Arrows */}
-      <polygon points="28,9 47,28 28,47 9,28" fill="rgba(212,168,67,0.16)" stroke="url(#nagaGoldD)" strokeWidth="2.2" />
-      <circle cx="28" cy="28" r="10" fill="url(#nagaGoldD)" />
-      <text x="28" y="32" textAnchor="middle" fontWeight="900" fontSize="13" fill="#24170a">៛</text>
-    </svg>
-  );
-}
+
 
 export function NagaRulePieIcon() {
   return (

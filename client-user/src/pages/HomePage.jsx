@@ -1,3 +1,4 @@
+import { KHR_PER_USD } from "../utils/currency";
 import { useState, useEffect, useCallback } from "react";
 import { getBimonthlyPeriod } from "../components/SalarySetup";
 import Sidebar from "@shared/components/Sidebar";
@@ -10,7 +11,7 @@ import { useAuth } from "@shared/context/AuthContext";
 import { useTheme } from "@shared/context/ThemeContext";
 import { useLanguage } from "@shared/context/LanguageContext";
 import Snowfall from "../components/Snowfall";
-import ExchangeRatesView from "../components/ExchangeRatesView";
+
 import QrCodeModal from "../components/QrCodeModal";
 import QrNotificationsModal from "../components/QrNotificationsModal";
 import OnboardingWizard from "../components/OnboardingWizard";
@@ -25,7 +26,7 @@ import {
   ReceivedMoneyDialog,
 } from "../components/HomeDialogs";
 import { useHomeNavigation } from "../hooks/useHomeNavigation";
-import { useExchangeRates } from "../hooks/useExchangeRates";
+
 import { useQrNotifications } from "../hooks/useQrNotifications";
 import { useBudgetPeriod } from "../hooks/useBudgetPeriod";
 import { useExpenseActions } from "../hooks/useExpenseActions";
@@ -71,10 +72,6 @@ export default function HomePage() {
     symbol: "$",
     payrollType: "monthly",
     showKHR: false,
-    customKhrRate: 0,
-    customBuyRate: 0,
-    customSellRate: 0,
-    useCustomRate: false,
   });
   const [expenses, setExpenses] = useState([]);
   const [bankEntries, setBankEntries] = useState([]);
@@ -121,17 +118,9 @@ export default function HomePage() {
   }, [onboardingKey]);
 
   const { notifs, push } = useNotifications();
+  const effectiveKhrRate = KHR_PER_USD;
   const symbol = salaryInfo.symbol || "$";
 
-  const {
-    globalExchangeRate,
-    setGlobalExchangeRate,
-    effectiveBuyRate,
-    effectiveSellRate,
-    effectiveKhrRate,
-    isCustomRateActive,
-    adminBanks,
-  } = useExchangeRates({ salaryInfo, activeView });
 
   const triggerShakeFeature = useCallback(
     (actionId) => {
@@ -151,7 +140,6 @@ export default function HomePage() {
         case "balance":
         case "bank":
         case "goals":
-        case "exchange":
           setActiveView(actionId);
           break;
         default:
@@ -225,9 +213,6 @@ export default function HomePage() {
   } = useExpenseActions({
     salaryInfo,
     symbol,
-    adminBanks,
-    effectiveBuyRate,
-    effectiveSellRate,
     earlyClaimInfo: budget.earlyClaimInfo,
     periodDayMaxKey: budget.periodDayMaxKey,
     budgetMonth: budget.budgetMonth,
@@ -259,10 +244,6 @@ export default function HomePage() {
               symbol: salaryData.symbol || "$",
               payrollType: pType,
               showKHR: salaryData.showKHR || false,
-              customKhrRate: salaryData.customKhrRate || 0,
-              customBuyRate: salaryData.customBuyRate || 0,
-              customSellRate: salaryData.customSellRate || 0,
-              useCustomRate: salaryData.useCustomRate || false,
             });
             setForm((f) => ({ ...f, currency: salaryData.currency || "USD" }));
             return pType;
@@ -412,12 +393,6 @@ export default function HomePage() {
           <ExpenseConfirmDialog
             preview={pendingExpenseConfirm.preview}
             fundingCheck={pendingExpenseConfirm.fundingCheck}
-            exchangeRate={effectiveKhrRate}
-            rateSourceLabel={
-              pendingExpenseConfirm.newExp?.bankName
-                ? `${pendingExpenseConfirm.newExp.bankName} rate`
-                : "Manual bank rate"
-            }
             symbol={symbol}
             salaryCurrency={salaryInfo.currency || "USD"}
             onConfirm={confirmAddExpense}
@@ -475,8 +450,6 @@ export default function HomePage() {
             year: budget.budgetYear,
             periodLabel: budget.periodLabel,
           }}
-          buyRate={effectiveBuyRate}
-          sellRate={effectiveSellRate}
           onTransferSuccess={(data, amountSent) => {
             if (data?.sentEntry) {
               setBankEntries((prev) => [data.sentEntry, ...prev]);
@@ -634,34 +607,6 @@ export default function HomePage() {
           />
         )}
 
-        {/* EXCHANGE RATE VIEW */}
-        {activeView === "exchange" && (
-          <div className="dashboard-view">
-            <ExchangeRatesView
-              salaryCurrency={salaryInfo.currency}
-              effectiveBuyRate={effectiveBuyRate}
-              effectiveSellRate={effectiveSellRate}
-              isCustomRateActive={isCustomRateActive}
-              banks={
-                Array.isArray(globalExchangeRate?.banks)
-                  ? globalExchangeRate.banks
-                  : []
-              }
-              globalUpdatedAt={globalExchangeRate?.updatedAt}
-              onUpdateExchangeRate={(data) => {
-                setGlobalExchangeRate({
-                  useCustomRate: Boolean(data.useCustomRate),
-                  customBuyRate: Number(data.customBuyRate) || 0,
-                  customSellRate: Number(data.customSellRate) || 0,
-                  banks: Array.isArray(data.banks) ? data.banks : [],
-                  updatedAt: data.updatedAt || new Date().toISOString(),
-                });
-              }}
-              pushNotification={push}
-            />
-          </div>
-        )}
-
         {/* HISTORY VIEW */}
         {activeView === "history" && (
           <QrNotificationsModal
@@ -751,10 +696,8 @@ export default function HomePage() {
             )}
             symbol={symbol}
             openTodayTick={todayHistoryTick}
-            banks={adminBanks}
             budgetCurrency={salaryInfo.currency}
             khrRate={effectiveKhrRate}
-            onOpenExchangeRates={() => setActiveView("exchange")}
           />
         )}
 
@@ -775,8 +718,6 @@ export default function HomePage() {
             }
             totalPeriodDays={budget.totalPeriodDays}
             daysLeft={budget.daysLeft}
-            buyRate={effectiveBuyRate}
-            sellRate={effectiveSellRate}
             onEntriesChange={setBankEntries}
             initialVaultMoveTarget={pendingVaultMoveTarget}
             onConsumedVaultTarget={() => setPendingVaultMoveTarget(null)}
@@ -788,7 +729,7 @@ export default function HomePage() {
           <GoalsView
             symbol={symbol}
             showKHR={salaryInfo.showKHR}
-            khrRate={effectiveBuyRate || salaryInfo.khrRate}
+            khrRate={effectiveKhrRate}
             pushNotification={push}
             openNewGoalTick={goalsAddTick}
             newGoalLabel={`+ ${t("newGoal")}`}
