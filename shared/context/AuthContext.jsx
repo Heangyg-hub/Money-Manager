@@ -6,6 +6,7 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
 const TOKEN_KEY = 'auth_token';
 const EXPIRES_KEY = 'auth_token_expires_at';
 const USER_KEY = 'auth_user';
+const AUTH_TIMEOUT_MS = 20_000;
 
 export const AUTH_SESSION_EXPIRED_EVENT = 'auth:session-expired';
 
@@ -97,6 +98,7 @@ export function AuthProvider({ children, requireAdmin = false }) {
     const hasCachedUser = Boolean(readStoredUser(requireAdmin));
 
     fetch(`${API_BASE}/api/auth/me`, {
+      signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((r) => {
@@ -147,13 +149,24 @@ export function AuthProvider({ children, requireAdmin = false }) {
   }, [logout]);
 
   const login = async (username, password) => {
-    const res = await fetch(`${API_BASE}/api/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.message || 'Login failed');
+    const signal = AbortSignal.timeout(AUTH_TIMEOUT_MS);
+    let data;
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/login`, {
+        signal,
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      data = await res.json();
+      if (!res.ok) throw new Error(data?.message || 'Login failed');
+    } catch (err) {
+      if (signal.aborted) throw new Error('Sign-in timed out after 20 seconds. Please try again.');
+      if (err instanceof TypeError) throw new Error('Cannot reach the sign-in server. Check your connection and try again.');
+      if (err instanceof SyntaxError) throw new Error('The sign-in server returned an unexpected response. Please try again.');
+      throw err;
+    }
+    if (!data?.token || !data.user) throw new Error('Incomplete sign-in response. Please try again.');
 
     const normalized = normalizeUser(data.user);
     if (requireAdmin && normalized?.role !== 'admin') {

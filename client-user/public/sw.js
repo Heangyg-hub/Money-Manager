@@ -35,7 +35,21 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api') || url.pathname.startsWith('/uploads')) return;
 
   event.respondWith(
-    fetch(request).catch(() => caches.match(request)),
+    fetch(request).catch(async () => {
+      try {
+        const cached = await caches.match(request);
+        if (cached) return cached;
+      } catch {
+        // Cache storage may be unavailable.
+      }
+      if (request.mode === 'navigate') {
+        return new Response('Unable to reach Money Manager. Check your connection and reload the page.', {
+          status: 503,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+        });
+      }
+      return Response.error();
+    }),
   );
 });
 
